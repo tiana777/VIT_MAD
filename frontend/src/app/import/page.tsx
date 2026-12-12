@@ -1573,6 +1573,7 @@ export default function ImportPage() {
 
           <div className="flex gap-4 items-start">
           {/* Photo du colis sélectionné (à gauche du tableau) */}
+          {activeMode === "ai_vision" && (
           <div className="w-64 shrink-0 sticky top-4">
             {(() => {
               const photo = aiImages.find((img) => img.id === selectedPhotoId);
@@ -1588,6 +1589,7 @@ export default function ImportPage() {
               );
             })()}
           </div>
+          )}
           <div className="flex-1 min-w-0 overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>

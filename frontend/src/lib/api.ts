@@ -840,6 +840,20 @@ export interface MarkPrepaidPayload {
   payment_reference?: string;
 }
 
+// Édition administrateur : tous statuts sauf clôturé ; seuls les champs envoyés sont modifiés
+export async function adminEditParcel(parcelId: number, payload: Record<string, any>) {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/admin-edit`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...(getAuthHeaders() as Record<string, string>) },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors de la modification administrateur");
+  }
+  return res.json();
+}
+
 export async function markParcelPrepaid(parcelId: number, payload: MarkPrepaidPayload) {
   const headers = getAuthHeaders();
 

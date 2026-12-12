@@ -394,6 +394,8 @@ export default function DispatchProvincePage() {
         `${selectedParcelIds.length} colis assigné(s) avec succès au livreur pour la tournée #${res.id} !`
       );
       setSelectedParcelIds([]);
+      // Vider le livreur : les colis restants sont grisés tant qu'aucun livreur n'est choisi
+      setAssignedCourierId("");
       await loadStockParcels();
       await loadTours();
       setTimeout(() => setAssignSuccessMessage(null), 5000);

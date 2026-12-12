@@ -38,6 +38,20 @@ class UpdateParcelAxisDTO(BaseModel):
     axis: str
 
 
+class AdminEditParcelDTO(BaseModel):
+    """Édition administrateur : tous les champs sont optionnels, seul l'envoi des champs modifiés compte."""
+    recipient_name: Optional[str] = None
+    recipient_phone: Optional[str] = None
+    delivery_address: Optional[str] = None
+    designation: Optional[str] = None
+    observation: Optional[str] = None
+    merchandise_amount: Optional[int] = None
+    delivery_fee: Optional[int] = None
+    encaissement_lieu: Optional[str] = None
+    frais_prepayes_vendeur: Optional[bool] = None
+    axis: Optional[str] = None
+
+
 class UpdateParcelContactDTO(BaseModel):
     recipient_name: Optional[str] = None
     recipient_phone: Optional[str] = None

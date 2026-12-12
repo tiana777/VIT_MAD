@@ -560,6 +560,8 @@ export default function DispatchPage() {
       // Retirer immédiatement les colis assignés du stock en dépôt affiché
       setStockParcels((prev) => prev.filter((p) => !selectedParcelIds.includes(p.id)));
       setSelectedParcelIds([]);
+      // Vider le livreur : les colis restants sont grisés tant qu'aucun livreur n'est choisi
+      setAssignedCourierId("");
       await loadStockParcels();
       await loadTours();
       setTimeout(() => setAssignSuccessMessage(null), 4000);

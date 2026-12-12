@@ -37,6 +37,9 @@ import {
   fetchParcels,
   updateParcelStatus,
   updateParcelContact,
+  adminEditParcel,
+  fetchAxes,
+  fetchMasterZones,
   reassignParcel,
   returnParcelToDepot,
   markParcelPrepaid,
@@ -554,6 +557,175 @@ export default function TrackingPage() {
   const handleOpenReturnDepotModal = (parcel: Parcel) => {
     handleOpenReassignModal(parcel);
     setIsReturnToDepot(true);
+  };
+
+  // Édition administrateur : tous statuts sauf clôturé
+  const [currentRole, setCurrentRole] = useState<string>("");
+  const [adminEdit, setAdminEdit] = useState<{ parcel: any; form: Record<string, string> } | null>(null);
+  const [adminEditSaving, setAdminEditSaving] = useState<boolean>(false);
+  const [adminAxes, setAdminAxes] = useState<{ code: string; libelle: string }[]>([]);
+  const [adminGares, setAdminGares] = useState<{ id: number; nom: string; type: string; axe_code?: string }[]>([]);
+  useEffect(() => {
+    setCurrentRole(localStorage.getItem("tms_user_role") || "");
+    fetchAxes().then((d: any) => {
+      if (Array.isArray(d)) setAdminAxes(d);
+    });
+    fetchMasterZones().then((z: any) => {
+      if (Array.isArray(z)) setAdminGares(z.filter((g: any) => g.type === "gare" || g.type === "cooperative"));
+    });
+  }, []);
+
+  const adminFormFromParcel = (p: any): Record<string, string> => ({
+    recipient_name: p.recipient_name || "",
+    recipient_phone: p.recipient_phone || "",
+    delivery_address: p.delivery_address || "",
+    designation: p.designation || "",
+    observation: p.observation || "",
+    merchandise_amount: String(p.merchandise_amount ?? 0),
+    delivery_fee: String(p.delivery_fee ?? 0),
+    encaissement_lieu: p.encaissement_lieu || "LIVREUR",
+    frais_prepayes_vendeur: p.frais_prepayes_vendeur ? "oui" : "non",
+    axis: p.axis || "",
+  });
+
+  const openAdminEdit = (parcel: any) => setAdminEdit({ parcel, form: adminFormFromParcel(parcel) });
+
+  const submitAdminEdit = async () => {
+    if (!adminEdit) return;
+    const base = adminFormFromParcel(adminEdit.parcel);
+    const payload: Record<string, any> = {};
+    Object.keys(adminEdit.form).forEach((k) => {
+      if (adminEdit.form[k] !== base[k]) {
+        if (k === "merchandise_amount" || k === "delivery_fee") payload[k] = Number(adminEdit.form[k]);
+        else if (k === "frais_prepayes_vendeur") payload[k] = adminEdit.form[k] === "oui";
+        else payload[k] = adminEdit.form[k];
+      }
+    });
+    if (Object.keys(payload).length === 0) {
+      setAdminEdit(null);
+      return;
+    }
+    setAdminEditSaving(true);
+    try {
+      await adminEditParcel(adminEdit.parcel.id, payload);
+      setAdminEdit(null);
+      await loadData();
+    } catch (e: any) {
+      alert(e.message || "Erreur lors de la modification administrateur.");
+    } finally {
+      setAdminEditSaving(false);
+    }
+  };
+
+  const renderAdminEditModal = () => {
+    if (!adminEdit) return null;
+    const f = adminEdit.form;
+    const set = (k: string, v: string) =>
+      setAdminEdit((prev) => (prev ? { ...prev, form: { ...prev.form, [k]: v } } : prev));
+    const champ = (label: string, k: string, type = "text") => (
+      <label className="block text-xs font-bold text-slate-700">
+        {label}
+        <input
+          type={type}
+          value={f[k]}
+          onChange={(e) => set(k, e.target.value)}
+          className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+        />
+      </label>
+    );
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setAdminEdit(null)}>
+        <div
+          className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 space-y-3"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-slate-900">Édition administrateur</h3>
+            <span className="text-[11px] text-slate-500">Statut : {adminEdit.parcel.status}</span>
+          </div>
+          {champ("Destinataire", "recipient_name")}
+          {champ("Téléphone", "recipient_phone")}
+          {champ("Adresse", "delivery_address")}
+          {champ("Désignation", "designation")}
+          {champ("Remarque", "observation")}
+          {champ("Montant marchandise (Ar)", "merchandise_amount", "number")}
+          {champ("Frais de livraison (Ar)", "delivery_fee", "number")}
+          <label className="block text-xs font-bold text-slate-700">
+            Lieu d&apos;encaissement
+            <select
+              value={f.encaissement_lieu}
+              onChange={(e) => set("encaissement_lieu", e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              <option value="LIVREUR">Livreur</option>
+              <option value="DIRECT_VENDEUR">Direct vendeur</option>
+              <option value="SIEGE">Siège</option>
+            </select>
+          </label>
+          <label className="block text-xs font-bold text-slate-700">
+            Frais prépayés vendeur
+            <select
+              value={f.frais_prepayes_vendeur}
+              onChange={(e) => set("frais_prepayes_vendeur", e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              <option value="non">Non</option>
+              <option value="oui">Oui</option>
+            </select>
+          </label>
+          <label className="block text-xs font-bold text-slate-700">
+            Gare / coopérative (règle l&apos;axe)
+            <select
+              value=""
+              onChange={(e) => {
+                const g = adminGares.find((x) => x.nom === e.target.value);
+                if (g?.axe_code) set("axis", g.axe_code);
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              <option value="">-- Choisir une gare --</option>
+              <optgroup label="🏢 Gares Routières">
+                {adminGares.filter((g) => g.type === "gare").map((g) => (
+                  <option key={g.id} value={g.nom}>{g.nom}</option>
+                ))}
+              </optgroup>
+              <optgroup label="🚌 Coopératives">
+                {adminGares.filter((g) => g.type === "cooperative").map((g) => (
+                  <option key={g.id} value={g.nom}>{g.nom}</option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+          <label className="block text-xs font-bold text-slate-700">
+            Axe
+            <select
+              value={f.axis}
+              onChange={(e) => set("axis", e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+            >
+              {adminAxes.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.libelle || a.code}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setAdminEdit(null)} className="px-3 py-2 text-sm rounded-lg border border-slate-300">
+              Annuler
+            </button>
+            <button
+              type="button"
+              disabled={adminEditSaving}
+              onClick={submitAdminEdit}
+              className="px-3 py-2 text-sm rounded-lg bg-slate-900 text-white disabled:opacity-50"
+            >
+              {adminEditSaving ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const handleOpenReassignModal = (parcel: Parcel) => {
@@ -1701,6 +1873,19 @@ export default function TrackingPage() {
                   {/* Top Tier: Identifiers, Status Badges and Montant COD */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                     <div className="flex items-center gap-2 flex-wrap">
+                      {currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
+                        <>
+                          <button
+                            type="button"
+                            data-cy={`btn-admin-edit-${parcel.id}`}
+                            onClick={() => openAdminEdit(parcel)}
+                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                          >
+                            ✏️ Édition admin
+                          </button>
+                          {adminEdit?.parcel.id === parcel.id && renderAdminEditModal()}
+                        </>
+                      )}
                       {(parcel.status === "EN_DEPOT" || parcel.status === "ASSIGNE" || parcel.status === "EN_COURS" || parcel.status === "REPORTE") && (
                         <button
                           data-cy={`btn-edit-parcel-${parcel.id}`}
@@ -1770,7 +1955,7 @@ export default function TrackingPage() {
                             ? "🏢 COD Quai"
                             : parcel.encaissement_lieu === "DIRECT_VENDEUR"
                               ? `🏪 COD Expéditeur (${parcel.repartition_vendeur || "COD_SEUL"})`
-                              : "🛵 COD Livreur"}
+                              : parcel.flux_type === "PROVINCE" ? "📋 Frais à récupérer expéditeur" : "🛵 COD Livreur"}
                         </span>
                       )}
                       {parcel.courier_id && (
@@ -1941,7 +2126,7 @@ export default function TrackingPage() {
                               ? "🏢 COD au Quai"
                               : parcel.encaissement_lieu === "DIRECT_VENDEUR"
                                 ? `🏪 COD Expéditeur (${parcel.repartition_vendeur || "COD_SEUL"})`
-                                : "🛵 COD Livreur"}
+                                : parcel.flux_type === "PROVINCE" ? "📋 Frais à récupérer expéditeur" : "🛵 COD Livreur"}
                           </span>
                         </span>
                       )}
@@ -2130,6 +2315,19 @@ export default function TrackingPage() {
                         </span>
                       )}
 
+                      {currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
+                        <>
+                          <button
+                            type="button"
+                            data-cy={`btn-admin-edit-${parcel.id}`}
+                            onClick={() => openAdminEdit(parcel)}
+                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                          >
+                            ✏️ Édition admin
+                          </button>
+                          {adminEdit?.parcel.id === parcel.id && renderAdminEditModal()}
+                        </>
+                      )}
                       {(parcel.status === "EN_DEPOT" || parcel.status === "ASSIGNE" || parcel.status === "EN_COURS" || parcel.status === "REPORTE") && (
                         <button
                           data-cy={`btn-edit-parcel-${parcel.id}`}

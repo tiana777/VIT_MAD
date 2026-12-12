@@ -679,6 +679,94 @@ class ParcelUseCases:
 
         return self._to_response_dto(saved, include_history=True)
 
+    def admin_edit_parcel(
+        self,
+        parcel_id: int,
+        recipient_name: Optional[str] = None,
+        recipient_phone: Optional[str] = None,
+        delivery_address: Optional[str] = None,
+        designation: Optional[str] = None,
+        observation: Optional[str] = None,
+        merchandise_amount: Optional[int] = None,
+        delivery_fee: Optional[int] = None,
+        encaissement_lieu: Optional[str] = None,
+        frais_prepayes_vendeur: Optional[bool] = None,
+        axis: Optional[str] = None,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Édition complète par l'administrateur : tout statut sauf colis clôturé.
+        Les règles de verrouillage par statut ne s'appliquent pas ; chaque modification est tracée."""
+        parcel = self.repo.get_by_id(parcel_id)
+        if not parcel:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        if parcel.status == ParcelStatus.CLOTURE_CAISSE:
+            raise BusinessRuleViolationException("Colis clôturé en caisse : modification impossible.")
+
+        statut_avant = parcel.status.value
+        notes = []
+
+        if recipient_name is not None and recipient_name.strip():
+            if recipient_name.strip() != parcel.recipient_name:
+                notes.append(f"Destinataire : {parcel.recipient_name} ➔ {recipient_name.strip()}")
+                parcel.recipient_name = recipient_name.strip()
+        if recipient_phone is not None and recipient_phone.strip():
+            validated = PhoneNumber(recipient_phone.strip())
+            if validated.formatted != (parcel.recipient_phone.formatted if parcel.recipient_phone else None):
+                notes.append(f"Téléphone : {validated.formatted}")
+                parcel.recipient_phone = validated
+        if delivery_address is not None and delivery_address.strip():
+            if delivery_address.strip() != parcel.delivery_address:
+                notes.append(f"Adresse : {parcel.delivery_address} ➔ {delivery_address.strip()}")
+                parcel.delivery_address = delivery_address.strip()
+        if designation is not None:
+            nouvelle = designation.strip() or None
+            if nouvelle != parcel.designation:
+                notes.append(f"Désignation : {parcel.designation} ➔ {nouvelle}")
+                parcel.designation = nouvelle
+        if observation is not None:
+            nouvelle = observation.strip() or None
+            if nouvelle != parcel.observation:
+                notes.append("Remarque modifiée")
+                parcel.observation = nouvelle
+        if merchandise_amount is not None and merchandise_amount != parcel.merchandise_amount.amount:
+            notes.append(f"Marchandise : {parcel.merchandise_amount.amount} ➔ {merchandise_amount} Ar")
+            parcel.merchandise_amount = Money(merchandise_amount)
+        if delivery_fee is not None and delivery_fee != parcel.delivery_fee.amount:
+            notes.append(f"Frais de livraison : {parcel.delivery_fee.amount} ➔ {delivery_fee} Ar")
+            parcel.delivery_fee = Money(delivery_fee)
+        if encaissement_lieu is not None and encaissement_lieu != parcel.encaissement_lieu:
+            notes.append(f"Lieu d'encaissement : {parcel.encaissement_lieu} ➔ {encaissement_lieu}")
+            parcel.encaissement_lieu = encaissement_lieu
+        if frais_prepayes_vendeur is not None and frais_prepayes_vendeur != parcel.frais_prepayes_vendeur:
+            notes.append(f"Frais prépayés vendeur : {parcel.frais_prepayes_vendeur} ➔ {frais_prepayes_vendeur}")
+            parcel.frais_prepayes_vendeur = frais_prepayes_vendeur
+        if axis:
+            nouvel_axe = LogisticAxis(axis)
+            if nouvel_axe != parcel.axis:
+                notes.append(f"Axe : {parcel.axis.value} ➔ {nouvel_axe.value}")
+                parcel.axis = nouvel_axe
+                parcel.is_manual_axis = True
+
+        if not notes:
+            return self._to_response_dto(parcel, include_history=True)
+
+        saved = self.repo.save(parcel)
+        self.record_history(
+            colis_id=saved.id,
+            action="MODIFICATION_ADMIN",
+            user_id=user_id,
+            user_nom=user_nom,
+            user_role=user_role,
+            statut_precedent=statut_avant,
+            statut_nouveau=saved.status.value,
+            motif=" • ".join(notes),
+            details=f"Modification administrateur par {user_nom or 'Admin'} • {' • '.join(notes)}",
+            parcel_domain=saved,
+        )
+        return self._to_response_dto(saved, include_history=True)
+
     def get_parcel(self, parcel_id: int) -> Optional[ParcelResponseDTO]:
         p = self.repo.get_by_id(parcel_id)
         return self._to_response_dto(p, include_history=True) if p else None

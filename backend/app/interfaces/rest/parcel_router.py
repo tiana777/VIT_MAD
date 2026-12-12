@@ -14,6 +14,7 @@ from backend.app.application.dtos.parcel_dtos import (
     ReassignParcelDTO,
     UpdateParcelAxisDTO,
     UpdateParcelContactDTO,
+    AdminEditParcelDTO,
     UpdateParcelStatusDTO,
 )
 from backend.app.application.use_cases.parcel_use_cases import ParcelUseCases
@@ -142,6 +143,35 @@ def override_parcel_axis(
         )
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.patch("/{parcel_id}/admin-edit", response_model=ParcelResponseDTO)
+def admin_edit_parcel(
+    parcel_id: int,
+    dto: AdminEditParcelDTO,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+):
+    try:
+        use_cases = ParcelUseCases(db)
+        return use_cases.admin_edit_parcel(
+            parcel_id=parcel_id,
+            recipient_name=dto.recipient_name,
+            recipient_phone=dto.recipient_phone,
+            delivery_address=dto.delivery_address,
+            designation=dto.designation,
+            observation=dto.observation,
+            merchandise_amount=dto.merchandise_amount,
+            delivery_fee=dto.delivery_fee,
+            encaissement_lieu=dto.encaissement_lieu,
+            frais_prepayes_vendeur=dto.frais_prepayes_vendeur,
+            axis=dto.axis,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+            user_role=current_user.role,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.patch("/{parcel_id}/contact", response_model=ParcelResponseDTO)

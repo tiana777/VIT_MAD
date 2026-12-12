@@ -1,9 +1,23 @@
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 import { Tour } from "@/types";
 import { useCompany } from "@/context/CompanyContext";
+
+// Impression : seule la feuille de route est affichée, le reste de la page est masqué
+const cssImpression = `
+@media print {
+  body > *:not(#feuille-print-root) { display: none !important; }
+  #feuille-print-root { position: static !important; display: block !important; background: #fff !important; }
+  @page { size: A4 landscape; margin: 6mm; }
+  #feuille-print-root .a4-landscape-page { width: 100% !important; max-width: none !important; min-height: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; }
+  #feuille-print-root table { width: 100% !important; border-collapse: collapse; font-size: 8px !important; }
+  #feuille-print-root th, #feuille-print-root td { padding: 1px 3px !important; font-size: 8px !important; line-height: 1.15 !important; word-break: break-word; }
+  #feuille-print-root h1 { font-size: 13px !important; }
+  #feuille-print-root h2 { font-size: 10px !important; }
+}`;
 
 interface RoadmapA4LandscapeProps {
   tour: Tour;
@@ -18,8 +32,9 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
   const totalFee = parcels.reduce((sum, p) => sum + Number(p.delivery_fee || 0), 0);
   const grandTotal = totalMerchandise + totalFee;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto print:static print:block print:inset-auto print:bg-white print:p-0 print:overflow-visible">
+
+  const rendu = (
+    <div id="feuille-print-root" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto print:static print:block print:inset-auto print:bg-white print:p-0 print:overflow-visible">
       <div className="bg-white text-black rounded-xl shadow-2xl w-full max-w-[96vw] 2xl:max-w-7xl overflow-hidden flex flex-col max-h-[92vh] border border-slate-300 print:max-h-none print:h-auto print:max-w-none print:rounded-none print:shadow-none print:border-0 print:static print:w-full print:overflow-visible">
         <div className="print:hidden p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -239,4 +254,9 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
       </div>
     </div>
   );
+  if (typeof document === "undefined") return rendu;
+  return createPortal(<>
+    <style>{cssImpression}</style>
+    {rendu}
+  </>, document.body);
 };

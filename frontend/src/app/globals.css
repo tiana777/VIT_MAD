@@ -47,6 +47,24 @@ body {
   .a4-landscape-page > footer {
     display: block !important;
   }
+  /* Feuille de route : n'imprimer que la feuille A4, pas la page dispatch derrière */
+  body * {
+    visibility: hidden !important;
+  }
+  .a4-landscape-page,
+  .a4-landscape-page * {
+    visibility: visible !important;
+  }
+  .a4-landscape-page {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
   @page {
     size: A4 portrait;
     margin: 8mm;
