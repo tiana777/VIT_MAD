@@ -188,6 +188,7 @@ def update_parcel_contact(
             recipient_phone=dto.recipient_phone,
             recipient_name=dto.recipient_name,
             delivery_address=dto.delivery_address,
+            axis=dto.axis,
             designation=dto.designation,
             observation=dto.observation,
             merchandise_amount=dto.merchandise_amount,

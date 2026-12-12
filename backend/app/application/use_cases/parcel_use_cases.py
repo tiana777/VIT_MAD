@@ -577,6 +577,7 @@ class ParcelUseCases:
         user_id: Optional[int] = None,
         user_nom: Optional[str] = None,
         user_role: Optional[str] = None,
+        axis: Optional[str] = None,
     ) -> ParcelResponseDTO:
         parcel = self.repo.get_by_id(parcel_id)
         if not parcel:
@@ -642,6 +643,17 @@ class ParcelUseCases:
                     if parcel.status == ParcelStatus.ASSIGNE:
                         parcel.unassign()
                         notes.append("Désassigné de l'ancienne tournée suite à changement d'axe")
+
+        # Axe choisi manuellement dans le formulaire : prioritaire sur la détection automatique
+        if axis and axis.strip() and axis.strip() != parcel.axis.value:
+            new_axis = LogisticAxis(axis.strip())
+            old_axis_val = parcel.axis.value
+            parcel.axis = new_axis
+            parcel.is_manual_axis = True
+            notes.append(f"Axe modifié manuellement : {old_axis_val} ➔ {new_axis.value}")
+            if parcel.status == ParcelStatus.ASSIGNE:
+                parcel.unassign()
+                notes.append("Désassigné de l'ancienne tournée suite à changement d'axe")
 
         if delivery_fee is not None and delivery_fee != old_fee:
             notes.append(f"Frais de livraison ajustés : {delivery_fee} Ar (Nouveau total COD : {parcel.total_to_collect.amount} Ar)")

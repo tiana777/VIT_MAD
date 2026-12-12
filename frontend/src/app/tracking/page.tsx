@@ -40,6 +40,7 @@ import {
   adminEditParcel,
   fetchAxes,
   fetchMasterZones,
+  fetchDetectionConfig,
   reassignParcel,
   returnParcelToDepot,
   markParcelPrepaid,
@@ -51,6 +52,13 @@ import {
 } from "../../lib/api";
 import { UserItem } from "../../types";
 import { calculateParcelCollectionSplit } from "@/lib/cashSettlement";
+import {
+  appliquerConfigDetection,
+  detectAxisClient,
+  isProvinceDestination,
+  syncMasterZones,
+  trouverGareOuVille,
+} from "@/lib/axis";
 import {
   detectMalagasyPhone,
   cleanMalagasyPhone,
@@ -230,6 +238,11 @@ export default function TrackingPage() {
     parcel: Parcel | null;
   }>({ isOpen: false, parcel: null });
   const [editAddressInput, setEditAddressInput] = useState<string>("");
+  const [editAxisInfo, setEditAxisInfo] = useState<{ mode: "URBAIN" | "PROVINCE"; axis: string; gare: string }>({
+    mode: "URBAIN",
+    axis: "",
+    gare: "",
+  });
   const [editFeeInput, setEditFeeInput] = useState<number>(3000);
   const [isSubmittingEdit, setIsSubmittingEdit] = useState<boolean>(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -567,11 +580,25 @@ export default function TrackingPage() {
   const [adminGares, setAdminGares] = useState<{ id: number; nom: string; type: string; axe_code?: string }[]>([]);
   useEffect(() => {
     setCurrentRole(localStorage.getItem("tms_user_role") || "");
+    // Mots-clés et gares de détection d'axe, lus depuis la base (même chargement que import / réception)
+    fetchDetectionConfig().then((cfg) => {
+      if (cfg) appliquerConfigDetection(cfg);
+    });
     fetchAxes().then((d: any) => {
-      if (Array.isArray(d)) setAdminAxes(d);
+      if (Array.isArray(d)) {
+        setAdminAxes(d);
+        syncMasterZones(
+          d.flatMap((axis: any) =>
+            (axis.zones_details || []).map((zone: any) => ({ ...zone, axe_code: zone.axe_code || axis.code }))
+          )
+        );
+      }
     });
     fetchMasterZones().then((z: any) => {
-      if (Array.isArray(z)) setAdminGares(z.filter((g: any) => g.type === "gare" || g.type === "cooperative"));
+      if (Array.isArray(z)) {
+        syncMasterZones(z);
+        setAdminGares(z.filter((g: any) => g.type === "gare" || g.type === "cooperative"));
+      }
     });
   }, []);
 
@@ -1225,9 +1252,20 @@ export default function TrackingPage() {
   };
 
   // Handlers for modifying address & fee according to status (Priorité 9)
+  // Détection automatique de l'axe à partir du lieu saisi (province -> gare/coopérative, ville -> axe urbain)
+  const detectEditAxis = (addr: string, fallbackAxis: string) => {
+    const t = addr.trim();
+    if (!t) return { mode: "URBAIN" as const, axis: fallbackAxis, gare: "" };
+    const g = trouverGareOuVille(t);
+    if (g) return { mode: "PROVINCE" as const, axis: g.axis, gare: g.name };
+    if (isProvinceDestination(t)) return { mode: "PROVINCE" as const, axis: fallbackAxis, gare: "" };
+    return { mode: "URBAIN" as const, axis: detectAxisClient(t).axis, gare: "" };
+  };
+
   const handleOpenEditModal = (parcel: Parcel) => {
     setEditLocationModal({ isOpen: true, parcel });
     setEditAddressInput(parcel.delivery_address || "");
+    setEditAxisInfo(detectEditAxis(parcel.delivery_address || "", parcel.axis));
     setEditFeeInput(parcel.delivery_fee ?? 3000);
     setEditMemoInput(parcel.observation || "");
     setEditError(null);
@@ -1253,6 +1291,9 @@ export default function TrackingPage() {
       delivery_address: trimmedAddress,
       observation: editMemoInput.trim() || undefined,
     };
+    if (editAxisInfo.axis && editAxisInfo.axis !== parcel.axis) {
+      payload.axis = editAxisInfo.axis;
+    }
 
     if (isEnCours) {
       const feeNum = Number(editFeeInput);
@@ -4017,12 +4058,73 @@ export default function TrackingPage() {
                   data-cy="input-edit-address"
                   type="text"
                   value={editAddressInput}
-                  onChange={(e) => setEditAddressInput(e.target.value)}
+                  onChange={(e) => {
+                    setEditAddressInput(e.target.value);
+                    setEditAxisInfo((prev) => detectEditAxis(e.target.value, prev.axis));
+                  }}
                   placeholder="Ex: Analakely, Itaosy Cité, Ankorondrano..."
                   className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 transition"
                 />
+                {/* Axe : détecté automatiquement, modifiable */}
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="block text-[11px] font-bold text-slate-600">
+                    Type de destination
+                    <select
+                      data-cy="select-edit-dest-mode"
+                      value={editAxisInfo.mode}
+                      onChange={(e) => {
+                        const mode = e.target.value as "URBAIN" | "PROVINCE";
+                        setEditAxisInfo((prev) => ({ ...prev, mode, gare: mode === "URBAIN" ? "" : prev.gare }));
+                      }}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white"
+                    >
+                      <option value="URBAIN">Ville (9 axes)</option>
+                      <option value="PROVINCE">Province (gare / coopérative)</option>
+                    </select>
+                  </label>
+                  {editAxisInfo.mode === "PROVINCE" ? (
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Gare / coopérative (règle l&apos;axe : {editAxisInfo.axis || "—"})
+                      <select
+                        data-cy="select-edit-gare"
+                        value={editAxisInfo.gare}
+                        onChange={(e) => {
+                          const g = adminGares.find((x) => x.nom === e.target.value);
+                          setEditAxisInfo((prev) => ({ ...prev, gare: e.target.value, axis: g?.axe_code || prev.axis }));
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white"
+                      >
+                        <option value="">-- Choisir une gare --</option>
+                        <optgroup label="🏢 Gares Routières">
+                          {adminGares.filter((g) => g.type === "gare").map((g) => (
+                            <option key={g.id} value={g.nom}>{g.nom}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="🚌 Coopératives">
+                          {adminGares.filter((g) => g.type === "cooperative").map((g) => (
+                            <option key={g.id} value={g.nom}>{g.nom}</option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </label>
+                  ) : (
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Axe de livraison
+                      <select
+                        data-cy="select-edit-axis"
+                        value={editAxisInfo.axis}
+                        onChange={(e) => setEditAxisInfo((prev) => ({ ...prev, axis: e.target.value, gare: "" }))}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white"
+                      >
+                        {adminAxes.filter((a) => !a.code.startsWith("AXE_PROV")).map((a) => (
+                          <option key={a.code} value={a.code}>{a.libelle || a.code}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
                 <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
-                  💡 <span>L&apos;axe de livraison sera automatiquement mis à jour selon le quartier saisi.</span>
+                  💡 <span>L&apos;axe est détecté automatiquement selon le lieu saisi ; vous pouvez le changer dans la liste.</span>
                 </p>
               </div>
 

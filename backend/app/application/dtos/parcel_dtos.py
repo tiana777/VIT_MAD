@@ -56,6 +56,7 @@ class UpdateParcelContactDTO(BaseModel):
     recipient_name: Optional[str] = None
     recipient_phone: Optional[str] = None
     delivery_address: Optional[str] = None
+    axis: Optional[str] = None  # Axe choisi manuellement (prioritaire sur la détection automatique)
     designation: Optional[str] = None
     observation: Optional[str] = None
     merchandise_amount: Optional[int] = None
