@@ -412,7 +412,7 @@ export default function ImportPage() {
         return {
           ...r,
           deliveryAddress,
-          axis: axisDetect.axis,
+          axis: prov ? "AXE_PROVINCE" : axisDetect.axis,
           isFallbackAxis: axisDetect.isFallback,
           fluxType: prov ? "PROVINCE" : "COD",
           merchandiseAmount: mAmount,
@@ -503,7 +503,7 @@ export default function ImportPage() {
         operator: phoneDetect.operator,
         isValidPhone: phoneDetect.isValid,
         deliveryAddress: item.delivery_address || "Antananarivo",
-        axis: axisDetect.axis,
+        axis: isProvince ? "AXE_PROVINCE" : axisDetect.axis,
         isFallbackAxis: axisDetect.isFallback,
         fluxType,
         merchandiseAmount,
@@ -660,7 +660,8 @@ export default function ImportPage() {
       const axisDetect = detectAxisClient(address);
       const parsedFee = colFee >= 0 ? parseNumber(row[colFee]) : 0;
       const rawFee = parsedFee > 0 ? parsedFee : getAxisTarif(axisDetect.axis);
-      const fluxType: FluxType = (isProvinceAxis(axisDetect.axis) || isProvinceDestination(address)) ? "PROVINCE" : "COD";
+      const isProvinceRow = isProvinceAxis(axisDetect.axis) || isProvinceDestination(address);
+      const fluxType: FluxType = isProvinceRow ? "PROVINCE" : "COD";
 
       let hasErrors = false;
       let errorDetail: string | undefined;
@@ -679,7 +680,7 @@ export default function ImportPage() {
         isValidPhone: phoneDetect.isValid,
         deliveryAddress: address,
         designation: colDesignation >= 0 && row[colDesignation] ? String(row[colDesignation]).trim() : undefined,
-        axis: axisDetect.axis,
+        axis: isProvinceRow ? "AXE_PROVINCE" : axisDetect.axis,
         isFallbackAxis: axisDetect.isFallback,
         fluxType,
         merchandiseAmount: rawMerch,
@@ -1051,7 +1052,9 @@ export default function ImportPage() {
             className="px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none min-w-[240px] sm:min-w-[280px]"
           />
           <datalist id="import-sender-suggestions">
-            {vendors.slice(0, 15).map((v) => <option key={v.id} value={v.nom} />)}
+            {[...vendors]
+              .sort((a, b) => a.nom.localeCompare(b.nom, "fr"))
+              .map((v) => <option key={v.id} value={v.nom} />)}
           </datalist>
           {isSenderSpecified && !isKnownSender && (
             <button

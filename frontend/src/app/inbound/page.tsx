@@ -858,7 +858,7 @@ export default function InboundPage() {
           target.deliveryFee = isProvince ? 0 : detection.fee;
         }
         if (!target.isManualAxis) {
-          target.axis = detection.axis;
+          target.axis = isProvince ? "AXE_PROVINCE" : detection.axis;
           target.isAxisFallback = detection.isFallback;
           if (isProvince) {
             target.fluxType = "PROVINCE";
