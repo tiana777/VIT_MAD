@@ -173,7 +173,9 @@ def configurer_frontend(host_front: str) -> None:
     # Le registre npm peut couper la connexion (ECONNRESET) : on réessaie avant d'abandonner
     reseaux = ["--fetch-retries=5", "--fetch-retry-mintimeout=20000", "--fetch-timeout=300000"]
     for essai in range(1, 4):
-        res = subprocess.run([npm, "ci", "--no-audit", "--no-fund", *reseaux], cwd=str(FRONTEND))
+        # Production : pas de binaire Cypress (outil de test uniquement, téléchargement inutile)
+        env_prod = {**os.environ, "CYPRESS_INSTALL_BINARY": "0"}
+        res = subprocess.run([npm, "ci", "--no-audit", "--no-fund", *reseaux], cwd=str(FRONTEND), env=env_prod)
         if res.returncode == 0:
             break
         if essai == 3:
