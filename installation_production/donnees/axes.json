@@ -1,0 +1,65 @@
+[
+  {
+    "id": 1,
+    "code": "AXE_CENTRE_1",
+    "libelle": "Axe Centre Ville 1 (Hyper-Centre & Analakely)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 2,
+    "code": "AXE_CENTRE_2",
+    "libelle": "Axe Centre Ville 2 (Péri-Centre & Antanimena)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 3,
+    "code": "AXE_ITAOSY",
+    "libelle": "Axe Itaosy (67Ha, Itaosy & Ouest)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 4,
+    "code": "AXE_AMPITATAFIKA",
+    "libelle": "Axe Ampitatafika (Ampefiloha, Fenoarivo & Sud-Ouest)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 5,
+    "code": "AXE_AMBOHIMANGAKELY",
+    "libelle": "Axe Ambohimangakely (RN2 Est & By-pass)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 6,
+    "code": "AXE_SABOTSY_NAMEHANA",
+    "libelle": "Axe Sabotsy Namehana (RN3 Nord & Avaradrano)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 7,
+    "code": "AXE_IVATO",
+    "libelle": "Axe Ivato (RN4 Digue & Aéroport)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 8,
+    "code": "AXE_IAVOLOHA",
+    "libelle": "Axe Iavoloha (RN7 Sud & Atsimondrano)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  },
+  {
+    "id": 9,
+    "code": "AXE_ALASORA",
+    "libelle": "Axe Alasora (Sud-Est & By-pass Alasora)",
+    "type_axe": "URBAIN",
+    "actif": 1
+  }
+]

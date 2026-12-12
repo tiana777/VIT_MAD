@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "code": "max_future_days",
+    "valeur": "30",
+    "description": "Jours max dans le futur pour date_reception (A1)"
+  },
+  {
+    "id": 2,
+    "code": "frais_retour_regle",
+    "valeur": "FIXE",
+    "description": "Mode calcul frais retour: FIXE | POURCENTAGE | BAREME_PAR_AXE (A4)"
+  },
+  {
+    "id": 3,
+    "code": "frais_retour_montant_fixe",
+    "valeur": "2000",
+    "description": "Montant fixe Ar si règle FIXE (A4)"
+  },
+  {
+    "id": 4,
+    "code": "frais_retour_pourcentage",
+    "valeur": "50",
+    "description": "Pourcentage frais_livraison si règle POURCENTAGE (A4)"
+  },
+  {
+    "id": 5,
+    "code": "frais_retour_bareme_par_axe",
+    "valeur": "{\"AXE_CENTRE\":1500,\"AXE_RN1\":2000,\"AXE_RN2\":2500,\"AXE_RN3\":3000,\"AXE_RN4\":2500,\"AXE_RN7\":3000,\"AXE_SUD_EST\":2500,\"AXE_PROVINCE\":3000}",
+    "description": "Bareme JSON axe->montant si règle BAREME_PAR_AXE (A4)"
+  },
+  {
+    "id": 6,
+    "code": "frais_retour_sur_report_client",
+    "valeur": "false",
+    "description": "Appliquer frais retour sur REPORTE imputable client (A4)"
+  },
+  {
+    "id": 7,
+    "code": "feature_frais_retour_enabled",
+    "valeur": "true",
+    "description": "Feature flag frais de retour (A4)"
+  },
+  {
+    "id": 8,
+    "code": "capacite_max_colis_absolue",
+    "valeur": "30",
+    "description": "Plafond absolu anti-surcharge colis par tournée (A7)"
+  }
+]

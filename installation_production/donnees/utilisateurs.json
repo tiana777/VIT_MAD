@@ -1,0 +1,101 @@
+[
+  {
+    "id": 1,
+    "username": "admin",
+    "email": "admin@tmsexpress.mg",
+    "role": "SUPER_ADMIN",
+    "nom_complet": "Super Administrateur",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 2,
+    "username": "superviseur",
+    "email": "superviseur@tmsexpress.mg",
+    "role": "SUPERVISEUR",
+    "nom_complet": "SUP TSIORY",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 3,
+    "username": "agent1",
+    "email": "agent1@tmsexpress.mg",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Aina Razafy",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 4,
+    "username": "jeanpierre",
+    "email": "jyhpeh@gmail.com",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Jean Pierre",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 5,
+    "username": "patrick",
+    "email": "jeanpatrick@gmail.com",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Jean Patrick",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 6,
+    "username": "manoela",
+    "email": "manoela@gmail.com",
+    "role": "SUPER_ADMIN",
+    "nom_complet": "Rahariniaina Manoela",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 7,
+    "username": "rivah",
+    "email": "rivah@gmail.com",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Rivah",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 8,
+    "username": "directeur",
+    "email": "directeur@tmsexpress.mg",
+    "role": "SUPER_ADMIN",
+    "nom_complet": "Directeur des Opérations",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 9,
+    "username": "agent2",
+    "email": "agent2@tmsexpress.mg",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Faly Rabe",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 10,
+    "username": "agent3",
+    "email": "agent3@tmsexpress.mg",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Hery Andrianina",
+    "assigned_flux": null,
+    "actif": 1
+  },
+  {
+    "id": 11,
+    "username": "agent4",
+    "email": "agent4@tmsexpress.mg",
+    "role": "RECEPTIONNISTE",
+    "nom_complet": "Voahirana Rasoanaivo",
+    "assigned_flux": null,
+    "actif": 1
+  }
+]

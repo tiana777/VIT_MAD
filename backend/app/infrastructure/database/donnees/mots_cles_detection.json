@@ -1,0 +1,2530 @@
+[
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambodivona",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "gare ambodivona",
+  "ordre": 1
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "cotisse",
+  "ordre": 2
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "trans texpress",
+  "ordre": 3
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "tamatave",
+  "ordre": 4
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "toamasina",
+  "ordre": 5
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "moramanga",
+  "ordre": 6
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "brickaville",
+  "ordre": 7
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambatondrazaka",
+  "ordre": 8
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "fenerive",
+  "ordre": 9
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "sainte-marie",
+  "ordre": 10
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "sainte marie",
+  "ordre": 11
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ampasapito",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "gare ampasapito",
+  "ordre": 1
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "andranobevava",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "gare andranobevava",
+  "ordre": 1
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosibe",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "gare anosibe",
+  "ordre": 1
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosizato",
+  "ordre": 2
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "gare anosizato",
+  "ordre": 3
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "kofmad",
+  "ordre": 5
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "soatrans",
+  "ordre": 6
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "antsirabe",
+  "ordre": 7
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "fianarantsoa",
+  "ordre": 8
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "toliara",
+  "ordre": 9
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "tulear",
+  "ordre": 10
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ambositra",
+  "ordre": 11
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ambalavao",
+  "ordre": 12
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ihosy",
+  "ordre": 13
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "manakara",
+  "ordre": 14
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "fort-dauphin",
+  "ordre": 15
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "fort dauphin",
+  "ordre": 16
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "tolagnaro",
+  "ordre": 17
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "behoririka",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "gare behoririka",
+  "ordre": 1
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "andohatapenaka",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "gare andohatapenaka",
+  "ordre": 1
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "maki",
+  "ordre": 2
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "gare maki",
+  "ordre": 3
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "besady",
+  "ordre": 4
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "mahajanga",
+  "ordre": 5
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "majunga",
+  "ordre": 6
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "diego",
+  "ordre": 7
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "antsiranana",
+  "ordre": 8
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "sambava",
+  "ordre": 9
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "antalaha",
+  "ordre": 10
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "nosy be",
+  "ordre": 11
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "nosy-be",
+  "ordre": 12
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "maevatanana",
+  "ordre": 13
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambato-boeni",
+  "ordre": 14
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambanja",
+  "ordre": 15
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "antsohihy",
+  "ordre": 16
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "port-berge",
+  "ordre": 17
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ALASORA",
+  "mot": "amoronakona",
+  "ordre": 0
+ },
+ {
+  "categorie": "GARE",
+  "axe_code": "AXE_ALASORA",
+  "mot": "gare amoronakona",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ivato aeroport",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "aeroport ivato",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohidratrimo",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "mandrosoa ivato",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ivato horizon",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ivato tanana",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "croc farm",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "talatamaty",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "antanetibe talatamaty",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohibao",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambatolampy",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohidroa",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "andranomena",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "antehiroka",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohijanahary antehiroka",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "andrahara",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "andraharo",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "zone galaxy",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "galaxy",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "alarobia",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambodimita",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambodivonkely",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohimanandray",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohimandroso",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambohimitsinjo",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "anosisoa",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "anosivavaka",
+  "ordre": 26
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "antanety",
+  "ordre": 27
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "antanjombe",
+  "ordre": 28
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ambodihady",
+  "ordre": 29
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IVATO",
+  "mot": "ankazomanga",
+  "ordre": 30
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "sabotsy namehana",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "sabotsy",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "tsarafara",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "manarintsoa sabotsy",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambatofotsy",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "antsofinondry",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ankadikely ilafy",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ankadikely",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ilafy",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambohitrarahaba",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "antanandrano",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambatobe ambony",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambatobe ambany",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambatobe",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambatomainty",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "amboditsiry",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "analamahintsy cite",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "analamahintsy tanana",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "analamahintsy",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "androhibe",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "anjanahary",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "manjakaray",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "andravoahangy",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "anosy avaratra",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "lazaina",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "soavinimerina",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "manjaka ilafy",
+  "ordre": 26
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "antsampandrano ilafy",
+  "ordre": 27
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "ambohipanja",
+  "ordre": 28
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "andranobevava",
+  "ordre": 29
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_SABOTSY_NAMEHANA",
+  "mot": "masay",
+  "ordre": 30
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambodivoara",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambohimangakely",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "cmt",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "antsobolo",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "behintsy",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "bypass ambohimangakely",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "soamanandrariny",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambohibe",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ankadiefajoro",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambohitrakely",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ampahibe",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "besarety",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "soavinandriana",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambatokaranana",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambatomaro",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ankadindramamy",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ambohimirary",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "ampanotokana",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "andraisoro",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "nanisana",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "tsarahonenana",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "avaradoha",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "betongolo",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "mahavoky",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMBOHIMANGAKELY",
+  "mot": "mahazo",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambohimanambola",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "alasora alatsinainy",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "alasora mahatsinjo",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "alasora ambohitanety",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "alasora commune",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "alasora",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "bypass alasora",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "by-pass alasora",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambohidrazaka",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambolokandrina",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ankadindratombo",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ampandrana",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambohipo",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "androndra",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "morarano ambohitsoa",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "tsiadana",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambohitsoa",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambanidia",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "mandroseza",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "antanimora ampasanimalo",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ampasanimalo",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambatoroka",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ambohimiandra",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "miandrarivo",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "mahazoarivo",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ampamantanana",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "andohanimandroseza",
+  "ordre": 26
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "antsahabe",
+  "ordre": 27
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "volosarika",
+  "ordre": 28
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ankazotokana",
+  "ordre": 29
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "antsakaviro",
+  "ordre": 30
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ankatso",
+  "ordre": 31
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "antsahameva",
+  "ordre": 32
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "antsahamamy",
+  "ordre": 33
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "ankorahotra",
+  "ordre": 34
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "avaratr'antanimora",
+  "ordre": 35
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ALASORA",
+  "mot": "androndrakely",
+  "ordre": 36
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "iavoloha galana",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "iavoloha elgeco",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "iavoloha",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "imerimanjaka",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ambohijanaka",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "soavina",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "bypass gazety",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "bypass iavoloha",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "tongarivo",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "bevalala",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ambohimanala",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ambohimanatrika",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "tanjombato",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "andoharanofotsy",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "mandrimena",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "forello",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ankaraobato",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "manakambahiny",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ouest ambohijanahary",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "ankaditoho",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "marohoho",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "soanierana",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "tsarafaritra",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "tsimbazaza",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_IAVOLOHA",
+  "mot": "saropody",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ampitatafika ankaditany",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ampitatafika tetezana",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ampitatafika faliarivo",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ampitatafika",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "alakamisy fenoarivo",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "fenoarivo",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ambodiafontsy",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ambohimangidy",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosizato andrefana",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ambohimamory",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ambalavao-isotry",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ambalavao isotry",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "andavamamba",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "avaratetezana-bekiraro",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "avaratetezana",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "bekiraro",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ampefiloha",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosibe",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosipatrana",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosizato est",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosizato ouest",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosizato",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "ilanivato",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "namontana",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "angarangarana",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_AMPITATAFIKA",
+  "mot": "anosy",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "sinibeandrano",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambohidrapeto",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy marobiby",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy horizon",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambavahaditokana",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy andranonahoatra",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy cite",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy hopitaly",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy ambodifasika",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy ambohijanamasoandro",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy andohatanjona",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy ambodiapanga",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "itaosy",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "67ha",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "67 ha",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ampasika",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambodin'isotry",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambodinisotry",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "antohomadinika",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ambohitrimanjaka",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "andohatapenaka",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "ankasina",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "manarintsoa",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "anatihazo isotry",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "andranomanalina",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_ITAOSY",
+  "mot": "bemasoandro",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambatolampy tsimahafotsy",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambodivoanjo",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "amboniloha",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ivandry",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "morarano alarobia",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "soavimasoandro",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambodivona",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambatomitsangana",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ankadifotsy",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "antanimena",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ankorondrano",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "mandialaza",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "tsaramasay",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "ambodifasina",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_2",
+  "mot": "mahatony",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambatonakanga",
+  "ordre": 0
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambohitsorohitra",
+  "ordre": 1
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambatovinaky",
+  "ordre": 2
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambodifilao",
+  "ordre": 3
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "soarano",
+  "ordre": 4
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "amparibe",
+  "ordre": 5
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "avaratr'imahamasina",
+  "ordre": 6
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ampasamadinika",
+  "ordre": 7
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "amboasarikely",
+  "ordre": 8
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "faravohitra",
+  "ordre": 9
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "isoraka",
+  "ordre": 10
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "tsaralalana",
+  "ordre": 11
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambondrona",
+  "ordre": 12
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "tsiazotafo",
+  "ordre": 13
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "andafiavaratra",
+  "ordre": 14
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "manjakamiadana",
+  "ordre": 15
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "behoririka",
+  "ordre": 16
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "analakely",
+  "ordre": 17
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ankadilalana",
+  "ordre": 18
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "fiadanana",
+  "ordre": 19
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "mahamasina",
+  "ordre": 20
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "tsimialonjafy",
+  "ordre": 21
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambanin'ampamarinana",
+  "ordre": 22
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambohijatovo",
+  "ordre": 23
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "mananjara",
+  "ordre": 24
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "fort-voyron",
+  "ordre": 25
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "petite vitesse",
+  "ordre": 26
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "antaninandro",
+  "ordre": 27
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "ambohipotsy",
+  "ordre": 28
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "andohalo",
+  "ordre": 29
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "anjohy",
+  "ordre": 30
+ },
+ {
+  "categorie": "URBAIN",
+  "axe_code": "AXE_CENTRE_1",
+  "mot": "antaninarenina",
+  "ordre": 31
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "sabotsy namehana",
+  "ordre": 0
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "sabotsy",
+  "ordre": 1
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambohimanambola tetezana",
+  "ordre": 2
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambohimanambola",
+  "ordre": 3
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "alasora alatsinainy",
+  "ordre": 4
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "alasora mahatsinjo",
+  "ordre": 5
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "alasora ambohitanety",
+  "ordre": 6
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "iavoloha galana",
+  "ordre": 7
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "iavoloha elgeco plus",
+  "ordre": 8
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "iavoloha elgeco",
+  "ordre": 9
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "iavoloha",
+  "ordre": 10
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "imerimanjaka bypass",
+  "ordre": 11
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "imerimanjaka",
+  "ordre": 12
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambohijanaka",
+  "ordre": 13
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "itaosy sinibeandrano",
+  "ordre": 14
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "sinibeandrano",
+  "ordre": 15
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "itaosy ambohidrapeto",
+  "ordre": 16
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambohidrapeto",
+  "ordre": 17
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "soavina",
+  "ordre": 18
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ivato aeroport",
+  "ordre": 19
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "aeroport ivato",
+  "ordre": 20
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambohidratrimo",
+  "ordre": 21
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "mandrosoa ivato",
+  "ordre": 22
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ivato horizon",
+  "ordre": 23
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ivato",
+  "ordre": 24
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambodivoara",
+  "ordre": 25
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "rond point bypass",
+  "ordre": 26
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "rond-point bypass",
+  "ordre": 27
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "antsofinondry",
+  "ordre": 28
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "croc farm",
+  "ordre": 29
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "tsarafara",
+  "ordre": 30
+ },
+ {
+  "categorie": "TARIF_5000",
+  "axe_code": null,
+  "mot": "ambatofotsy",
+  "ordre": 31
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ankadindratombo",
+  "ordre": 0
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "alasora commune",
+  "ordre": 1
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "rond point bypass alasora",
+  "ordre": 2
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "by pass cote alasora",
+  "ordre": 3
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "bypass alasora",
+  "ordre": 4
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "by-pass alasora",
+  "ordre": 5
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohidrazaka",
+  "ordre": 6
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ankadikely ilafy",
+  "ordre": 7
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ankadikely",
+  "ordre": 8
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ilafy",
+  "ordre": 9
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohitrarahaba",
+  "ordre": 10
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "antanandrano",
+  "ordre": 11
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambatobe ambony",
+  "ordre": 12
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambolokandrina",
+  "ordre": 13
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "tanjombato",
+  "ordre": 14
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "andoharanofotsy",
+  "ordre": 15
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "mandrimena",
+  "ordre": 16
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "forello",
+  "ordre": 17
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "itaosy andranonahoatra",
+  "ordre": 18
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "andranonahoatra",
+  "ordre": 19
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "itaosy cite",
+  "ordre": 20
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "anosizato andrefana",
+  "ordre": 22
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ampitatafika avaravohitra",
+  "ordre": 23
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ampitatafika tetezana",
+  "ordre": 24
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ampitatafika",
+  "ordre": 25
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ankaraobato",
+  "ordre": 26
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "bemasoandro",
+  "ordre": 27
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "fenoarivo",
+  "ordre": 28
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "alakamisy fenoarivo",
+  "ordre": 29
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambodiafontsy",
+  "ordre": 30
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimangidy",
+  "ordre": 31
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohibao",
+  "ordre": 32
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambatolampy",
+  "ordre": 33
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "talatamaty",
+  "ordre": 34
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "antanetibe talatamaty",
+  "ordre": 35
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "antanetibe",
+  "ordre": 36
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohidroa",
+  "ordre": 37
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "andranomena",
+  "ordre": 38
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimangakely ankadilalana",
+  "ordre": 39
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimangaely eo cmt",
+  "ordre": 40
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimangakely eo cmt",
+  "ordre": 41
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimangakely cmt",
+  "ordre": 42
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimangakely",
+  "ordre": 43
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "antsobolo",
+  "ordre": 44
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "behintsy",
+  "ordre": 45
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "soamanandrariny",
+  "ordre": 46
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohibe",
+  "ordre": 47
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "antehiroka",
+  "ordre": 48
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "tongarivo",
+  "ordre": 49
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "bevalala",
+  "ordre": 50
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimanala",
+  "ordre": 51
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambohimanatrika",
+  "ordre": 52
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "marobiby",
+  "ordre": 53
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "itaosy horizon",
+  "ordre": 54
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "ambatolampy tsimahafotsy",
+  "ordre": 55
+ },
+ {
+  "categorie": "TARIF_4000",
+  "axe_code": null,
+  "mot": "alasora",
+  "ordre": 56
+ },
+ {
+  "categorie": "TARIF_3000",
+  "axe_code": null,
+  "mot": "ambatobe ambany",
+  "ordre": 0
+ },
+ {
+  "categorie": "TARIF_3000",
+  "axe_code": null,
+  "mot": "anosizato est",
+  "ordre": 1
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "toamasina"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "tamatave"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "moramanga"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "brickaville"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "ambatondrazaka"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "fenerive"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "sainte-marie"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "sainte marie"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "mahajanga"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "majunga"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "maevatanana"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "ambato-boeni"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "ambanja"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "antsohihy"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "port-berge"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "antsiranana"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "diego"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "sambava"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "antalaha"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "nosy be"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "nosy-be"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "antsirabe"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "ambositra"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "fianarantsoa"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "ambalavao"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "ihosy"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "manakara"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "farafangana"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "fort-dauphin"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "fort dauphin"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "tolagnaro"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "toliara"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "tulear"
+ },
+ {
+  "categorie": "PROVINCE",
+  "axe_code": null,
+  "mot": "morondava"
+ }
+]

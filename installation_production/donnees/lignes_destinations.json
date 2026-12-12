@@ -1,0 +1,135 @@
+[
+ {
+  "id": 28,
+  "zone_id": 228,
+  "destination": "Tamatave (Toamasina)",
+  "corridor_national": "RN2 Est",
+  "description": "Liaison principale Côte Est"
+ },
+ {
+  "id": 29,
+  "zone_id": 228,
+  "destination": "Moramanga",
+  "corridor_national": "RN2 Est",
+  "description": "Liaison intermédiaire"
+ },
+ {
+  "id": 30,
+  "zone_id": 228,
+  "destination": "Brickaville",
+  "corridor_national": "RN2 Est",
+  "description": "Liaison intermédiaire"
+ },
+ {
+  "id": 31,
+  "zone_id": 229,
+  "destination": "Tamatave",
+  "corridor_national": "RN2 VIP",
+  "description": "Navette premium"
+ },
+ {
+  "id": 32,
+  "zone_id": 229,
+  "destination": "Majunga",
+  "corridor_national": "RN4 VIP",
+  "description": "Navette premium"
+ },
+ {
+  "id": 33,
+  "zone_id": 229,
+  "destination": "Fianarantsoa",
+  "corridor_national": "RN7 VIP",
+  "description": "Navette premium"
+ },
+ {
+  "id": 34,
+  "zone_id": 230,
+  "destination": "Tamatave",
+  "corridor_national": "RN2 Express",
+  "description": "Transport rapide"
+ },
+ {
+  "id": 43,
+  "zone_id": 234,
+  "destination": "Majunga (Mahajanga)",
+  "corridor_national": "RN4 Ouest",
+  "description": "Liaison Boeny"
+ },
+ {
+  "id": 44,
+  "zone_id": 234,
+  "destination": "Antsiranana (Diégo-Suarez)",
+  "corridor_national": "RN6 Nord",
+  "description": "Liaison Diana"
+ },
+ {
+  "id": 45,
+  "zone_id": 234,
+  "destination": "Nosy Be / Ambanja",
+  "corridor_national": "RN6 Nord",
+  "description": "Liaison Nord Ouest"
+ },
+ {
+  "id": 46,
+  "zone_id": 234,
+  "destination": "Port-Bergé",
+  "corridor_national": "RN4/RN6",
+  "description": "Liaison Sofia"
+ },
+ {
+  "id": 47,
+  "zone_id": 235,
+  "destination": "Majunga",
+  "corridor_national": "RN4 VIP",
+  "description": "Transport VIP"
+ },
+ {
+  "id": 48,
+  "zone_id": 236,
+  "destination": "Arivonimamo",
+  "corridor_national": "RN1 Ouest",
+  "description": "Ligne suburbaine"
+ },
+ {
+  "id": 49,
+  "zone_id": 236,
+  "destination": "Miarinarivo",
+  "corridor_national": "RN1 Ouest",
+  "description": "Liaison Itasy"
+ },
+ {
+  "id": 50,
+  "zone_id": 237,
+  "destination": "Imerintsiatosika",
+  "corridor_national": "RN1",
+  "description": "Ligne suburbaine"
+ },
+ {
+  "id": 51,
+  "zone_id": 237,
+  "destination": "Tsiroanomandidy",
+  "corridor_national": "RN1 bis",
+  "description": "Liaison Bongolava"
+ },
+ {
+  "id": 52,
+  "zone_id": 238,
+  "destination": "Manjakandriana",
+  "corridor_national": "RN2",
+  "description": "Ligne suburbaine"
+ },
+ {
+  "id": 53,
+  "zone_id": 239,
+  "destination": "Anjozorobe",
+  "corridor_national": "RN3",
+  "description": "Liaison Nord"
+ },
+ {
+  "id": 54,
+  "zone_id": 242,
+  "destination": "Toutes Provinces Fret Aérien",
+  "corridor_national": "Aérien",
+  "description": "Fret Aérien"
+ }
+]

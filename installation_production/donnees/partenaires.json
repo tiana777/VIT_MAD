@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "nom": "Cotisse Transport VIP & Colis",
+    "contact": "032 11 027 10",
+    "type": "COOPERATIVE",
+    "gare_rattachement": "Ambodivona",
+    "actif": 1
+  },
+  {
+    "id": 2,
+    "nom": "Soatrans Coopérative",
+    "contact": "034 05 600 00",
+    "type": "COOPERATIVE",
+    "gare_rattachement": "Ambodivona",
+    "actif": 1
+  },
+  {
+    "id": 3,
+    "nom": "Besady Plus Transport",
+    "contact": "033 15 220 30",
+    "type": "COOPERATIVE",
+    "gare_rattachement": "Andohatapenaka",
+    "actif": 1
+  }
+]

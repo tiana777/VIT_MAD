@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+/lib/
+/lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node & Next.js
+node_modules/
+.next/
+out/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# Cypress
+cypress/videos/
+cypress/screenshots/
+
+# Environment & OS
+.env.local
+.env.*.local
+Thumbs.db
+[Ee]xpress/
+*.log
+
+# Secrets et base locale (ne jamais versionner)
+.env
+backend/.env
+backend/tms.db
+
+# Installation production : identifiants générés (à supprimer après usage)
+installation_production/identifiants_initiaux.txt
