@@ -29,6 +29,7 @@ export interface DynamicGare {
   type: "gare" | "cooperative" | "quartier";
   fee: number;
   destinations?: string;
+  villes?: string[];
 }
 
 export const DYNAMIC_GARES: DynamicGare[] = [];
@@ -62,7 +63,7 @@ export function registerDynamicGare(gare: DynamicGare) {
 }
 
 export function syncMasterZones(
-  zones: Array<{ nom: string; type?: string; axe_code?: string; tarif_livraison?: number; destinations?: string }>
+  zones: Array<{ nom: string; type?: string; axe_code?: string; tarif_livraison?: number; destinations?: string; villes?: string[] }>
 ) {
   if (!Array.isArray(zones)) return;
   for (const z of zones) {
@@ -73,8 +74,26 @@ export function syncMasterZones(
       type: (z.type as any) || "quartier",
       fee: z.tarif_livraison || 3000,
       destinations: z.destinations,
+      villes: z.villes,
     });
   }
+}
+
+// Gare ou coopérative de Tana qui dessert la ville de province saisie (ex. "Ambositra").
+// Retourne le nom de la gare, son axe de Tana et la ville reconnue.
+export function trouverGareProvince(address: string): { name: string; axis: LogisticAxis; ville: string } | null {
+  if (!address) return null;
+  const norm = normalizeText(address);
+  for (const dg of DYNAMIC_GARES) {
+    for (const ligne of dg.villes || []) {
+      // "Tamatave (Toamasina)" -> ["Tamatave (Toamasina)", "Tamatave", "Toamasina"]
+      const variantes = [ligne, ...ligne.split(/[()\/]/)].map((v) => normalizeText(v.trim())).filter((v) => v.length >= 4);
+      if (variantes.some((v) => norm.includes(v))) {
+        return { name: dg.name, axis: dg.axis, ville: ligne };
+      }
+    }
+  }
+  return null;
 }
 
 export function getAxisForGareClient(gareOrAxis: string): LogisticAxis | null {

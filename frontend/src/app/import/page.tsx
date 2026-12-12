@@ -22,10 +22,11 @@ import {
   Trash2,
 } from "lucide-react";
 import { detectMalagasyPhone } from "../../lib/phone";
-import { detectAxisClient, isProvinceDestination, registerDynamicGare, syncMasterZones, appliquerConfigDetection } from "../../lib/axis";
+import { detectAxisClient, isProvinceDestination, registerDynamicGare, syncMasterZones, appliquerConfigDetection, trouverGareProvince } from "../../lib/axis";
 import {
   fetchVendors,
   fetchAxes,
+  fetchMasterZones,
   createVendor,
   createMasterZone,
   createParcelBatch,
@@ -51,6 +52,7 @@ interface ParsedParcelRow {
   designation?: string;
   axis: LogisticAxis;
   isFallbackAxis?: boolean;
+  gareProvince?: string;
   fluxType: FluxType;
   merchandiseAmount: number;
   deliveryFee: number;
@@ -63,6 +65,7 @@ interface ParsedParcelRow {
 export default function ImportPage() {
   const [activeMode, setActiveMode] = useState<"csv" | "ai_vision">("csv");
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [provinceGares, setProvinceGares] = useState<{ id: number; nom: string; type: string; axe_code?: string }[]>([]);
   const [axesList, setAxesList] = useState<
     { code: string; libelle: string; type_axe?: string; tarif_livraison?: number; zones_details?: { nom: string; type?: string; axe_code?: string; tarif_livraison?: number; destinations?: string }[] }[]
   >([]);
@@ -178,6 +181,13 @@ export default function ImportPage() {
         ));
       }
     });
+    // Liste complète des zones avec les villes desservies par chaque gare / coopérative
+    fetchMasterZones().then((zones) => {
+      if (Array.isArray(zones)) {
+        syncMasterZones(zones);
+        setProvinceGares(zones.filter((z: any) => z.type === "gare" || z.type === "cooperative"));
+      }
+    });
   }, []);
 
   const getAxisTarif = (axisCode: string): number => {
@@ -230,6 +240,18 @@ export default function ImportPage() {
     } finally {
       setIsCreatingSender(false);
     }
+  };
+
+  // Affectation en lot d'une gare / coopérative de Tana à des colis province (même liste que la réception)
+  const applyGareToIndexes = (indexes: number[], gareNom: string) => {
+    const gare = provinceGares.find((g) => g.nom === gareNom);
+    if (!gare || !gare.axe_code) return;
+    const axe = gare.axe_code as LogisticAxis;
+    applyAxisToIndexes(indexes, axe);
+    const cibles = new Set(indexes);
+    setParsedRows((prev) =>
+      prev.map((r) => (cibles.has(r.index) ? { ...r, gareProvince: gare.nom } : r))
+    );
   };
 
   // Changement d'axe en lot pour un groupe de colis (ex. tous les colis province)
@@ -407,13 +429,15 @@ export default function ImportPage() {
       prev.map((r) => {
         if (r.index !== rowIndex) return r;
         const prov = isProvinceAxis(axisDetect.axis) || isProvinceDestination(deliveryAddress || "");
+        const gareA = prov ? trouverGareProvince(deliveryAddress || "") : null;
         const mAmount = prov ? 0 : r.merchandiseAmount;
         const fee = prov ? 0 : (r.deliveryFee > 0 ? r.deliveryFee : axisDetect.fee);
         return {
           ...r,
           deliveryAddress,
-          axis: prov ? "AXE_PROVINCE" : axisDetect.axis,
+          axis: gareA ? gareA.axis : axisDetect.axis,
           isFallbackAxis: axisDetect.isFallback,
+          gareProvince: gareA ? `${gareA.name} (${gareA.ville})` : undefined,
           fluxType: prov ? "PROVINCE" : "COD",
           merchandiseAmount: mAmount,
           deliveryFee: fee,
@@ -481,6 +505,7 @@ export default function ImportPage() {
         isProvinceAxis(axisDetect.axis) ||
         isProvinceDestination(item.delivery_address || "") ||
         (item.zone || "").toUpperCase() === "PROVINCE";
+      const gareAi = isProvince ? trouverGareProvince(item.delivery_address || "") : null;
       const fluxType: FluxType = isProvince ? "PROVINCE" : "COD";
       // Province: COD=0 et frais=0 (à récupérer auprès de l'expéditeur)
       const merchandiseAmount = isProvince ? 0 : (item.merchandise_amount || 0);
@@ -503,8 +528,9 @@ export default function ImportPage() {
         operator: phoneDetect.operator,
         isValidPhone: phoneDetect.isValid,
         deliveryAddress: item.delivery_address || "Antananarivo",
-        axis: isProvince ? "AXE_PROVINCE" : axisDetect.axis,
+        axis: gareAi ? gareAi.axis : axisDetect.axis,
         isFallbackAxis: axisDetect.isFallback,
+        gareProvince: gareAi ? `${gareAi.name} (${gareAi.ville})` : undefined,
         fluxType,
         merchandiseAmount,
         deliveryFee: fee,
@@ -661,6 +687,7 @@ export default function ImportPage() {
       const parsedFee = colFee >= 0 ? parseNumber(row[colFee]) : 0;
       const rawFee = parsedFee > 0 ? parsedFee : getAxisTarif(axisDetect.axis);
       const isProvinceRow = isProvinceAxis(axisDetect.axis) || isProvinceDestination(address);
+      const gareEx = isProvinceRow ? trouverGareProvince(address) : null;
       const fluxType: FluxType = isProvinceRow ? "PROVINCE" : "COD";
 
       let hasErrors = false;
@@ -680,8 +707,9 @@ export default function ImportPage() {
         isValidPhone: phoneDetect.isValid,
         deliveryAddress: address,
         designation: colDesignation >= 0 && row[colDesignation] ? String(row[colDesignation]).trim() : undefined,
-        axis: isProvinceRow ? "AXE_PROVINCE" : axisDetect.axis,
+        axis: gareEx ? gareEx.axis : axisDetect.axis,
         isFallbackAxis: axisDetect.isFallback,
+        gareProvince: gareEx ? `${gareEx.name} (${gareEx.ville})` : undefined,
         fluxType,
         merchandiseAmount: rawMerch,
         deliveryFee: rawFee,
@@ -1449,20 +1477,25 @@ export default function ImportPage() {
                   defaultValue=""
                   onChange={(e) => {
                     if (!e.target.value) return;
-                    applyAxisToIndexes(
+                    applyGareToIndexes(
                       parsedRows.filter((r) => r.fluxType === "PROVINCE").map((r) => r.index),
-                      e.target.value as LogisticAxis
+                      e.target.value
                     );
                     e.target.value = "";
                   }}
                   className="px-2 py-1 text-xs font-semibold rounded-lg border border-violet-300 bg-white text-slate-800"
                 >
-                  <option value="">— Choisir un axe —</option>
-                  {axesList.filter((a) => isProvinceAxis(a.code)).map((a) => (
-                    <option key={a.code} value={a.code}>
-                      {a.libelle || a.code}
-                    </option>
-                  ))}
+                  <option value="">-- Sélectionner la Gare --</option>
+                  <optgroup label="🏢 Gares Routières (➔ Axes)">
+                    {provinceGares.filter((g) => g.type === "gare").map((g) => (
+                      <option key={g.id} value={g.nom}>{g.nom}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🚌 Coopératives (➔ Axes)">
+                    {provinceGares.filter((g) => g.type === "cooperative").map((g) => (
+                      <option key={g.id} value={g.nom}>{g.nom}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </label>
             </div>
@@ -1573,6 +1606,9 @@ export default function ImportPage() {
                             <PlusCircle className="h-3 w-3" /> Ajouter à l&apos;axe
                           </button>
                         </div>
+                      )}
+                      {row.gareProvince && (
+                        <div className="mb-1 text-[10px] font-bold text-violet-700">🚌 {row.gareProvince}</div>
                       )}
                       <select
                         value={row.axis}

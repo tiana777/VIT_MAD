@@ -35,6 +35,7 @@ import {
   syncMasterZones,
   getAxisForGareClient,
   appliquerConfigDetection,
+  trouverGareProvince,
 } from "../../lib/axis";
 import {
   fetchVendors,
@@ -858,7 +859,8 @@ export default function InboundPage() {
           target.deliveryFee = isProvince ? 0 : detection.fee;
         }
         if (!target.isManualAxis) {
-          target.axis = isProvince ? "AXE_PROVINCE" : detection.axis;
+          const gareProv = isProvince ? trouverGareProvince(value) : null;
+          target.axis = gareProv ? gareProv.axis : detection.axis;
           target.isAxisFallback = detection.isFallback;
           if (isProvince) {
             target.fluxType = "PROVINCE";
