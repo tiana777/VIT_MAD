@@ -38,6 +38,7 @@ import {
   updateParcelStatus,
   updateParcelContact,
   reassignParcel,
+  returnParcelToDepot,
   markParcelPrepaid,
   startTour,
   deleteParcel,
@@ -184,6 +185,8 @@ export default function TrackingPage() {
   const [activeUserNom, setActiveUserNom] = useState<string>("");
   const [reassignTargetCourierId, setReassignTargetCourierId] = useState<number | "">("");
   const [reassignReason, setReassignReason] = useState<string>("Panne de moto du livreur initial");
+  // Vrai quand la modale de réassignation sert au retour au dépôt suivi d'une réassignation immédiate
+  const [isReturnToDepot, setIsReturnToDepot] = useState<boolean>(false);
 
   useEffect(() => {
     const updateRole = () => {
@@ -548,7 +551,13 @@ export default function TrackingPage() {
     }
   };
 
+  const handleOpenReturnDepotModal = (parcel: Parcel) => {
+    handleOpenReassignModal(parcel);
+    setIsReturnToDepot(true);
+  };
+
   const handleOpenReassignModal = (parcel: Parcel) => {
+    setIsReturnToDepot(false);
     if (parcel.status === "EN_COURS" && currentUserRole !== "SUPER_ADMIN") {
       setFeedbackMessage({
         type: "error",
@@ -709,14 +718,22 @@ export default function TrackingPage() {
           throw new Error("Veuillez choisir un coursier cible pour la réassignation.");
         }
         const targetCourier = couriers.find((c) => c.id === Number(reassignTargetCourierId));
-        await reassignParcel(targetParcel.id, Number(reassignTargetCourierId), {
-          tourDate: selectedDate,
-          reason: targetParcel.status === "EN_COURS" ? reassignReason : undefined,
-        });
+        if (isReturnToDepot) {
+          await returnParcelToDepot(targetParcel.id, Number(reassignTargetCourierId), {
+            tourDate: selectedDate,
+          });
+        } else {
+          await reassignParcel(targetParcel.id, Number(reassignTargetCourierId), {
+            tourDate: selectedDate,
+            reason: targetParcel.status === "EN_COURS" ? reassignReason : undefined,
+          });
+        }
 
         setFeedbackMessage({
           type: "success",
-          text: `Colis BDR-${targetParcel.tracking_number} réassigné avec succès à ${targetCourier?.name || "Livreur"} !`,
+          text: isReturnToDepot
+            ? `Colis BDR-${targetParcel.tracking_number} remis au dépôt puis réassigné à ${targetCourier?.name || "Livreur"} !`
+            : `Colis BDR-${targetParcel.tracking_number} réassigné avec succès à ${targetCourier?.name || "Livreur"} !`,
         });
 
         await loadData();
@@ -2044,6 +2061,17 @@ export default function TrackingPage() {
                             <Truck className="w-3.5 h-3.5 text-blue-600" />
                             {parcel.status === "EN_COURS" && currentUserRole === "SUPER_ADMIN" ? "👑 Urgence" : "Réassigner"}
                           </button>
+
+                          {(parcel.status === "ASSIGNE" || parcel.status === "REPORTE") && (
+                            <button
+                              data-cy={`btn-return-depot-${parcel.id}`}
+                              onClick={() => handleOpenReturnDepotModal(parcel)}
+                              className="px-2.5 py-1.5 border font-bold text-xs rounded-lg transition flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300"
+                              title="Remettre le colis au dépôt puis le réassigner immédiatement (historique tracé, aucun impact financier)"
+                            >
+                              ↩ Retour dépôt
+                            </button>
+                          )}
                         </>
                       ) : parcel.status === "LIVRE" ? (
                         parcel.total_to_collect > 0 ? (
@@ -3550,6 +3578,8 @@ export default function TrackingPage() {
                 <h3 className="font-black text-lg text-slate-800">
                   {targetParcel.status === "EN_COURS"
                     ? "👑 Réassignation d'Urgence Terrain (Super Admin)"
+                    : isReturnToDepot
+                    ? "Retour au dépôt & réassignation immédiate"
                     : "Réassignation de Colis"}
                 </h3>
                 <p className="text-xs text-slate-500">

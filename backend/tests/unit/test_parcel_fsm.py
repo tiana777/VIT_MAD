@@ -155,3 +155,22 @@ class TestParcelStateMachine:
             assert not ParcelStateMachine.can_transition(from_s, to_s)
             with pytest.raises(InvalidStateTransitionException):
                 ParcelStateMachine.validate_transition(from_s, to_s)
+
+
+class TestReturnToDepotTransitions:
+    """Retour au dépôt : seuls ASSIGNE et REPORTE peuvent repasser par EN_DEPOT (aucun flux financier touché)."""
+
+    @pytest.mark.parametrize("from_s", [ParcelStatus.ASSIGNE, ParcelStatus.REPORTE])
+    def test_return_to_depot_allowed_from_assigned_or_reported(self, from_s):
+        assert ParcelStateMachine.can_transition(from_s, ParcelStatus.EN_DEPOT)
+        ParcelStateMachine.validate_transition(from_s, ParcelStatus.EN_DEPOT)
+
+    def test_return_to_depot_then_reassign_is_allowed(self):
+        ParcelStateMachine.validate_transition(ParcelStatus.ASSIGNE, ParcelStatus.EN_DEPOT)
+        ctx = TransitionContext(courier_id=2)
+        ParcelStateMachine.validate_transition(ParcelStatus.EN_DEPOT, ParcelStatus.ASSIGNE, ctx)
+
+    def test_return_to_depot_refused_while_in_progress(self):
+        assert not ParcelStateMachine.can_transition(ParcelStatus.EN_COURS, ParcelStatus.EN_DEPOT)
+        with pytest.raises(InvalidStateTransitionException):
+            ParcelStateMachine.validate_transition(ParcelStatus.EN_COURS, ParcelStatus.EN_DEPOT)

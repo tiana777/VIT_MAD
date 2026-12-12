@@ -821,6 +821,83 @@ class ParcelUseCases:
         self.db.commit()
         return self._to_response_dto(saved, include_history=True)
 
+    def return_to_depot_and_reassign(
+        self,
+        parcel_id: int,
+        courier_id: int,
+        reason: Optional[str] = None,
+        tour_id: Optional[int] = None,
+        tour_date: Optional[str] = None,
+        user_role: str = "SUPERVISEUR",
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Remet un colis au dépôt puis le réassigne immédiatement à un coursier.
+
+        Périmètre volontairement limité aux statuts ASSIGNE et REPORTE : aucun encaissement,
+        frais ni solde n'existe encore sur ces colis, donc le flux financier n'est pas modifié.
+        """
+        parcel = self.repo.get_by_id(parcel_id)
+        if not parcel:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+
+        if parcel.status not in (ParcelStatus.ASSIGNE, ParcelStatus.REPORTE):
+            raise BusinessRuleViolationException(
+                f"Retour au dépôt impossible pour le colis BDR-{parcel.tracking_number} au statut "
+                f"'{parcel.status.value}' (autorisé : Assigné ou Reporté)."
+            )
+
+        old_status = parcel.status
+        old_courier_id = parcel.courier_id
+        motif_depot = reason or f"Retour au dépôt depuis le coursier #{old_courier_id}"
+
+        # 1. Retour au dépôt (libère le coursier et la tournée)
+        old_tour_id = parcel.tour_id
+        parcel.unassign()
+        saved = self.repo.save(parcel)
+        self.record_history(
+            colis_id=saved.id,
+            action="RETOUR_DEPOT",
+            user_id=user_id,
+            user_nom=user_nom,
+            user_role=user_role,
+            statut_precedent=old_status.value,
+            statut_nouveau=ParcelStatus.EN_DEPOT.value,
+            motif=motif_depot,
+            details=f"Colis remis au dépôt par {user_nom or user_role}, puis réassigné immédiatement au coursier #{courier_id}",
+            parcel_domain=saved,
+        )
+        self.db.commit()
+
+        # Recalcule le total théorique de l'ancienne tournée (le colis n'en fait plus partie)
+        if old_tour_id:
+            from backend.app.infrastructure.persistence.models import ParcelORM
+            from backend.app.infrastructure.persistence.repositories import PostgresTourRepository
+            tour_repo = PostgresTourRepository(self.db)
+            old_tour = tour_repo.get_by_id(old_tour_id)
+            if old_tour:
+                parcels_in_old_tour = (
+                    self.db.query(ParcelORM)
+                    .filter(ParcelORM.tournee_id == old_tour_id, ParcelORM.actif == 1)
+                    .all()
+                )
+                old_tour.parcels = [self.repo._to_domain(po) for po in parcels_in_old_tour]
+                old_tour.calculate_theoretical_total()
+                tour_repo.save(old_tour)
+                self.db.commit()
+
+        # 2. Réassignation immédiate (mêmes règles et même historique AFFECTATION_LIVREUR que la réassignation standard)
+        return self.reassign_parcel(
+            parcel_id=parcel_id,
+            courier_id=courier_id,
+            tour_id=tour_id,
+            tour_date=tour_date,
+            reason=f"Réassigné après retour au dépôt : {motif_depot}",
+            user_role=user_role,
+            user_id=user_id,
+            user_nom=user_nom,
+        )
+
     def mark_as_prepaid(
         self,
         parcel_id: int,

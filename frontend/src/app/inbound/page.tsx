@@ -907,12 +907,16 @@ export default function InboundPage() {
   const formatAriary = (amount: number) =>
     (amount || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " Ar";
 
-  const totalParcels = rows.length;
-  const totalMerchandise = rows.reduce(
+  // Seules les lignes réellement saisies comptent (la ligne vide de départ ne doit pas ajouter de frais)
+  const lignesSaisies = rows.filter(
+    (r) => r.recipientName.trim() || r.recipientPhone.trim() || r.deliveryAddress.trim()
+  );
+  const totalParcels = lignesSaisies.length;
+  const totalMerchandise = lignesSaisies.reduce(
     (sum, r) => sum + (Number(r.merchandiseAmount) || 0),
     0
   );
-  const totalFees = rows.reduce(
+  const totalFees = lignesSaisies.reduce(
     (sum, r) => sum + (Number(r.deliveryFee) || 0),
     0
   );
@@ -937,8 +941,14 @@ export default function InboundPage() {
     }
 
     // Validate Rows
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
+    if (lignesSaisies.length === 0) {
+      setErrorMessage("Saisissez au moins un colis avant d'enregistrer.");
+      return;
+    }
+
+    // Seules les lignes saisies sont contrôlées et envoyées (même règle que les totaux)
+    for (let i = 0; i < lignesSaisies.length; i++) {
+      const r = lignesSaisies[i];
       // Note : recipientName est facultatif selon la consigne
       const phoneCheck = detectMalagasyPhone(r.recipientPhone);
       if (!phoneCheck.isValid) {
@@ -956,7 +966,7 @@ export default function InboundPage() {
     }
 
     // Check for unknown gares/cooperatives
-    const canProceed = await detectUnknownGares(rows);
+    const canProceed = await detectUnknownGares(lignesSaisies);
     if (!canProceed) return;
 
     setIsSubmitting(true);
@@ -970,7 +980,7 @@ export default function InboundPage() {
         activeReceptionist?.nom ||
         (typeof window !== "undefined" ? localStorage.getItem("tms_user_nom") || undefined : undefined);
 
-      const payload = rows.map((r) => ({
+      const payload = lignesSaisies.map((r) => ({
         vendor_id: selectedVendorId || 1,
         sender_type: senderType,
         sender_name: senderName,

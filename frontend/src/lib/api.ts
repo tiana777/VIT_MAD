@@ -670,6 +670,32 @@ export async function createOrAssignTour(courierId: number, tourDate: string, pa
   return await res.json();
 }
 
+export async function returnParcelToDepot(
+  parcelId: number,
+  courierId: number,
+  options?: { tourId?: number; tourDate?: string; reason?: string }
+) {
+  const headers = getAuthHeaders();
+
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/return-depot`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      courier_id: courierId,
+      tour_id: options?.tourId,
+      tour_date: options?.tourDate,
+      reason: options?.reason,
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors du retour au dépôt du colis.");
+  }
+
+  return res.json();
+}
+
 export async function reassignParcel(
   parcelId: number,
   courierId: number,

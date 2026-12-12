@@ -195,6 +195,30 @@ def reassign_parcel(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+@router.post("/{parcel_id}/return-depot", response_model=ParcelResponseDTO)
+def return_parcel_to_depot_and_reassign(
+    parcel_id: int,
+    dto: ReassignParcelDTO,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+):
+    """Retour au dépôt suivi d'une réassignation immédiate (ASSIGNE/REPORTE uniquement)."""
+    try:
+        use_cases = ParcelUseCases(db)
+        return use_cases.return_to_depot_and_reassign(
+            parcel_id=parcel_id,
+            courier_id=dto.courier_id,
+            tour_id=dto.tour_id,
+            tour_date=dto.tour_date,
+            reason=dto.reason,
+            user_role=current_user.role,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
 @router.post("/{parcel_id}/prepaid", response_model=ParcelResponseDTO)
 def mark_parcel_prepaid(
     parcel_id: int,
