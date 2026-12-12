@@ -238,10 +238,11 @@ export default function TrackingPage() {
     parcel: Parcel | null;
   }>({ isOpen: false, parcel: null });
   const [editAddressInput, setEditAddressInput] = useState<string>("");
-  const [editAxisInfo, setEditAxisInfo] = useState<{ mode: "URBAIN" | "PROVINCE"; axis: string; gare: string }>({
+  const [editAxisInfo, setEditAxisInfo] = useState<{ mode: "URBAIN" | "PROVINCE"; axis: string; gare: string; manual: boolean }>({
     mode: "URBAIN",
     axis: "",
     gare: "",
+    manual: false,
   });
   const [editFeeInput, setEditFeeInput] = useState<number>(3000);
   const [isSubmittingEdit, setIsSubmittingEdit] = useState<boolean>(false);
@@ -613,6 +614,7 @@ export default function TrackingPage() {
     encaissement_lieu: p.encaissement_lieu || "LIVREUR",
     frais_prepayes_vendeur: p.frais_prepayes_vendeur ? "oui" : "non",
     axis: p.axis || "",
+    gare: "",
   });
 
   const openAdminEdit = (parcel: any) => setAdminEdit({ parcel, form: adminFormFromParcel(parcel) });
@@ -622,6 +624,8 @@ export default function TrackingPage() {
     const base = adminFormFromParcel(adminEdit.parcel);
     const payload: Record<string, any> = {};
     Object.keys(adminEdit.form).forEach((k) => {
+      // "gare" est une aide de saisie uniquement : le colis ne stocke pas de gare, seul l'axe est enregistré
+      if (k === "gare") return;
       if (adminEdit.form[k] !== base[k]) {
         if (k === "merchandise_amount" || k === "delivery_fee") payload[k] = Number(adminEdit.form[k]);
         else if (k === "frais_prepayes_vendeur") payload[k] = adminEdit.form[k] === "oui";
@@ -629,12 +633,19 @@ export default function TrackingPage() {
       }
     });
     if (Object.keys(payload).length === 0) {
-      setAdminEdit(null);
+      setFeedbackMessage({
+        type: "error",
+        text: "Aucune modification à enregistrer : modifiez un champ (l'adresse, l'axe, un montant…) avant d'enregistrer.",
+      });
       return;
     }
     setAdminEditSaving(true);
     try {
       await adminEditParcel(adminEdit.parcel.id, payload);
+      setFeedbackMessage({
+        type: "success",
+        text: `Colis BDR-${adminEdit.parcel.tracking_number} : modification enregistrée (${Object.keys(payload).join(", ")}).`,
+      });
       setAdminEdit(null);
       await loadData();
     } catch (e: any) {
@@ -672,7 +683,37 @@ export default function TrackingPage() {
           </div>
           {champ("Destinataire", "recipient_name")}
           {champ("Téléphone", "recipient_phone")}
-          {champ("Adresse", "delivery_address")}
+          <label className="block text-xs font-bold text-slate-700">
+            Adresse
+            <input
+              type="text"
+              value={f.delivery_address}
+              onChange={(e) => {
+                const v = e.target.value;
+                setAdminEdit((prev) => {
+                  if (!prev) return prev;
+                  const t = v.trim();
+                  let axis = prev.form.axis;
+                  let gare = "";
+                  if (t) {
+                    const g = trouverGareOuVille(t);
+                    if (g) {
+                      axis = g.axis;
+                      gare = g.name;
+                    } else {
+                      const det = detectAxisClient(t);
+                      if (!det.isFallback) axis = det.axis;
+                    }
+                  }
+                  return { ...prev, form: { ...prev.form, delivery_address: v, axis, gare } };
+                });
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+            />
+            <span className="block text-[11px] font-normal text-slate-500 mt-0.5">
+              L&apos;axe est recalculé automatiquement à partir de l&apos;adresse.
+            </span>
+          </label>
           {champ("Désignation", "designation")}
           {champ("Remarque", "observation")}
           {champ("Montant marchandise (Ar)", "merchandise_amount", "number")}
@@ -703,10 +744,21 @@ export default function TrackingPage() {
           <label className="block text-xs font-bold text-slate-700">
             Gare / coopérative (règle l&apos;axe)
             <select
-              value=""
+              value={f.gare || ""}
               onChange={(e) => {
                 const g = adminGares.find((x) => x.nom === e.target.value);
-                if (g?.axe_code) set("axis", g.axe_code);
+                setAdminEdit((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        form: {
+                          ...prev.form,
+                          gare: e.target.value,
+                          axis: g?.axe_code ? g.axe_code : prev.form.axis,
+                        },
+                      }
+                    : prev
+                );
               }}
               className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
             >
@@ -722,6 +774,13 @@ export default function TrackingPage() {
                 ))}
               </optgroup>
             </select>
+            {f.gare && (
+              <span className="block text-[11px] font-normal text-slate-500 mt-0.5">
+                {adminGares.find((x) => x.nom === f.gare)?.axe_code
+                  ? `Axe appliqué par ${f.gare} : ${adminGares.find((x) => x.nom === f.gare)?.axe_code}. La gare n'est pas enregistrée, seul l'axe l'est.`
+                  : `${f.gare} n'a pas d'axe lié : choisissez l'axe manuellement.`}
+              </span>
+            )}
           </label>
           <label className="block text-xs font-bold text-slate-700">
             Axe
@@ -1265,7 +1324,7 @@ export default function TrackingPage() {
   const handleOpenEditModal = (parcel: Parcel) => {
     setEditLocationModal({ isOpen: true, parcel });
     setEditAddressInput(parcel.delivery_address || "");
-    setEditAxisInfo(detectEditAxis(parcel.delivery_address || "", parcel.axis));
+    setEditAxisInfo({ ...detectEditAxis(parcel.delivery_address || "", parcel.axis), manual: false });
     setEditFeeInput(parcel.delivery_fee ?? 3000);
     setEditMemoInput(parcel.observation || "");
     setEditError(null);
@@ -1333,6 +1392,8 @@ export default function TrackingPage() {
       });
 
       handleCloseEditModal();
+      // Recharge la liste depuis le serveur pour afficher l'axe et les frais réellement enregistrés
+      await loadData();
     } catch (err: any) {
       setEditError(err.message || "Erreur lors de la mise à jour du colis.");
     } finally {
@@ -4060,7 +4121,10 @@ export default function TrackingPage() {
                   value={editAddressInput}
                   onChange={(e) => {
                     setEditAddressInput(e.target.value);
-                    setEditAxisInfo((prev) => detectEditAxis(e.target.value, prev.axis));
+                    // Une fois l'axe choisi à la main, la détection ne le remplace plus
+                    setEditAxisInfo((prev) =>
+                      prev.manual ? prev : { ...detectEditAxis(e.target.value, prev.axis), manual: false }
+                    );
                   }}
                   placeholder="Ex: Analakely, Itaosy Cité, Ankorondrano..."
                   className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800 transition"
@@ -4090,7 +4154,7 @@ export default function TrackingPage() {
                         value={editAxisInfo.gare}
                         onChange={(e) => {
                           const g = adminGares.find((x) => x.nom === e.target.value);
-                          setEditAxisInfo((prev) => ({ ...prev, gare: e.target.value, axis: g?.axe_code || prev.axis }));
+                          setEditAxisInfo((prev) => ({ ...prev, gare: e.target.value, axis: g?.axe_code || prev.axis, manual: true }));
                         }}
                         className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white"
                       >
@@ -4113,7 +4177,7 @@ export default function TrackingPage() {
                       <select
                         data-cy="select-edit-axis"
                         value={editAxisInfo.axis}
-                        onChange={(e) => setEditAxisInfo((prev) => ({ ...prev, axis: e.target.value, gare: "" }))}
+                        onChange={(e) => setEditAxisInfo((prev) => ({ ...prev, axis: e.target.value, gare: "", manual: true }))}
                         className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm bg-white"
                       >
                         {adminAxes.filter((a) => !a.code.startsWith("AXE_PROV")).map((a) => (

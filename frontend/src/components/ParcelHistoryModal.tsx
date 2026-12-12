@@ -78,6 +78,18 @@ export function ParcelHistoryModal({ parcel, isOpen, onClose }: ParcelHistoryMod
           icon: <Edit className="w-3.5 h-3.5 text-amber-600" />,
           label: "Mise à jour Coordonnées",
         };
+      case "MODIFICATION_ADMIN":
+        return {
+          bg: "bg-rose-100 text-rose-800 border-rose-200",
+          icon: <Edit className="w-3.5 h-3.5 text-rose-600" />,
+          label: "Modification administrateur",
+        };
+      case "MODIFICATION_ADRESSE_TARIF":
+        return {
+          bg: "bg-indigo-100 text-indigo-800 border-indigo-200",
+          icon: <MapPin className="w-3.5 h-3.5 text-indigo-600" />,
+          label: "Modification lieu / tarif",
+        };
       case "AFFECTATION_LIVREUR":
         return {
           bg: "bg-teal-100 text-teal-800 border-teal-200",
