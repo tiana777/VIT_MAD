@@ -79,6 +79,20 @@ export function syncMasterZones(
   }
 }
 
+// Gare ou coopérative détectée dans l'adresse : par son nom (ex. "Gare Ambodivona") ou par une ville desservie.
+export function trouverGareOuVille(address: string): { name: string; axis: LogisticAxis; ville?: string } | null {
+  if (!address) return null;
+  const norm = normalizeText(address);
+  for (const dg of DYNAMIC_GARES) {
+    if (dg.type !== "gare" && dg.type !== "cooperative") continue;
+    const nomNorm = normalizeText(dg.name);
+    if (nomNorm.length >= 3 && norm.includes(nomNorm)) {
+      return { name: dg.name, axis: dg.axis };
+    }
+  }
+  return trouverGareProvince(address);
+}
+
 // Gare ou coopérative de Tana qui dessert la ville de province saisie (ex. "Ambositra").
 // Retourne le nom de la gare, son axe de Tana et la ville reconnue.
 export function trouverGareProvince(address: string): { name: string; axis: LogisticAxis; ville: string } | null {
