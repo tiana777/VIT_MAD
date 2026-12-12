@@ -179,7 +179,7 @@ export default function TrackingPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<"DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY" | null>(null);
+  const [activeModal, setActiveModal] = useState<"DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY" | "PHONE" | null>(null);
   const [targetParcel, setTargetParcel] = useState<Parcel | null>(null);
   const [historyModalParcel, setHistoryModalParcel] = useState<any | null>(null);
   // Mémo « pour mémoire » et mise en attente au pointage
@@ -190,11 +190,32 @@ export default function TrackingPage() {
   const [recapOpen, setRecapOpen] = useState(false);
   const [recapSender, setRecapSender] = useState<string>("");
   const [recapCopied, setRecapCopied] = useState(false);
+  const [recapSelectedIds, setRecapSelectedIds] = useState<number[]>([]);
+
+  const montantAr = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString('fr-FR')} Ar`;
+  const dateReportFr = (iso?: string | null): string => {
+    if (!iso) return "";
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  };
+  const STATUTS_RECAP = ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "ANNULE_RETOUR", "REPORTE", "SOUS_TRAITE"];
+  const closedIdsOf = (sender: string): number[] =>
+    scopedParcels
+      .filter((p) => (p.sender_name || "") === sender && STATUTS_RECAP.includes(p.status))
+      .map((p) => p.id);
+  const ouvrirRecap = (sender: string, ids: number[]) => {
+    setRecapSender(sender);
+    setRecapSelectedIds(ids);
+    setRecapCopied(false);
+    setRecapOpen(true);
+  };
+  const toggleRecapId = (id: number) =>
+    setRecapSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const buildRecap = (sender: string): string => {
     const lignes: string[] = [];
     scopedParcels
-      .filter((p) => (p.sender_name || "") === sender)
+      .filter((p) => (p.sender_name || "") === sender && recapSelectedIds.includes(p.id))
       .forEach((p) => {
         let icone = "";
         let libelle = "";
@@ -206,15 +227,18 @@ export default function TrackingPage() {
           libelle = "Refusé";
         } else if (p.status === "REPORTE") {
           icone = "⏳";
-          libelle = "Reporté";
+          libelle = p.reschedule_date ? `Reporté au ${dateReportFr(p.reschedule_date)}` : "Reporté";
         } else if (p.status === "SOUS_TRAITE") {
           icone = "🏪";
           libelle = "Sous-traité gare";
         } else {
           return; // colis encore en cours : pas dans le récap
         }
+        const ar = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString('fr-FR')} Ar`;
         let ligne = `${icone} BDR-${p.tracking_number} • ${p.recipient_name} (${p.recipient_phone}) — ${libelle}`;
-        const details = [p.incident_reason, p.note_pointage ? `Note : ${p.note_pointage}` : null].filter(Boolean);
+        ligne += `
+     COD : ${ar(p.merchandise_amount)} • Frais : ${ar(p.delivery_fee)} • Total à encaisser : ${ar(p.total_to_collect)}`;
+        const details = [p.incident_reason ? `Motif : ${p.incident_reason}` : null, p.note_pointage ? `Note : ${p.note_pointage}` : null].filter(Boolean);
         if (details.length) ligne += `\n     ↳ ${details.join(" | ")}`;
         lignes.push(ligne);
       });
@@ -1672,9 +1696,8 @@ export default function TrackingPage() {
                 type="button"
                 data-cy="btn-recap-expediteur"
                 onClick={() => {
-                  setRecapSender(senderFilter !== "ALL" ? senderFilter : senderOptions[0] || "");
-                  setRecapCopied(false);
-                  setRecapOpen(true);
+                  const sender = senderFilter !== "ALL" ? senderFilter : senderOptions[0] || "";
+                  ouvrirRecap(sender, closedIdsOf(sender));
                 }}
                 disabled={senderOptions.length === 0}
                 className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm disabled:opacity-40"
@@ -2072,6 +2095,7 @@ export default function TrackingPage() {
 .pc-amount{font-weight:700}
 .pc-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;font-size:11.5px;font-weight:600;border:1px solid var(--border);background:#fff;color:#374151;cursor:pointer;transition:background .15s,border-color .15s}
 .pc-btn:hover{background:#f9fafb;border-color:#cbd5e1}
+.pc-btn:disabled{opacity:.45;cursor:not-allowed}
 .pc-btn-sm{padding:3px 7px;font-size:11px}
 .pc-btn-success{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
 .pc-btn-warning{background:#fffbeb;color:#b45309;border-color:#fde68a}
@@ -2285,6 +2309,34 @@ export default function TrackingPage() {
                           {!["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status) && (
                             <button
                               type="button"
+                              data-cy={`btn-phone-colis-${parcel.id}`}
+                              title="Vérifier ou corriger le numéro du destinataire"
+                              onClick={() => {
+                                setTargetParcel(parcel);
+                                setTestPhoneInput(parcel.recipient_phone || "");
+                                setPhoneUpdateSuccess(null);
+                                setPhoneUpdateError(null);
+                                setActiveModal("PHONE");
+                              }}
+                              className="pc-btn pc-btn-blue"
+                            >
+                              📞 Tél.
+                            </button>
+                          )}
+                          {STATUTS_RECAP.includes(parcel.status) && (
+                            <button
+                              type="button"
+                              data-cy={`btn-recap-colis-${parcel.id}`}
+                              title="Récapitulatif pour l'expéditeur"
+                              onClick={() => ouvrirRecap(parcel.sender_name || "", [parcel.id])}
+                              className="pc-btn pc-btn-blue"
+                            >
+                              📋 Récap
+                            </button>
+                          )}
+                          {(parcel.en_attente || !["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status)) && (
+                            <button
+                              type="button"
                               data-cy={`btn-pointage-note-${parcel.id}`}
                               title="Mémo pointage / mise en attente"
                               onClick={() => {
@@ -2454,6 +2506,7 @@ export default function TrackingPage() {
                         <>
                           <button
                             data-cy={`btn-deliver-only-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                             onClick={() => openModal("MARK_DELIVERED", parcel)}
                             className="pc-btn pc-btn-success"
                             title="Valider la remise physique au destinataire (Statut LIVRÉ)"
@@ -2466,6 +2519,7 @@ export default function TrackingPage() {
                             <>
                               <button
                                 data-cy={`btn-deliver-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                                 onClick={() => openModal("DELIVER", parcel)}
                                 className="pc-btn pc-btn-success"
                                 title="Valider l'encaissement et marquer ENCAISSÉ"
@@ -2476,6 +2530,7 @@ export default function TrackingPage() {
 
                               <button
                                 data-cy={`btn-prepaid-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                                 onClick={() => openModal("PREPAID", parcel)}
                                 className="pc-btn pc-btn-blue"
                                 title="Le client a déjà payé à distance (Siège / Boutique) : neutraliser le COD à 0 Ar"
@@ -2488,6 +2543,7 @@ export default function TrackingPage() {
 
                           <button
                             data-cy={`btn-reschedule-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                             onClick={() => openModal("RESCHEDULE", parcel)}
                             className="pc-btn pc-btn-warning"
                           >
@@ -2497,6 +2553,7 @@ export default function TrackingPage() {
 
                           <button
                             data-cy={`btn-cancel-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                             onClick={() => openModal("CANCEL", parcel)}
                             className="pc-btn pc-btn-danger-outline"
                           >
@@ -2507,6 +2564,7 @@ export default function TrackingPage() {
                           {parcel.flux_type === "PROVINCE" && (
                             <button
                               data-cy={`btn-outsource-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                               onClick={() => openModal("OUTSOURCE", parcel)}
                               className="pc-btn pc-btn-purple"
                             >
@@ -2552,6 +2610,7 @@ export default function TrackingPage() {
                           ) : (
                             <button
                               data-cy={`btn-deliver-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                               onClick={() => openModal("DELIVER", parcel)}
                               className="pc-btn pc-btn-success"
                               title="Valider l'encaissement pour ce colis déjà livré"
@@ -2575,6 +2634,7 @@ export default function TrackingPage() {
                         ) : (
                           <button
                             data-cy={`btn-collect-province-cod-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                             onClick={() => openModal("DELIVER", parcel)}
                             className="pc-btn pc-btn-success"
                             title="Encaisser le COD Mobile Money versé par le client après réception des coordonnées chauffeur & n° voiture"
@@ -2586,6 +2646,7 @@ export default function TrackingPage() {
                       ) : (parcel.status === "REPORTE" || parcel.status === "ANNULE_RETOUR") ? (
                         <button
                           data-cy={`btn-return-hub-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
                           onClick={() => handleReturnToHub(parcel)}
                           className="pc-btn pc-btn-warning"
                           title="Confirmer la remise physique du colis au bureau / Hub par le livreur (réintègre le stock EN_DEPOT et décharge le livreur)"
@@ -2809,7 +2870,7 @@ export default function TrackingPage() {
       {/* ================= MODAL RÉCAP EXPÉDITEUR ================= */}
       {recapOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" data-cy="modal-recap-expediteur">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-5 space-y-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl p-5 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-black text-slate-900">Récapitulatif pour l&apos;expéditeur</h3>
@@ -2824,6 +2885,7 @@ export default function TrackingPage() {
                 value={recapSender}
                 onChange={(e) => {
                   setRecapSender(e.target.value);
+                  setRecapSelectedIds(closedIdsOf(e.target.value));
                   setRecapCopied(false);
                 }}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
@@ -2833,6 +2895,90 @@ export default function TrackingPage() {
                 ))}
               </select>
             </label>
+            <div className="space-y-1" data-cy="recap-colis-list">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Colis à inclure ({recapSelectedIds.length}/{closedIdsOf(recapSender).length})</span>
+                <button
+                  type="button"
+                  data-cy="btn-recap-tout"
+                  onClick={() => {
+                    const tous = closedIdsOf(recapSender);
+                    setRecapSelectedIds(recapSelectedIds.length === tous.length ? [] : tous);
+                    setRecapCopied(false);
+                  }}
+                  className="text-indigo-700 hover:underline"
+                >
+                  {recapSelectedIds.length === closedIdsOf(recapSender).length ? "Tout décocher" : "Tout cocher"}
+                </button>
+              </div>
+              <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
+                <table className="w-full text-[11px] border-collapse" data-cy="recap-table">
+                  <thead className="sticky top-0 bg-slate-800 text-white">
+                    <tr className="text-left">
+                      <th className="px-2 py-1.5 w-6"></th>
+                      <th className="px-2 py-1.5">BDR</th>
+                      <th className="px-2 py-1.5">Destinataire</th>
+                      <th className="px-2 py-1.5">Statut</th>
+                      <th className="px-2 py-1.5 text-right">COD</th>
+                      <th className="px-2 py-1.5 text-right">Frais</th>
+                      <th className="px-2 py-1.5 text-right">Total</th>
+                      <th className="px-2 py-1.5">Motif / Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {closedIdsOf(recapSender).length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="px-3 py-3 text-center text-slate-500">
+                          Aucun colis livré, refusé ou reporté pour cet expéditeur.
+                        </td>
+                      </tr>
+                    )}
+                    {closedIdsOf(recapSender).map((id, idx) => {
+                      const p = scopedParcels.find((x) => x.id === id);
+                      if (!p) return null;
+                      const statut = ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE"].includes(p.status)
+                        ? { txt: "Livré", cls: "text-emerald-700" }
+                        : p.status === "ANNULE_RETOUR"
+                        ? { txt: "Refusé", cls: "text-rose-700" }
+                        : p.status === "REPORTE"
+                        ? { txt: p.reschedule_date ? `Reporté au ${dateReportFr(p.reschedule_date)}` : "Reporté", cls: "text-amber-700" }
+                        : { txt: "Sous-traité", cls: "text-indigo-700" };
+                      const motifs = [p.incident_reason, p.note_pointage].filter(Boolean).join(" | ");
+                      const coche = recapSelectedIds.includes(id);
+                      return (
+                        <tr
+                          key={id}
+                          className={`${idx % 2 === 1 ? "bg-slate-50" : "bg-white"} ${coche ? "" : "opacity-50"} border-t border-slate-200`}
+                        >
+                          <td className="px-2 py-1.5 align-top">
+                            <input
+                              type="checkbox"
+                              data-cy={`recap-check-${id}`}
+                              checked={coche}
+                              onChange={() => {
+                                toggleRecapId(id);
+                                setRecapCopied(false);
+                              }}
+                            />
+                          </td>
+                          <td className="px-2 py-1.5 align-top font-mono font-bold text-blue-700 whitespace-nowrap">{p.tracking_number}</td>
+                          <td className="px-2 py-1.5 align-top">
+                            <div className="font-semibold text-slate-900">{p.recipient_name}</div>
+                            <div className="font-mono text-slate-500">{p.recipient_phone}</div>
+                          </td>
+                          <td className={`px-2 py-1.5 align-top font-bold whitespace-nowrap ${statut.cls}`}>{statut.txt}</td>
+                          <td className="px-2 py-1.5 align-top text-right font-mono whitespace-nowrap">{montantAr(p.merchandise_amount)}</td>
+                          <td className="px-2 py-1.5 align-top text-right font-mono whitespace-nowrap">{montantAr(p.delivery_fee)}</td>
+                          <td className="px-2 py-1.5 align-top text-right font-mono font-bold whitespace-nowrap">{montantAr(p.total_to_collect)}</td>
+                          <td className="px-2 py-1.5 align-top text-slate-600 max-w-[180px] break-words">{motifs || "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[10px] text-slate-500">Texte envoyé (copie / WhatsApp) :</p>
+            </div>
             <textarea
               data-cy="recap-text"
               readOnly
@@ -3666,6 +3812,57 @@ export default function TrackingPage() {
       )}
 
       {/* ================= MODAL 3: REFUS / ANNULATION ================= */}
+      {activeModal === "PHONE" && targetParcel && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" data-cy="modal-phone-colis" onClick={() => setActiveModal(null)}>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-black text-slate-900">Numéro du destinataire</h3>
+                <p className="text-xs text-slate-500">BDR-{targetParcel.tracking_number} • {targetParcel.recipient_name}</p>
+              </div>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+            </div>
+            <div className="flex gap-2">
+              <input
+                data-cy="phone-colis-input"
+                type="text"
+                placeholder="Ex: 034 12 345 67"
+                value={testPhoneInput}
+                onChange={(e) => {
+                  setTestPhoneInput(e.target.value);
+                  setPhoneUpdateSuccess(null);
+                  setPhoneUpdateError(null);
+                }}
+                className="flex-1 px-3 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
+              />
+              <button
+                type="button"
+                data-cy="btn-phone-colis-appliquer"
+                onClick={handleUpdateParcelPhone}
+                disabled={isUpdatingPhone || !detectMalagasyPhone(testPhoneInput).isValid}
+                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg shrink-0"
+              >
+                {isUpdatingPhone ? "Enregistrement..." : "Appliquer au Colis"}
+              </button>
+            </div>
+            {testPhoneInput && (() => {
+              const check = detectMalagasyPhone(testPhoneInput);
+              return check.isValid ? (
+                <p className="text-[11px] font-bold text-emerald-700">Format normalisé : {check.formatted} • {check.operator}</p>
+              ) : (
+                <p className="text-[11px] font-semibold text-rose-600">{check.errorMessage || "Format invalide"}</p>
+              );
+            })()}
+            {phoneUpdateSuccess && (
+              <p className="text-emerald-700 text-xs font-bold bg-emerald-50 p-2 rounded-lg border border-emerald-200">✅ {phoneUpdateSuccess}</p>
+            )}
+            {phoneUpdateError && (
+              <p className="text-rose-700 text-xs font-bold bg-rose-50 p-2 rounded-lg border border-rose-200">❌ {phoneUpdateError}</p>
+            )}
+          </div>
+        </div>
+      )}
+
       {activeModal === "CANCEL" && targetParcel && (
         <div
           data-cy="modal-cancel"

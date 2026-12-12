@@ -209,8 +209,8 @@ class ParcelUseCases:
         orm = self.db.query(ParcelORM).filter(ParcelORM.id == p.id).first()
         if not orm:
             return None, False
-        en_attente = bool(orm.en_attente) and orm.statut not in self._STATUTS_SANS_ATTENTE
-        return orm.note_pointage, en_attente
+        # Valeur réelle : l'attente reste visible et levable même si le colis est déjà livré
+        return orm.note_pointage, bool(orm.en_attente)
 
     def update_pointage_note(
         self,
@@ -466,6 +466,24 @@ class ParcelUseCases:
 
         old_status = parcel.status
         target_status = ParcelStatus(dto.status)
+
+        # Colis mis en attente au pointage : impossible de le livrer, refuser, reporter ou sous-traiter
+        # tant que l'attente n'est pas levée (l'indicateur est lu directement en base)
+        statuts_bloques = (
+            ParcelStatus.LIVRE,
+            ParcelStatus.LIVRE_ENCAISSE,
+            ParcelStatus.ENCAISSE,
+            ParcelStatus.ANNULE_RETOUR,
+            ParcelStatus.REPORTE,
+            ParcelStatus.SOUS_TRAITE,
+            ParcelStatus.RETOUR_BOUTIQUE,
+        )
+        if target_status in statuts_bloques:
+            en_attente = self.db.query(ParcelORM.en_attente).filter(ParcelORM.id == parcel_id).scalar()
+            if en_attente:
+                raise BusinessRuleViolationException(
+                    "Colis mis en attente : levez la mise en attente (Mémo / Attente) avant de le livrer, refuser, reporter ou sous-traiter."
+                )
 
         # Execute domain method according to target status
         if target_status == ParcelStatus.ASSIGNE:

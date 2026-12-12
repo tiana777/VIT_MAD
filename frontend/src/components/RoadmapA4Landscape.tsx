@@ -212,6 +212,8 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                               <span className="font-bold">Consigne : </span>{couperA30(parcel.observation)}
                             </p>
                           )}
+                          {parcel.en_attente && (<p className="mt-1 font-black text-orange-700">⏸ EN ATTENTE</p>)}
+                          {parcel.note_pointage && (<p className="mt-1 font-semibold whitespace-pre-line"><span className="font-bold">Mémo : </span>{couperA30(parcel.note_pointage)}</p>)}
                           {parcel.encaissement_lieu === "SIEGE" && (
                             <p className="mt-1 font-bold text-slate-600">COD récupéré au siège — ne pas encaisser</p>
                           )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemoButton, MemoText, PointageMemoModal } from "@/components/PointageMemo";
 import React, { useState, useEffect } from "react";
 import { gareFiltersFromZones, gareAxisOptions, GareFilter, ZoneGare } from "@/lib/gares";
 import Link from "next/link";
@@ -78,6 +79,7 @@ export default function DispatchProvincePage() {
   const [selectedGare, setSelectedGare] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedParcelIds, setSelectedParcelIds] = useState<number[]>([]);
+  const [memoParcel, setMemoParcel] = useState<any | null>(null);
   const [assignedCourierId, setAssignedCourierId] = useState<number | "">("");
   const [courierCapacityInput, setCourierCapacityInput] = useState<number>(30);
   const [isUpdatingCapacity, setIsUpdatingCapacity] = useState<boolean>(false);
@@ -926,6 +928,9 @@ export default function DispatchProvincePage() {
             className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs"
           >
             <div className="overflow-x-auto overflow-y-hidden">
+              {memoParcel && (
+                <PointageMemoModal parcel={memoParcel} onClose={() => setMemoParcel(null)} onSaved={() => loadStockParcels()} />
+              )}
               <table className="w-full text-left text-xs" data-cy="stock-parcels-table">
                 <thead className="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider font-semibold border-b border-slate-200 sticky top-0 z-10">
                   <tr>
@@ -1012,6 +1017,7 @@ export default function DispatchProvincePage() {
                           </td>
                           <td className="py-2.5 px-3">
                             <div className="font-semibold text-slate-900 text-xs">{p.recipient_name}</div>
+                            <div className="mt-0.5"><MemoButton parcel={p} onClick={() => setMemoParcel(p)} /><MemoText parcel={p} /></div>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <span className="font-mono text-slate-600 text-xs tabular-nums">
                                 {p.recipient_phone_formatted || p.recipient_phone}
