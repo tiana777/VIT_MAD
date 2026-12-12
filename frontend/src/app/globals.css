@@ -86,3 +86,16 @@ body {
   }
 }
 
+/* Lignes alternées blanc / gris clair avec cadre léger (liste dispatch et feuille de route) */
+tr.row-alt td {
+  background: #e2e8f0;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+@media print {
+  tr.row-alt td {
+    background: #e2e8f0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -142,6 +142,8 @@ class ParcelResponseDTO(BaseModel):
     axis: str
     axis_label: str
     is_manual_axis: bool = False
+    note_pointage: Optional[str] = None
+    en_attente: bool = False
     flux_type: str
     merchandise_amount: int
     delivery_fee: int
@@ -176,3 +178,9 @@ class ParcelResponseDTO(BaseModel):
     observation: Optional[str] = None
     active: bool
     historique: Optional[List[ParcelHistoryItemDTO]] = []
+
+
+class PointageNoteDTO(BaseModel):
+    """Mémo « pour mémoire » et mise en attente, saisis au pointage terrain."""
+    note_pointage: Optional[str] = None
+    en_attente: Optional[bool] = None

@@ -13,11 +13,36 @@ const cssImpression = `
   #feuille-print-root { position: static !important; display: block !important; background: #fff !important; }
   @page { size: A4 landscape; margin: 6mm; }
   #feuille-print-root .a4-landscape-page { width: 100% !important; max-width: none !important; min-height: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; }
-  #feuille-print-root table { width: 100% !important; border-collapse: collapse; font-size: 8px !important; }
-  #feuille-print-root th, #feuille-print-root td { padding: 1px 3px !important; font-size: 8px !important; line-height: 1.15 !important; word-break: break-word; }
+  #feuille-print-root table { width: 100% !important; border-collapse: collapse; font-size: 19px !important; }
+  #feuille-print-root th, #feuille-print-root td { padding: 1px 3px !important; font-size: 19px !important; line-height: 1.15 !important; word-break: break-word; }
   #feuille-print-root h1 { font-size: 13px !important; }
   #feuille-print-root h2 { font-size: 10px !important; }
 }`;
+
+// Texte limité à 30 caractères par ligne : coupure aux espaces, les mots trop longs sont découpés
+const couperA30 = (texte: string | null | undefined): string => {
+  const mots = String(texte || "").split(/\s+/).filter(Boolean);
+  const lignes: string[] = [];
+  let ligne = "";
+  for (let mot of mots) {
+    while (mot.length > 30) {
+      if (ligne) {
+        lignes.push(ligne);
+        ligne = "";
+      }
+      lignes.push(mot.slice(0, 30));
+      mot = mot.slice(30);
+    }
+    if (!ligne) ligne = mot;
+    else if ((ligne + " " + mot).length <= 30) ligne += " " + mot;
+    else {
+      lignes.push(ligne);
+      ligne = mot;
+    }
+  }
+  if (ligne) lignes.push(ligne);
+  return lignes.join(String.fromCharCode(10));
+};
 
 interface RoadmapA4LandscapeProps {
   tour: Tour;
@@ -136,7 +161,7 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
               <div className="overflow-x-auto print:overflow-visible">
                 <table
                   data-cy="roadmap-print-table"
-                  className="w-full table-fixed border-collapse text-left text-[10px] print:text-[8px]"
+                  className="w-full table-fixed border-collapse text-left text-[10px] print:text-[19px]"
                 >
                   <thead className="bg-slate-100 print:bg-slate-100 print:table-header-group">
                     <tr>
@@ -144,12 +169,11 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                       <th className="w-[12%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Expéditeur</th>
                       <th className="w-[14%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Destinataire / Téléphone</th>
                       <th className="w-[15%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Lieu de livraison</th>
-                      <th className="w-[18%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Article / Consigne</th>
-                      <th className="w-[6%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Flux</th>
-                      <th className="w-[7%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1 text-right">COD</th>
-                      <th className="w-[7%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1 text-right">Frais</th>
-                      <th className="w-[8%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Obs</th>
-                      <th className="w-[10%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Signature</th>
+                      <th className="w-[26%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Article / Consigne</th>
+                      <th className="w-[4%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Flux</th>
+                      <th className="w-[5%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1 text-right">COD</th>
+                      <th className="w-[5%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1 text-right">Frais</th>
+                      <th className="w-[12%] border border-slate-400 px-2 py-1.5 print:px-1 print:py-1">Obs</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -157,22 +181,22 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                       <tr
                         key={parcel.id}
                         data-cy={`roadmap-print-parcel-${parcel.id}`}
-                        className="align-top break-inside-avoid print:break-inside-avoid"
+                        className={`align-top break-inside-avoid print:break-inside-avoid ${index % 2 === 1 ? "row-alt" : ""}`}
                       >
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 font-bold">
                           <span className="block text-slate-500">[{index + 1}]</span>
                           {parcel.tracking_number || "N/A"}
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 font-bold text-slate-800 break-words">
-                          {parcel.sender_name || "N/A"}
+                          {couperA30(parcel.sender_name || "N/A")}
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 break-words">
-                          <span className="block font-bold">{parcel.recipient_name || "Client"}</span>
+                          <span className="block font-bold">{couperA30(parcel.recipient_name || "Client")}</span>
                           <span className="block">{parcel.recipient_phone_formatted || parcel.recipient_phone || "N/A"}</span>
                           <span className="block text-slate-500 text-[9px]">{parcel.operator || "—"}</span>
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 break-words">
-                          <span className="block">{parcel.delivery_address || "—"}</span>
+                          <span className="block whitespace-pre-line">{couperA30(parcel.delivery_address || "—")}</span>
                           {parcel.axis_label && (
                             <span className="block mt-1 text-[9px] print:text-[7px] text-slate-500">
                               {parcel.axis_label}
@@ -181,11 +205,11 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 break-words">
                           {parcel.designation && (
-                            <p><span className="font-bold">Article : </span>{parcel.designation}</p>
+                            <p className="whitespace-pre-line"><span className="font-bold">Article : </span>{couperA30(parcel.designation)}</p>
                           )}
                           {parcel.observation && (
                             <p className="mt-1 font-semibold">
-                              <span className="font-bold">Consigne : </span>{parcel.observation}
+                              <span className="font-bold">Consigne : </span>{couperA30(parcel.observation)}
                             </p>
                           )}
                           {parcel.encaissement_lieu === "SIEGE" && (
@@ -205,15 +229,11 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1">
                           <div data-cy="roadmap-observation-field" className="min-h-10 print:min-h-8 border-b border-dotted border-slate-400" />
                         </td>
-                        <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1">
-                          <div className="h-8 print:h-7 border-b border-dashed border-slate-500" />
-                          <span className="text-[8px] print:text-[6.5px] text-slate-500">Heure : ____</span>
-                        </td>
                       </tr>
                     ))}
                     {parcels.length === 0 && (
                       <tr>
-                        <td colSpan={9} className="border border-slate-300 px-3 py-6 text-center text-slate-500">
+                        <td colSpan={8} className="border border-slate-300 px-3 py-6 text-center text-slate-500">
                           Aucun colis dans cette tournée.
                         </td>
                       </tr>

@@ -1182,7 +1182,7 @@ export default function DispatchPage() {
                       </td>
                     </tr>
                   ) : (
-                    paginatedParcels.map((p) => {
+                    paginatedParcels.map((p, index) => {
                       const isSelected = selectedParcelIds.includes(p.id);
                       return (
                         <tr
@@ -1191,7 +1191,7 @@ export default function DispatchPage() {
                           data-cy={`parcel-row-${p.id}`}
                           className={`transition-colors ${!assignedCourierId ? "bg-slate-100/80 opacity-50 cursor-not-allowed" : "hover:bg-blue-50/40 cursor-pointer"} ${
                             isSelected ? "bg-blue-50/70" : ""
-                          }`}
+                          } ${index % 2 === 1 && !isSelected && assignedCourierId ? "row-alt" : ""}`}
                         >
                           <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                             <input

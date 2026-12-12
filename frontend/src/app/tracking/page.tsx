@@ -41,6 +41,7 @@ import {
   fetchAxes,
   fetchMasterZones,
   fetchDetectionConfig,
+  updateParcelPointageNote,
   reassignParcel,
   returnParcelToDepot,
   markParcelPrepaid,
@@ -136,6 +137,8 @@ interface Parcel {
   observation?: string;
   encaissement_lieu?: string;
   frais_prepayes_vendeur?: boolean;
+  note_pointage?: string | null;
+  en_attente?: boolean;
   repartition_vendeur?: string | null;
   montant_encaisse_livreur?: number | null;
   montant_encaisse_vendeur?: number | null;
@@ -167,6 +170,7 @@ export default function TrackingPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [fluxFilter, setFluxFilter] = useState<string>("ALL");
   const [receptionistFilter, setReceptionistFilter] = useState<number | "ALL">("ALL");
+  const [senderFilter, setSenderFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const [parcels, setParcels] = useState<Parcel[]>([]);
@@ -178,6 +182,53 @@ export default function TrackingPage() {
   const [activeModal, setActiveModal] = useState<"DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY" | null>(null);
   const [targetParcel, setTargetParcel] = useState<Parcel | null>(null);
   const [historyModalParcel, setHistoryModalParcel] = useState<any | null>(null);
+  // Mémo « pour mémoire » et mise en attente au pointage
+  const [pointageModal, setPointageModal] = useState<{ parcel: Parcel } | null>(null);
+  const [pointageForm, setPointageForm] = useState<{ note: string; attente: boolean }>({ note: "", attente: false });
+  const [pointageSaving, setPointageSaving] = useState(false);
+  // Récapitulatif à envoyer à l'expéditeur (colis livrés / refusés / reportés)
+  const [recapOpen, setRecapOpen] = useState(false);
+  const [recapSender, setRecapSender] = useState<string>("");
+  const [recapCopied, setRecapCopied] = useState(false);
+
+  const buildRecap = (sender: string): string => {
+    const lignes: string[] = [];
+    scopedParcels
+      .filter((p) => (p.sender_name || "") === sender)
+      .forEach((p) => {
+        let icone = "";
+        let libelle = "";
+        if (["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE"].includes(p.status)) {
+          icone = "✅";
+          libelle = "Livré";
+        } else if (p.status === "ANNULE_RETOUR") {
+          icone = "❌";
+          libelle = "Refusé";
+        } else if (p.status === "REPORTE") {
+          icone = "⏳";
+          libelle = "Reporté";
+        } else if (p.status === "SOUS_TRAITE") {
+          icone = "🏪";
+          libelle = "Sous-traité gare";
+        } else {
+          return; // colis encore en cours : pas dans le récap
+        }
+        let ligne = `${icone} BDR-${p.tracking_number} • ${p.recipient_name} (${p.recipient_phone}) — ${libelle}`;
+        const details = [p.incident_reason, p.note_pointage ? `Note : ${p.note_pointage}` : null].filter(Boolean);
+        if (details.length) ligne += `\n     ↳ ${details.join(" | ")}`;
+        lignes.push(ligne);
+      });
+    const corps = lignes.length ? lignes.join("\n") : "Aucun colis livré, refusé ou reporté pour le moment.";
+    return `Bonjour ${sender},\nVoici le récapitulatif de vos colis :\n\n${corps}\n\nMerci.`;
+  };
+
+  const telephoneWhatsApp = (sender: string): string | null => {
+    const pDeSender = scopedParcels.find((p) => (p.sender_name || "") === sender && p.sender_phone);
+    if (!pDeSender?.sender_phone) return null;
+    let chiffres = pDeSender.sender_phone.replace(/\D/g, "");
+    if (chiffres.startsWith("0")) chiffres = "261" + chiffres.slice(1);
+    return chiffres || null;
+  };
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Priority 9: Edit delivery details (Address & Fee)
@@ -485,14 +536,25 @@ export default function TrackingPage() {
       REPORTE: scopedParcels.filter((p) => matchesStatusFilter(p.status, "REPORTE")).length,
       ANNULE_RETOUR: scopedParcels.filter((p) => matchesStatusFilter(p.status, "ANNULE_RETOUR")).length,
       SOUS_TRAITE: scopedParcels.filter((p) => matchesStatusFilter(p.status, "SOUS_TRAITE")).length,
+      EN_ATTENTE: scopedParcels.filter((p) => p.en_attente).length,
     };
   }, [scopedParcels]);
+
+  // Expéditeurs présents dans les colis du livreur / de la tournée sélectionnés
+  const senderOptions = useMemo(
+    () => Array.from(new Set(scopedParcels.map((p) => p.sender_name || "").filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [scopedParcels]
+  );
 
   // Filtered parcels: scoped parcels further filtered by status tab and search query
   const filteredParcels = useMemo(() => {
     return scopedParcels.filter((p) => {
-      // Status filter
-      if (statusFilter !== "ALL") {
+      // Filtre par expéditeur (pointage)
+      if (senderFilter !== "ALL" && (p.sender_name || "") !== senderFilter) return false;
+      // Status filter (onglet « En attente » : indicateur de pointage, indépendant du statut)
+      if (statusFilter === "EN_ATTENTE") {
+        if (!p.en_attente) return false;
+      } else if (statusFilter !== "ALL") {
         if (!matchesStatusFilter(p.status, statusFilter)) return false;
       }
       // Search query
@@ -509,7 +571,7 @@ export default function TrackingPage() {
       }
       return true;
     });
-  }, [scopedParcels, statusFilter, searchQuery]);
+  }, [scopedParcels, statusFilter, searchQuery, senderFilter]);
 
   // Statistics calculation
   const stats = useMemo(() => {
@@ -1581,6 +1643,46 @@ export default function TrackingPage() {
               </div>
             </div>
 
+            {/* Sender Filter */}
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-purple-50 text-purple-600 rounded-lg border border-purple-200">
+                <Building2 className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-[11px] uppercase font-bold text-slate-500 tracking-wider">Expéditeur</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <select
+                    data-cy="sender-filter"
+                    value={senderFilter}
+                    onChange={(e) => setSenderFilter(e.target.value)}
+                    className="bg-white border border-slate-300 text-slate-800 font-medium text-xs rounded-lg px-2.5 py-1 focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    <option value="ALL">🌐 Tous les expéditeurs ({senderOptions.length})</option>
+                    {senderOptions.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Récapitulatif expéditeur */}
+            <div className="flex items-center">
+              <button
+                type="button"
+                data-cy="btn-recap-expediteur"
+                onClick={() => {
+                  setRecapSender(senderFilter !== "ALL" ? senderFilter : senderOptions[0] || "");
+                  setRecapCopied(false);
+                  setRecapOpen(true);
+                }}
+                disabled={senderOptions.length === 0}
+                className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm disabled:opacity-40"
+              >
+                📋 Récap expéditeur
+              </button>
+            </div>
+
             {/* Tour Selection */}
             <div className="flex items-center gap-3">
               <div className="p-2 bg-blue-50 text-blue-600 rounded-lg border border-blue-200">
@@ -1831,6 +1933,7 @@ export default function TrackingPage() {
             { id: "REPORTE", label: "Reportés" },
             { id: "ANNULE_RETOUR", label: "Refus / Annulés" },
             { id: "SOUS_TRAITE", label: "Sous-traités Gare" },
+            { id: "EN_ATTENTE", label: "⏸ En attente" },
           ].map((tab) => {
             const count = tabCounts[tab.id as keyof typeof tabCounts] ?? 0;
             const isActive = statusFilter === tab.id;
@@ -1954,7 +2057,45 @@ export default function TrackingPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredParcels.map((parcel) => {
+            <style>{`.pc-card{--bg-page:#f3f5f9;--bg-card:#ffffff;--bg-subtle:#f8fafc;--border:#e5e7eb;--text-main:#111827;--text-muted:#6b7280;--warning-bg:#fef3c7;--warning-text:#92400e;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.04);overflow:hidden;font-size:13px;line-height:1.35;color:var(--text-main)}
+.pc-card.pc-card-alt{background:#e2e8f0 !important;border-color:rgba(0,0,0,.12) !important;box-shadow:0 -4px 8px -2px rgba(15,23,42,.22),0 4px 8px -2px rgba(15,23,42,.22)}
+.pc-small,.pc-small *{font-size:10px!important;line-height:1.25!important}
+.pc-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);background:#fcfcfd}
+.pc-header-left,.pc-header-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pc-ref{font-weight:700;font-size:13px;color:var(--text-main);background:#eef2ff;border:1px solid #c7d2fe;padding:2px 8px;border-radius:6px}
+.pc-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.pc-badge-depot{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.pc-badge-province{background:#f3e8ff;color:#6b21a8;border-color:#e9d5ff}
+.pc-badge-axe{background:#f1f5f9;color:#334155;border-color:#cbd5e1}
+.pc-badge-paid{background:#dcfce7;color:#166534;border-color:#bbf7d0}
+.pc-badge-info{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.pc-amount{font-weight:700}
+.pc-btn{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;font-size:11.5px;font-weight:600;border:1px solid var(--border);background:#fff;color:#374151;cursor:pointer;transition:background .15s,border-color .15s}
+.pc-btn:hover{background:#f9fafb;border-color:#cbd5e1}
+.pc-btn-sm{padding:3px 7px;font-size:11px}
+.pc-btn-success{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.pc-btn-warning{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.pc-btn-danger-outline{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+.pc-btn-purple{background:#faf5ff;color:#7e22ce;border-color:#e9d5ff}
+.pc-btn-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.pc-btn-memo{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:700}
+.pc-btn-memo:hover{background:#b91c1c}
+.pc-body{display:grid;grid-template-columns:1.1fr 1.35fr 1.2fr .9fr;gap:10px;padding:10px 14px;align-items:stretch}
+.pc-col{background:var(--bg-subtle);border:1px solid #edf0f4;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0}
+.pc-col-label{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+.pc-entity{font-size:13.5px;font-weight:700;color:var(--text-main)}
+.pc-meta{font-size:12px;color:#374151;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.pc-recipient-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pc-recipient-actions{display:inline-flex;align-items:center;gap:5px}
+.pc-phones{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:2px}
+.pc-phone{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid #d1d5db;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:600;color:#111827}
+.pc-note{background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:500}
+.pc-memo{font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;border-top:1px solid var(--border);background:#fcfcfd}
+.pc-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+@media (max-width:1024px){.pc-body{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.pc-body{grid-template-columns:1fr}}`}</style>
+            {filteredParcels.map((parcel, index) => {
               const isActionable = ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE"].includes(parcel.status);
               const isCompleted = ["LIVRE_ENCAISSE", "CLOTURE_CAISSE", "SOUS_TRAITE", "ANNULE_RETOUR"].includes(parcel.status);
 
@@ -1962,57 +2103,12 @@ export default function TrackingPage() {
                 <div
                   key={parcel.id}
                   data-cy={`parcel-row-${parcel.id}`}
-                  className={`border rounded-xl p-3.5 shadow-2xs transition duration-150 space-y-2.5 ${
-                    parcel.flux_type === "PROVINCE"
-                      ? "bg-violet-50 border-violet-300 border-l-4 border-l-violet-600 hover:bg-violet-100"
-                      : isCompleted
-                      ? "bg-slate-50/80 border-slate-200/90 opacity-75 hover:opacity-90"
-                      : isActionable
-                      ? "bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs"
-                      : "bg-slate-50/60 border-slate-200"
-                  }`}
+                  className={index % 2 === 1 ? "pc-card pc-card-alt" : "pc-card"}
                 >
                   {/* Top Tier: Identifiers, Status Badges and Montant COD */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
-                        <>
-                          <button
-                            type="button"
-                            data-cy={`btn-admin-edit-${parcel.id}`}
-                            onClick={() => openAdminEdit(parcel)}
-                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                          >
-                            ✏️ Édition admin
-                          </button>
-                          {adminEdit?.parcel.id === parcel.id && renderAdminEditModal()}
-                        </>
-                      )}
-                      {(parcel.status === "EN_DEPOT" || parcel.status === "ASSIGNE" || parcel.status === "EN_COURS" || parcel.status === "REPORTE") && (
-                        <button
-                          data-cy={`btn-edit-parcel-${parcel.id}`}
-                          onClick={() => handleOpenEditModal(parcel)}
-                          className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 hover:border-indigo-300 font-bold text-xs rounded-lg transition flex items-center gap-1 shadow-2xs cursor-pointer"
-                          title={
-                            parcel.status === "EN_COURS"
-                              ? "Modifier le lieu et ajuster les frais de livraison (En cours)"
-                              : "Modifier le lieu de livraison (En dépôt - frais verrouillés)"
-                          }
-                        >
-                          <MapPin className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>{parcel.status === "EN_COURS" ? "Lieu / Tarif" : "Modifier Lieu"}</span>
-                        </button>
-                      )}
-
-                      <button
-                        data-cy={`btn-history-${parcel.id}`}
-                        onClick={() => setHistoryModalParcel(parcel)}
-                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs rounded-lg transition flex items-center gap-1 shadow-2xs"
-                        title="Consulter l'historique de traçabilité (qui a fait quoi sur ce colis)"
-                      >
-                        <History className="w-3.5 h-3.5 text-slate-600" />
-                        Historique
-                      </button>
+                  <div className="pc-header">
+                    <div className="pc-header-left">
+                      
 
                       {isPrivileged && (
                         <input
@@ -2024,7 +2120,7 @@ export default function TrackingPage() {
                           title="Sélectionner pour action groupée"
                         />
                       )}
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
+                      <span className="pc-ref">
                         BDR-{parcel.tracking_number}
                       </span>
                       {renderStatusBadge(parcel.status)}
@@ -2090,9 +2186,50 @@ export default function TrackingPage() {
                         </span>
                       )}
                     </div>
+                    <div className="pc-header-right">
+{currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
+                        <>
+                          <button
+                            type="button"
+                            data-cy={`btn-admin-edit-${parcel.id}`}
+                            onClick={() => openAdminEdit(parcel)}
+                            className="pc-btn pc-btn-sm pc-btn-warning"
+                          >
+                            ✏️ Édition admin
+                          </button>
+                          {adminEdit?.parcel.id === parcel.id && renderAdminEditModal()}
+                        </>
+                      )}
+                      {(parcel.status === "EN_DEPOT" || parcel.status === "ASSIGNE" || parcel.status === "EN_COURS" || parcel.status === "REPORTE") && (
+                        <button
+                          data-cy={`btn-edit-parcel-${parcel.id}`}
+                          onClick={() => handleOpenEditModal(parcel)}
+                          className="pc-btn pc-btn-sm pc-btn-blue"
+                          title={
+                            parcel.status === "EN_COURS"
+                              ? "Modifier le lieu et ajuster les frais de livraison (En cours)"
+                              : "Modifier le lieu de livraison (En dépôt - frais verrouillés)"
+                          }
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>{parcel.status === "EN_COURS" ? "Lieu / Tarif" : "Modifier Lieu"}</span>
+                        </button>
+                      )}
+
+                      <button
+                        data-cy={`btn-history-${parcel.id}`}
+                        onClick={() => setHistoryModalParcel(parcel)}
+                        className="pc-btn pc-btn-sm"
+                        title="Consulter l'historique de traçabilité (qui a fait quoi sur ce colis)"
+                      >
+                        <History className="w-3.5 h-3.5 text-slate-600" />
+                        Historique
+                      </button>
+                    </div>
+                    
 
                     {/* Financial Block (COD) */}
-                    <div className="text-right shrink-0">
+                    <div className="pc-amount">
                       {parcel.total_to_collect === 0 ? (
                         <span
                           data-cy={`prepaid-zero-badge-${parcel.id}`}
@@ -2119,16 +2256,51 @@ export default function TrackingPage() {
                   </div>
 
                   {/* Middle Tier: Customer Info, Phone, Address & Merchandise */}
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+                  <div className="pc-body">
                     {/* Customer & Phone (4 cols) */}
-                    <div className="md:col-span-4 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-700 font-bold bg-purple-50/70 border border-purple-200/80 px-2 py-1 rounded-lg">
+                    <div className="pc-col">
+                      <div className="pc-meta">
                         <Building2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                         <span>Expéditeur : <strong className="text-purple-900">{parcel.sender_name || "N/A"}</strong></span>
                       </div>
-                      <div className="flex items-center gap-1.5 pt-0.5">
-                        <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span className="font-bold text-slate-900 text-sm">{parcel.recipient_name}</span>
+                      </div>
+                      <div className="pc-col pc-small">
+                      <div className="pc-recipient-top">
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span className="pc-entity">{parcel.recipient_name}</span>
+                          <a href={`tel:${parcel.recipient_phone}`} className="font-mono text-xs text-slate-600 hover:underline whitespace-nowrap">
+                            📞 {parcel.recipient_phone}
+                          </a>
+                        </div>
+                        <div className="pc-recipient-actions">
+                          {parcel.en_attente && (
+                            <span
+                              data-cy={`badge-attente-${parcel.id}`}
+                              className="px-2 py-0.5 text-[10px] font-bold rounded border bg-orange-100 text-orange-800 border-orange-300 whitespace-nowrap"
+                            >
+                              ⏸ En attente
+                            </span>
+                          )}
+                          {!["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status) && (
+                            <button
+                              type="button"
+                              data-cy={`btn-pointage-note-${parcel.id}`}
+                              title="Mémo pointage / mise en attente"
+                              onClick={() => {
+                                setPointageForm({ note: parcel.note_pointage || "", attente: !!parcel.en_attente });
+                                setPointageModal({ parcel });
+                              }}
+                              className="pc-btn pc-btn-memo"
+                            >
+                              <StickyNote className="w-4 h-4" />
+                              Mémo / Attente
+                              {parcel.note_pointage && (
+                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-white ring-2 ring-red-600" />
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {(() => {
                         const phoneInfo = detectMalagasyPhone(parcel.recipient_phone);
@@ -2141,7 +2313,7 @@ export default function TrackingPage() {
                         const badgeStyle = opColors[op] || "bg-slate-100 text-slate-600 border-slate-200";
 
                         return (
-                          <div className="inline-flex items-center gap-1.5 font-mono text-slate-700">
+                          <div className="pc-phone">
                             <Phone className="w-3 h-3 text-slate-400" />
                             <span className="font-semibold text-xs">{phoneInfo.formatted || parcel.recipient_phone}</span>
                             <span className={`px-1.5 py-0.2 rounded text-[10px] font-black border uppercase tracking-wider ${badgeStyle}`}>
@@ -2168,7 +2340,7 @@ export default function TrackingPage() {
                     </div>
 
                     {/* Address & Items (8 cols) */}
-                    <div className="md:col-span-8 space-y-1">
+                    <div className="pc-col">
                       <div className="flex items-start gap-1.5 text-slate-700">
                         <MapPin className="w-3.5 h-3.5 text-blue-500 mt-0.5 shrink-0" />
                         <span className="font-medium text-slate-800 break-words leading-relaxed">{parcel.delivery_address}</span>
@@ -2179,11 +2351,24 @@ export default function TrackingPage() {
                         </p>
                       )}
                     </div>
-                  </div>
 
+                  <div className="pc-col pc-small">
+                  <span className="col-label">Note &amp; consigne</span>
+
+                  {/* Mémo « pour mémoire » du pointage, en petit tableau */}
+                  {parcel.note_pointage && (
+                    <table data-cy={`memo-pointage-${parcel.id}`} className="pc-note">
+                      <tbody>
+                        <tr>
+                          <td className="w-24 bg-slate-50 px-2 py-1 font-bold text-slate-600 border-r border-slate-200">📝 Pour mémoire</td>
+                          <td className="px-2 py-1 text-slate-800 break-words">{parcel.note_pointage}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  )}
                   {/* Ergonomic Memo / Note Sticky Box if present */}
                   {parcel.observation && (
-                    <div className="p-3 bg-amber-50/95 border border-amber-300 rounded-xl text-xs text-amber-950 flex items-start gap-2.5 shadow-2xs">
+                    <div className="pc-note">
                       <StickyNote className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="flex-1 min-w-0">
                         <span className="font-black uppercase tracking-wider text-[10px] text-amber-900 block mb-0.5">📝 Note / Mémo Interne :</span>
@@ -2191,6 +2376,9 @@ export default function TrackingPage() {
                       </div>
                     </div>
                   )}
+
+                  </div>
+                  </div>
 
                   {/* Operational Event Alerts / Notes if any */}
                   {(parcel.reschedule_date || (parcel.status === "ANNULE_RETOUR" && parcel.incident_reason) || parcel.status === "SOUS_TRAITE" || parcel.payment_method || parcel.observation) && (
@@ -2241,7 +2429,7 @@ export default function TrackingPage() {
                   )}
 
                   {/* Bottom Tier: Rapid Pointage Action Bar */}
-                  <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="pc-footer">
                     <div className="text-[11px] text-slate-500 font-medium">
                       {isActionable ? (
                         <span className="inline-flex items-center gap-1.5 text-blue-700 font-semibold bg-blue-50/80 px-2 py-0.5 rounded border border-blue-100">
@@ -2261,13 +2449,13 @@ export default function TrackingPage() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="pc-group">
                       {isActionable ? (
                         <>
                           <button
                             data-cy={`btn-deliver-only-${parcel.id}`}
                             onClick={() => openModal("MARK_DELIVERED", parcel)}
-                            className="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1"
+                            className="pc-btn pc-btn-success"
                             title="Valider la remise physique au destinataire (Statut LIVRÉ)"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2279,7 +2467,7 @@ export default function TrackingPage() {
                               <button
                                 data-cy={`btn-deliver-${parcel.id}`}
                                 onClick={() => openModal("DELIVER", parcel)}
-                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1"
+                                className="pc-btn pc-btn-success"
                                 title="Valider l'encaissement et marquer ENCAISSÉ"
                               >
                                 <DollarSign className="w-3.5 h-3.5" />
@@ -2289,7 +2477,7 @@ export default function TrackingPage() {
                               <button
                                 data-cy={`btn-prepaid-${parcel.id}`}
                                 onClick={() => openModal("PREPAID", parcel)}
-                                className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs rounded-lg transition flex items-center gap-1"
+                                className="pc-btn pc-btn-blue"
                                 title="Le client a déjà payé à distance (Siège / Boutique) : neutraliser le COD à 0 Ar"
                               >
                                 <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
@@ -2301,7 +2489,7 @@ export default function TrackingPage() {
                           <button
                             data-cy={`btn-reschedule-${parcel.id}`}
                             onClick={() => openModal("RESCHEDULE", parcel)}
-                            className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs rounded-lg transition flex items-center gap-1"
+                            className="pc-btn pc-btn-warning"
                           >
                             <Clock className="w-3.5 h-3.5 text-amber-600" />
                             Reporter
@@ -2310,7 +2498,7 @@ export default function TrackingPage() {
                           <button
                             data-cy={`btn-cancel-${parcel.id}`}
                             onClick={() => openModal("CANCEL", parcel)}
-                            className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-xs rounded-lg transition flex items-center gap-1"
+                            className="pc-btn pc-btn-danger-outline"
                           >
                             <XCircle className="w-3.5 h-3.5 text-rose-600" />
                             Refus
@@ -2320,7 +2508,7 @@ export default function TrackingPage() {
                             <button
                               data-cy={`btn-outsource-${parcel.id}`}
                               onClick={() => openModal("OUTSOURCE", parcel)}
-                              className="px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-300 font-bold text-xs rounded-lg transition flex items-center gap-1"
+                              className="pc-btn pc-btn-purple"
                             >
                               <Building2 className="w-3.5 h-3.5 text-purple-600" />
                               Gare
@@ -2330,13 +2518,7 @@ export default function TrackingPage() {
                           <button
                             data-cy={`btn-reassign-${parcel.id}`}
                             onClick={() => handleOpenReassignModal(parcel)}
-                            className={`px-2.5 py-1.5 border font-bold text-xs rounded-lg transition flex items-center gap-1 ${
-                              parcel.status === "EN_COURS"
-                                ? currentUserRole === "SUPER_ADMIN"
-                                  ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300"
-                                  : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60"
-                                : "bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-300"
-                            }`}
+                            className="pc-btn pc-btn-blue"
                             title={
                               parcel.status === "EN_COURS"
                                 ? currentUserRole === "SUPER_ADMIN"
@@ -2353,7 +2535,7 @@ export default function TrackingPage() {
                             <button
                               data-cy={`btn-return-depot-${parcel.id}`}
                               onClick={() => handleOpenReturnDepotModal(parcel)}
-                              className="px-2.5 py-1.5 border font-bold text-xs rounded-lg transition flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300"
+                              className="pc-btn pc-btn-warning"
                               title="Remettre le colis au dépôt puis le réassigner immédiatement (historique tracé, aucun impact financier)"
                             >
                               ↩ Retour dépôt
@@ -2371,7 +2553,7 @@ export default function TrackingPage() {
                             <button
                               data-cy={`btn-deliver-${parcel.id}`}
                               onClick={() => openModal("DELIVER", parcel)}
-                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1 animate-pulse"
+                              className="pc-btn pc-btn-success"
                               title="Valider l'encaissement pour ce colis déjà livré"
                             >
                               <DollarSign className="w-3.5 h-3.5" />
@@ -2394,7 +2576,7 @@ export default function TrackingPage() {
                           <button
                             data-cy={`btn-collect-province-cod-${parcel.id}`}
                             onClick={() => openModal("DELIVER", parcel)}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1 animate-pulse"
+                            className="pc-btn pc-btn-success"
                             title="Encaisser le COD Mobile Money versé par le client après réception des coordonnées chauffeur & n° voiture"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
@@ -2405,7 +2587,7 @@ export default function TrackingPage() {
                         <button
                           data-cy={`btn-return-hub-${parcel.id}`}
                           onClick={() => handleReturnToHub(parcel)}
-                          className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                          className="pc-btn pc-btn-warning"
                           title="Confirmer la remise physique du colis au bureau / Hub par le livreur (réintègre le stock EN_DEPOT et décharge le livreur)"
                         >
                           <Building2 className="w-3.5 h-3.5 text-amber-200" />
@@ -2423,7 +2605,7 @@ export default function TrackingPage() {
                             type="button"
                             data-cy={`btn-admin-edit-${parcel.id}`}
                             onClick={() => openAdminEdit(parcel)}
-                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                            className="pc-btn pc-btn-sm pc-btn-warning"
                           >
                             ✏️ Édition admin
                           </button>
@@ -2434,7 +2616,7 @@ export default function TrackingPage() {
                         <button
                           data-cy={`btn-edit-parcel-${parcel.id}`}
                           onClick={() => handleOpenEditModal(parcel)}
-                          className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 hover:border-indigo-300 font-bold text-xs rounded-lg transition flex items-center gap-1 shadow-2xs cursor-pointer"
+                          className="pc-btn pc-btn-sm pc-btn-blue"
                           title={
                             parcel.status === "EN_COURS"
                               ? "Modifier le lieu et ajuster les frais de livraison (En cours)"
@@ -2449,7 +2631,7 @@ export default function TrackingPage() {
                       <button
                         data-cy={`btn-history-${parcel.id}`}
                         onClick={() => setHistoryModalParcel(parcel)}
-                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs rounded-lg transition flex items-center gap-1 shadow-2xs"
+                        className="pc-btn pc-btn-sm"
                         title="Consulter l'historique de traçabilité (qui a fait quoi sur ce colis)"
                       >
                         <History className="w-3.5 h-3.5 text-slate-600" />
@@ -2552,6 +2734,144 @@ export default function TrackingPage() {
                 <CheckCircle2 className="w-4 h-4" />
                 Confirmer la Remise (LIVRÉ)
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL MÉMO POINTAGE / MISE EN ATTENTE ================= */}
+      {pointageModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" data-cy="modal-pointage-note">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-4">
+            <div>
+              <h3 className="font-black text-slate-900">Mémo pointage</h3>
+              <p className="text-xs text-slate-500">
+                Colis BDR-{pointageModal.parcel.tracking_number} • {pointageModal.parcel.recipient_name}
+              </p>
+            </div>
+            <label className="block text-xs font-bold text-slate-700">
+              Pour mémoire
+              <textarea
+                data-cy="input-pointage-note"
+                rows={3}
+                value={pointageForm.note}
+                onChange={(e) => setPointageForm((prev) => ({ ...prev, note: e.target.value }))}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+              <input
+                type="checkbox"
+                data-cy="check-pointage-attente"
+                checked={pointageForm.attente}
+                onChange={(e) => setPointageForm((prev) => ({ ...prev, attente: e.target.checked }))}
+              />
+              Mis en attente
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPointageModal(null)}
+                className="px-3 py-2 text-sm rounded-lg border border-slate-300"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                data-cy="btn-pointage-save"
+                disabled={pointageSaving}
+                onClick={async () => {
+                  const p = pointageModal.parcel;
+                  setPointageSaving(true);
+                  try {
+                    await updateParcelPointageNote(p.id, {
+                      note_pointage: pointageForm.note,
+                      en_attente: pointageForm.attente,
+                    });
+                    setFeedbackMessage({ type: "success", text: `Colis BDR-${p.tracking_number} : mémo et attente enregistrés.` });
+                    setPointageModal(null);
+                    await loadData();
+                  } catch (e: any) {
+                    setFeedbackMessage({ type: "error", text: e.message || "Erreur lors de l'enregistrement du mémo." });
+                  } finally {
+                    setPointageSaving(false);
+                  }
+                }}
+                className="px-3 py-2 text-sm rounded-lg bg-slate-900 text-white disabled:opacity-50"
+              >
+                {pointageSaving ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL RÉCAP EXPÉDITEUR ================= */}
+      {recapOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" data-cy="modal-recap-expediteur">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-black text-slate-900">Récapitulatif pour l&apos;expéditeur</h3>
+                <p className="text-xs text-slate-500">Colis livrés, refusés ou reportés, avec les notes détaillées.</p>
+              </div>
+              <button type="button" onClick={() => setRecapOpen(false)} className="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+            </div>
+            <label className="block text-xs font-bold text-slate-700">
+              Expéditeur
+              <select
+                data-cy="recap-sender-select"
+                value={recapSender}
+                onChange={(e) => {
+                  setRecapSender(e.target.value);
+                  setRecapCopied(false);
+                }}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
+              >
+                {senderOptions.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <textarea
+              data-cy="recap-text"
+              readOnly
+              rows={12}
+              value={buildRecap(recapSender)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono bg-slate-50"
+            />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-cy="btn-recap-copier"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(buildRecap(recapSender));
+                    setRecapCopied(true);
+                  } catch {
+                    setRecapCopied(false);
+                  }
+                }}
+                className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white hover:bg-slate-50"
+              >
+                {recapCopied ? "✓ Copié" : "Copier le texte"}
+              </button>
+              {(() => {
+                const tel = telephoneWhatsApp(recapSender);
+                return tel ? (
+                  <a
+                    data-cy="btn-recap-whatsapp"
+                    href={`https://wa.me/${tel}?text=${encodeURIComponent(buildRecap(recapSender))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 text-sm rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  >
+                    💬 Envoyer par WhatsApp
+                  </a>
+                ) : (
+                  <span className="text-[11px] text-slate-500">Pas de téléphone enregistré pour cet expéditeur : copiez le texte.</span>
+                );
+              })()}
             </div>
           </div>
         </div>

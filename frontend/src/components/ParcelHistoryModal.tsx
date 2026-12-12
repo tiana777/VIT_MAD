@@ -5,6 +5,7 @@ import {
   X,
   History,
   Clock,
+  StickyNote,
   User,
   ShieldCheck,
   ArrowRight,
@@ -89,6 +90,24 @@ export function ParcelHistoryModal({ parcel, isOpen, onClose }: ParcelHistoryMod
           bg: "bg-indigo-100 text-indigo-800 border-indigo-200",
           icon: <MapPin className="w-3.5 h-3.5 text-indigo-600" />,
           label: "Modification lieu / tarif",
+        };
+      case "NOTE_POINTAGE":
+        return {
+          bg: "bg-yellow-100 text-yellow-800 border-yellow-200",
+          icon: <StickyNote className="w-3.5 h-3.5 text-yellow-700" />,
+          label: "Mémo pointage",
+        };
+      case "MISE_EN_ATTENTE":
+        return {
+          bg: "bg-orange-100 text-orange-800 border-orange-300",
+          icon: <Clock className="w-3.5 h-3.5 text-orange-600" />,
+          label: "Mise en attente",
+        };
+      case "REPRISE_POINTAGE":
+        return {
+          bg: "bg-green-100 text-green-800 border-green-300",
+          icon: <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />,
+          label: "Reprise (attente levée)",
         };
       case "AFFECTATION_LIVREUR":
         return {

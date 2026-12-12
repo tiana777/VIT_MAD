@@ -206,6 +206,8 @@ class ParcelORM(Base):
     lieu_detail = Column(Text, nullable=False)
     axe = Column(String(30), nullable=False, index=True)
     axe_modifie_manuellement = Column(Integer, default=0, nullable=False)
+    note_pointage = Column(Text, nullable=True)  # Mémo libre (« pour mémoire ») saisi au pointage
+    en_attente = Column(Integer, default=0, nullable=False)  # 1 = colis mis en attente (indépendant du statut)
     type_flux = Column(
         String(20),
         CheckConstraint("type_flux IN ('COD', 'SIMPLE', 'RETOUR', 'PROVINCE')"),

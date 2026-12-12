@@ -854,6 +854,22 @@ export async function adminEditParcel(parcelId: number, payload: Record<string, 
   return res.json();
 }
 
+export async function updateParcelPointageNote(
+  parcelId: number,
+  payload: { note_pointage?: string; en_attente?: boolean }
+) {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/pointage-note`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...(getAuthHeaders() as Record<string, string>) },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors de l'enregistrement du mémo de pointage");
+  }
+  return res.json();
+}
+
 export async function markParcelPrepaid(parcelId: number, payload: MarkPrepaidPayload) {
   const headers = getAuthHeaders();
 

@@ -15,6 +15,7 @@ from backend.app.application.dtos.parcel_dtos import (
     UpdateParcelAxisDTO,
     UpdateParcelContactDTO,
     AdminEditParcelDTO,
+    PointageNoteDTO,
     UpdateParcelStatusDTO,
 )
 from backend.app.application.use_cases.parcel_use_cases import ParcelUseCases
@@ -166,6 +167,26 @@ def admin_edit_parcel(
             encaissement_lieu=dto.encaissement_lieu,
             frais_prepayes_vendeur=dto.frais_prepayes_vendeur,
             axis=dto.axis,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+            user_role=current_user.role,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch("/{parcel_id}/pointage-note", response_model=ParcelResponseDTO)
+def update_pointage_note(
+    parcel_id: int,
+    dto: PointageNoteDTO,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"])),
+):
+    try:
+        return ParcelUseCases(db).update_pointage_note(
+            parcel_id=parcel_id,
+            note=dto.note_pointage,
+            en_attente=dto.en_attente,
             user_id=current_user.id,
             user_nom=current_user.nom_complet,
             user_role=current_user.role,

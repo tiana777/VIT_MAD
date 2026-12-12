@@ -127,6 +127,8 @@ class ParcelUseCases:
             vehicle_plate=p.vehicle_plate,
             encaissement_lieu=p.encaissement_lieu or "LIVREUR",
             frais_prepayes_vendeur=bool(getattr(p, "frais_prepayes_vendeur", False)),
+            note_pointage=self._pointage_fields(p)[0],
+            en_attente=self._pointage_fields(p)[1],
             repartition_vendeur=p.repartition_vendeur,
             montant_encaisse_livreur=p.montant_encaisse_livreur.amount if p.montant_encaisse_livreur else None,
             montant_encaisse_vendeur=p.montant_encaisse_vendeur.amount if p.montant_encaisse_vendeur else None,
@@ -196,6 +198,71 @@ class ParcelUseCases:
             parcel_domain.derniere_action_at = now
 
         self.db.commit()
+
+    # Statuts où l'attente n'est plus affichée (colis livré, encaissé, clôturé ou retourné)
+    _STATUTS_SANS_ATTENTE = ("LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "RETOUR_BOUTIQUE", "ANNULE_RETOUR")
+
+    def _pointage_fields(self, p: Parcel):
+        """Retourne (note_pointage, en_attente) lus en base pour un colis."""
+        if not p.id:
+            return None, False
+        orm = self.db.query(ParcelORM).filter(ParcelORM.id == p.id).first()
+        if not orm:
+            return None, False
+        en_attente = bool(orm.en_attente) and orm.statut not in self._STATUTS_SANS_ATTENTE
+        return orm.note_pointage, en_attente
+
+    def update_pointage_note(
+        self,
+        parcel_id: int,
+        note: Optional[str] = None,
+        en_attente: Optional[bool] = None,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Mémo « pour mémoire » et mise en attente au pointage. Ne modifie pas le statut du colis."""
+        orm = self.db.query(ParcelORM).filter(ParcelORM.id == parcel_id).first()
+        if not orm:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        if orm.statut == "CLOTURE_CAISSE":
+            raise BusinessRuleViolationException("Colis clôturé en caisse : modification impossible.")
+
+        statut = orm.statut
+        notes = []
+        attente_changee = None
+        if note is not None:
+            nouvelle = note.strip() or None
+            if nouvelle != orm.note_pointage:
+                orm.note_pointage = nouvelle
+                notes.append(f"Mémo : {nouvelle}" if nouvelle else "Mémo supprimé")
+        if en_attente is not None and bool(en_attente) != bool(orm.en_attente):
+            orm.en_attente = 1 if en_attente else 0
+            attente_changee = bool(en_attente)
+            notes.append("Mis en attente" if en_attente else "Attente levée")
+
+        if notes:
+            if attente_changee is True:
+                action_name = "MISE_EN_ATTENTE"
+            elif attente_changee is False:
+                action_name = "REPRISE_POINTAGE"
+            else:
+                action_name = "NOTE_POINTAGE"
+            self.record_history(
+                colis_id=orm.id,
+                action=action_name,
+                user_id=user_id,
+                user_nom=user_nom,
+                user_role=user_role,
+                statut_precedent=statut,
+                statut_nouveau=statut,
+                motif=" • ".join(notes),
+                details=f"Pointage : {' • '.join(notes)}",
+            )
+        else:
+            self.db.commit()
+
+        return self._to_response_dto(self.repo.get_by_id(parcel_id), include_history=True)
 
     def get_parcel_history(self, parcel_id: int) -> List[ParcelHistoryItemDTO]:
         items = (
