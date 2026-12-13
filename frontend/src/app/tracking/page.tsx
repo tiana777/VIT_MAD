@@ -1310,44 +1310,19 @@ export default function TrackingPage() {
   const bulkDeliverable = parcels.filter(
     (p) => selectedTrackingParcelIds.includes(p.id) && (p.status === "ASSIGNE" || p.status === "EN_COURS") && !p.en_attente
   );
-  // Pointage groupé : colis sélectionnés encaissables (espèces, remis au livreur, montant intégral)
-  const bulkCashable = parcels.filter(
-    (p) =>
-      selectedTrackingParcelIds.includes(p.id) &&
-      ["ASSIGNE", "EN_COURS", "LIVRE"].includes(p.status) &&
-      p.total_to_collect > 0 &&
-      p.encaissement_lieu !== "SIEGE" &&
-      !p.en_attente
-  );
-
-  const runBulkPointage = async (kind: "DELIVER" | "CASH") => {
-    const list = kind === "DELIVER" ? bulkDeliverable : bulkCashable;
+  const runBulkPointage = async () => {
+    const list = bulkDeliverable;
     if (list.length === 0) return;
-    const total = list.reduce((s, p) => s + (p.total_to_collect || 0), 0);
-    const question =
-      kind === "DELIVER"
-        ? `Marquer ${list.length} colis comme LIVRÉS ?`
-        : `Encaisser ${list.length} colis en espèces auprès du livreur ?\n\nTotal : ${total.toLocaleString("fr-FR")} Ar (montant intégral, COD + frais).\nPour un paiement Mobile Money, une vente partielle ou un encaissement direct vendeur, pointez le colis individuellement.`;
-    if (!confirm(question)) return;
+    if (!confirm(`Marquer ${list.length} colis comme LIVRÉS ?
+
+L'encaissement reste à faire colis par colis.`)) return;
 
     setIsSubmitting(true);
     const done: number[] = [];
     const failed: string[] = [];
     for (const p of list) {
       try {
-        const payload: UpdateParcelStatusPayload = { status: "LIVRE" };
-        if (kind === "CASH") {
-          const split = calculateParcelCollectionSplit(
-            { ...p, encaissement_lieu: "LIVREUR" },
-            p.merchandise_amount,
-          );
-          payload.status = p.status === "LIVRE" ? "ENCAISSE" : "LIVRE_ENCAISSE";
-          payload.payment_method = "ESPECES";
-          payload.encaissement_lieu = "LIVREUR";
-          payload.montant_encaisse_livreur = split.courierMerchandise + split.courierFee;
-          payload.montant_encaisse_vendeur = split.vendorMerchandise + split.vendorFee;
-        }
-        await updateParcelStatus(p.id, payload);
+        await updateParcelStatus(p.id, { status: "LIVRE" });
         done.push(p.id);
       } catch (e: any) {
         failed.push(`BDR-${p.tracking_number} (${e?.message || "erreur"})`);
@@ -1357,9 +1332,7 @@ export default function TrackingPage() {
     setSelectedTrackingParcelIds((prev) => prev.filter((id) => !done.includes(id)));
     setFeedbackMessage({
       type: failed.length ? "error" : "success",
-      text:
-        `${done.length} colis ${kind === "DELIVER" ? "livrés" : "encaissés"}.` +
-        (failed.length ? ` Échec : ${failed.join(" ; ")}` : ""),
+      text: `${done.length} colis livrés.` + (failed.length ? ` Échec : ${failed.join(" ; ")}` : ""),
     });
     await loadData();
   };
@@ -2068,26 +2041,13 @@ export default function TrackingPage() {
                   <button
                     type="button"
                     disabled={isSubmitting}
-                    onClick={() => runBulkPointage("DELIVER")}
+                    onClick={() => runBulkPointage()}
                     data-cy="btn-bulk-deliver"
                     className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                     title="Marquer tous les colis sélectionnés comme livrés"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Livré ({bulkDeliverable.length})</span>
-                  </button>
-                )}
-                {bulkCashable.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => runBulkPointage("CASH")}
-                    data-cy="btn-bulk-cash"
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-                    title="Encaisser en espèces tous les colis sélectionnés (montant intégral)"
-                  >
-                    <DollarSign className="w-3.5 h-3.5" />
-                    <span>Encaisser ({bulkCashable.length})</span>
                   </button>
                 )}
                 {parcels.some(
