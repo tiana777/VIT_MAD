@@ -174,3 +174,21 @@ class TestReturnToDepotTransitions:
         assert not ParcelStateMachine.can_transition(ParcelStatus.EN_COURS, ParcelStatus.EN_DEPOT)
         with pytest.raises(InvalidStateTransitionException):
             ParcelStateMachine.validate_transition(ParcelStatus.EN_COURS, ParcelStatus.EN_DEPOT)
+
+
+class TestRefusReportRules:
+    """Un colis reporté ne peut plus être refusé ; un colis refusé peut être reporté mais pas re-refusé."""
+
+    def test_reported_parcel_cannot_be_refused(self):
+        assert not ParcelStateMachine.can_transition(ParcelStatus.REPORTE, ParcelStatus.ANNULE_RETOUR)
+        with pytest.raises(InvalidStateTransitionException):
+            ParcelStateMachine.validate_transition(ParcelStatus.REPORTE, ParcelStatus.ANNULE_RETOUR)
+
+    def test_refused_parcel_can_be_reported(self):
+        assert ParcelStateMachine.can_transition(ParcelStatus.ANNULE_RETOUR, ParcelStatus.REPORTE)
+
+    def test_refused_parcel_cannot_be_refused_again(self):
+        assert not ParcelStateMachine.can_transition(ParcelStatus.ANNULE_RETOUR, ParcelStatus.ANNULE_RETOUR)
+
+    def test_reported_parcel_can_change_date(self):
+        assert ParcelStateMachine.can_transition(ParcelStatus.REPORTE, ParcelStatus.REPORTE)

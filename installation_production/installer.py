@@ -3,10 +3,12 @@
 Ce qui est fait, dans l'ordre :
   1. Vérification de Python (3.10+), Node.js/npm (sauf --sans-frontend) et PostgreSQL joignable.
   2. Environnement Python backend\\.venv + dépendances (requirements.txt).
-  3. backend\\.env : DATABASE_URL, SECRET_KEY générée (conservée si elle existe), CORS_ORIGINS.
+  3. backend\\.env : DATABASE_URL, SECRET_KEY générée (conservée si elle existe), CORS_ORIGINS
+     (localhost + IP locales détectées + --host + origines déjà présentes).
   4. Base PostgreSQL neuve + schéma + données de départ (installation_production\\donnees).
      Une base déjà remplie n'est JAMAIS effacée sans --reinitialiser ET confirmation par retape du nom.
-  5. Frontend : frontend\\.env.local, npm ci, npm run build (sauf --sans-frontend).
+  5. Frontend : frontend\\.env.local (sans URL d'API figée, sauf --api-url), npm ci, npm run build (sauf --sans-frontend).
+  6. Pare-feu Windows : ports 3000 et 8000 ouverts en réseau privé/domaine (sauf --sans-pare-feu).
 
 Usage (depuis la racine du projet) :
     python installation_production\\installer.py --db-name tms_express_prod
@@ -73,7 +75,38 @@ def preparer_venv() -> None:
     print("   [OK] Dépendances backend installées.")
 
 
-def ecrire_env_backend(db_url: str, host_front: str) -> None:
+def adresses_locales() -> list[str]:
+    """Adresses IPv4 de cette machine (Wi-Fi, Ethernet, VPN type Tailscale) + son nom réseau.
+
+    Les postes clients ouvrent http://<une de ces adresses>:3000 : chacune doit être une
+    origine CORS autorisée, sinon le navigateur bloque les appels à l'API (« Failed to fetch »).
+    """
+    adresses: list[str] = []
+    nom = socket.gethostname()
+    try:
+        for info in socket.getaddrinfo(nom, None, socket.AF_INET):
+            ip = info[4][0]
+            # Exclut le bouclage (déjà couvert par localhost) et les adresses APIPA (pas de DHCP)
+            if not ip.startswith(("127.", "169.254.")) and ip not in adresses:
+                adresses.append(ip)
+    except OSError:
+        pass
+    # Adresse de la route par défaut (utile si le nom de machine ne résout pas toutes les cartes)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))  # aucun paquet envoyé : sert seulement à choisir l'interface
+            ip = s.getsockname()[0]
+            if not ip.startswith(("127.", "169.254.")) and ip not in adresses:
+                adresses.append(ip)
+    except OSError:
+        pass
+    # Le navigateur envoie l'en-tête Origin en minuscules : la comparaison CORS est exacte
+    if nom and nom.lower() not in adresses:
+        adresses.append(nom.lower())
+    return adresses
+
+
+def ecrire_env_backend(db_url: str, hotes: list[str]) -> None:
     etape("3. Configuration backend (backend\\.env)")
     existant = {}
     env_path = BACKEND / ".env"
@@ -88,11 +121,15 @@ def ecrire_env_backend(db_url: str, host_front: str) -> None:
         print("   • SECRET_KEY générée (nouvelle).")
     else:
         print("   • SECRET_KEY existante conservée (les sessions actives restent valides).")
-    origines = ",".join([
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        f"http://{host_front}:3000",
-    ])
+    liste = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    liste += [f"http://{h}:3000" for h in hotes]
+    # Conserve les origines ajoutées à la main lors d'une installation précédente
+    liste += [o.strip() for o in existant.get("CORS_ORIGINS", "").split(",") if o.strip()]
+    liste = list(dict.fromkeys(o for o in liste if o != "*"))  # sans doublon, ordre conservé
+    origines = ",".join(liste)
+    print("   • Origines CORS autorisées (postes clients) :")
+    for o in liste:
+        print(f"       {o}")
     contenu = [
         "# Généré par installation_production/installer.py — ne pas versionner",
         f"DATABASE_URL={db_url}",
@@ -162,13 +199,23 @@ def verifier_frontend_libre() -> None:
         )
 
 
-def configurer_frontend(host_front: str) -> None:
+def configurer_frontend(api_url: str | None) -> None:
     etape("5. Frontend (Next.js)")
     verifier_frontend_libre()
-    (FRONTEND / ".env.local").write_text(
-        f'NEXT_PUBLIC_API_URL="http://{host_front}:8000/api/v1"\n', encoding="utf-8"
-    )
-    print(f"   [OK] frontend\\.env.local : API = http://{host_front}:8000/api/v1")
+    # Par défaut, AUCUNE URL figée : le navigateur appelle http://<adresse tapée dans la barre>:8000/api/v1
+    # (voir frontend/src/lib/api.ts). Figer "localhost" ici faisait échouer tous les autres postes,
+    # car pour eux localhost désigne leur propre machine. NEXT_PUBLIC_* est intégré au build.
+    if api_url:
+        contenu = f'NEXT_PUBLIC_API_URL="{api_url}"\n'
+        print(f"   [OK] frontend\\.env.local : API forcée = {api_url}")
+    else:
+        contenu = (
+            "# Généré par installation_production/installer.py\n"
+            "# NEXT_PUBLIC_API_URL absent : l'API est jointe à l'adresse du serveur vue par chaque poste (port 8000).\n"
+            "# Pour forcer une URL : relancer l'installation avec --api-url http://serveur:8000/api/v1\n"
+        )
+        print("   [OK] frontend\\.env.local : API = adresse du serveur vue par chaque poste (port 8000)")
+    (FRONTEND / ".env.local").write_text(contenu, encoding="utf-8")
     npm = shutil.which("npm") or "npm"
     # Le registre npm peut couper la connexion (ECONNRESET) : on réessaie avant d'abandonner
     reseaux = ["--fetch-retries=5", "--fetch-retry-mintimeout=20000", "--fetch-timeout=300000"]
@@ -187,6 +234,34 @@ def configurer_frontend(host_front: str) -> None:
     print("   [OK] Frontend compilé pour la production.")
 
 
+def ouvrir_pare_feu() -> None:
+    """Autorise les ports 3000 (frontend) et 8000 (API) en entrée sur les réseaux privé/domaine.
+
+    Sans ces règles, les autres postes n'atteignent pas le serveur même si tout est bien configuré.
+    Nécessite les droits administrateur : en cas d'échec, la commande à lancer est affichée.
+    """
+    etape("6. Pare-feu Windows (ports 3000 et 8000)")
+    if not IS_WINDOWS:
+        print("   • Hors Windows : ouvrez les ports 3000 et 8000 dans votre pare-feu si besoin.")
+        return
+    for port, nom in ((3000, "TMS EXPRESS Frontend 3000"), (8000, "TMS EXPRESS API 8000")):
+        # Supprime puis recrée : relancer l'installation ne duplique pas la règle
+        subprocess.run(["netsh", "advfirewall", "firewall", "delete", "rule", f"name={nom}"],
+                       capture_output=True)
+        res = subprocess.run(
+            ["netsh", "advfirewall", "firewall", "add", "rule", f"name={nom}", "dir=in", "action=allow",
+             "protocol=TCP", f"localport={port}", "profile=private,domain"],
+            capture_output=True,
+        )
+        if res.returncode == 0:
+            print(f"   [OK] Port {port} ouvert (réseaux privé et domaine).")
+        else:
+            print(f"   ⚠️ Impossible d'ouvrir le port {port} (lancez l'installation en administrateur), ou exécutez :")
+            print(f'       netsh advfirewall firewall add rule name="{nom}" dir=in action=allow '
+                  f"protocol=TCP localport={port} profile=private,domain")
+    print("   • Si le réseau Wi-Fi est classé « Public » dans Windows, passez-le en « Privé ».")
+
+
 def main() -> None:
     # Console Windows (cp1252) : sans cela, les accents et symboles provoquent un UnicodeEncodeError
     for flux in (sys.stdout, sys.stderr):
@@ -200,7 +275,12 @@ def main() -> None:
     parser.add_argument("--db-port", type=int, default=5432)
     parser.add_argument("--db-user", default="postgres")
     parser.add_argument("--db-name", default="tms_express_prod")
-    parser.add_argument("--host", default="localhost", help="Adresse du serveur vue par les postes (IP ou nom)")
+    parser.add_argument("--host", default="",
+                        help="Adresse(s) supplémentaire(s) du serveur vue(s) par les postes, séparées par des virgules "
+                             "(les IP locales sont détectées automatiquement)")
+    parser.add_argument("--api-url", default="",
+                        help="Force l'URL de l'API dans le frontend (déconseillé : détectée par chaque poste)")
+    parser.add_argument("--sans-pare-feu", action="store_true", help="Ne pas créer les règles de pare-feu")
     parser.add_argument("--reinitialiser", action="store_true",
                         help="Autorise la suppression d'une base existante (confirmation demandée)")
     parser.add_argument("--sans-frontend", action="store_true")
@@ -220,18 +300,26 @@ def main() -> None:
         f"@{args.db_host}:{args.db_port}/{args.db_name}"
     )
 
+    hotes = adresses_locales()
+    hotes += [h.strip().lower() for h in args.host.split(",") if h.strip() and h.strip().lower() not in hotes]
+
     verifier_prerequis(not args.sans_frontend, args.db_host, args.db_port)
     preparer_venv()
-    ecrire_env_backend(db_url, args.host)
+    ecrire_env_backend(db_url, hotes)
     if args.reinitialiser:
         confirmer_reinitialisation(args.db_name)
     charger_base(db_url, args.reinitialiser)
     if not args.sans_frontend:
-        configurer_frontend(args.host)
+        configurer_frontend(args.api_url.strip() or None)
+    if not args.sans_pare_feu:
+        ouvrir_pare_feu()
 
     print("\n" + "=" * 72)
     print("  INSTALLATION TERMINÉE")
     print("=" * 72)
+    print("  Accès depuis les autres postes :")
+    for h in hotes:
+        print(f"    http://{h}:3000")
     print(f"  Identifiants initiaux : {IDENTIFIANTS}")
     print("  -> Notez-les, changez les mots de passe, puis SUPPRIMEZ ce fichier.")
     print("  Démarrage : start.bat à la racine du projet.")

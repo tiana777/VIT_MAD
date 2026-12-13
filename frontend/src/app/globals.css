@@ -47,12 +47,14 @@ body {
   .a4-landscape-page > footer {
     display: block !important;
   }
-  /* Feuille de route : n'imprimer que la feuille A4, pas la page dispatch derrière */
-  body * {
+  /* Feuille de route : n'imprimer que la feuille A4, pas la page dispatch derrière.
+     Limité aux pages qui contiennent la feuille de route (:has), sinon les autres
+     impressions (bordereau BDR, étiquettes, reçus…) sortent blanches. */
+  body:has(.a4-landscape-page) * {
     visibility: hidden !important;
   }
-  .a4-landscape-page,
-  .a4-landscape-page * {
+  body:has(.a4-landscape-page) .a4-landscape-page,
+  body:has(.a4-landscape-page) .a4-landscape-page * {
     visibility: visible !important;
   }
   .a4-landscape-page {
@@ -63,6 +65,26 @@ body {
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
+  }
+
+  /* Bordereau de décharge (Caisse & Rapprochements) : rendu en portail dans <body>,
+     on masque tout le reste de l'application pour n'imprimer que le reçu. */
+  body:has(> .print-receipt) > *:not(.print-receipt) {
+    display: none !important;
+  }
+  .print-receipt {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    backdrop-filter: none !important;
+  }
+  .print-receipt > div {
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
   }
 
   @page {

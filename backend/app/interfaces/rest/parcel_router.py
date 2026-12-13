@@ -12,6 +12,7 @@ from backend.app.application.dtos.parcel_dtos import (
     ParcelHistoryItemDTO,
     ParcelResponseDTO,
     ReassignParcelDTO,
+    ReturnToDepotDTO,
     UpdateParcelAxisDTO,
     UpdateParcelContactDTO,
     AdminEditParcelDTO,
@@ -248,20 +249,17 @@ def reassign_parcel(
 
 
 @router.post("/{parcel_id}/return-depot", response_model=ParcelResponseDTO)
-def return_parcel_to_depot_and_reassign(
+def return_parcel_to_depot(
     parcel_id: int,
-    dto: ReassignParcelDTO,
+    dto: ReturnToDepotDTO,
     db: Session = Depends(get_db),
     current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
 ):
-    """Retour au dépôt suivi d'une réassignation immédiate (ASSIGNE/REPORTE uniquement)."""
+    """Retour au dépôt simple (REPORTE/ANNULE_RETOUR uniquement) : le colis repasse EN_DEPOT, sans réassignation."""
     try:
         use_cases = ParcelUseCases(db)
-        return use_cases.return_to_depot_and_reassign(
+        return use_cases.return_to_depot(
             parcel_id=parcel_id,
-            courier_id=dto.courier_id,
-            tour_id=dto.tour_id,
-            tour_date=dto.tour_date,
             reason=dto.reason,
             user_role=current_user.role,
             user_id=current_user.id,

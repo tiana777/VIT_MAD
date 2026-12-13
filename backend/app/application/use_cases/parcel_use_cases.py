@@ -33,6 +33,11 @@ from backend.app.infrastructure.persistence.models import ParcelORM, ParcelStatu
 from backend.app.infrastructure.persistence.repositories import PostgresParcelRepository
 
 
+def _est_vrai(valeur) -> bool:
+    """Drapeau en base (0/1 ou booléen) ; toute autre valeur (absente, inconnue) vaut « non »."""
+    return isinstance(valeur, (bool, int)) and bool(valeur)
+
+
 class ParcelUseCases:
     def __init__(self, db: Session):
         self.db = db
@@ -210,7 +215,8 @@ class ParcelUseCases:
         if not orm:
             return None, False
         # Valeur réelle : l'attente reste visible et levable même si le colis est déjà livré
-        return orm.note_pointage, bool(orm.en_attente)
+        note = orm.note_pointage if isinstance(orm.note_pointage, str) else None
+        return note, _est_vrai(orm.en_attente)
 
     def update_pointage_note(
         self,
@@ -430,6 +436,7 @@ class ParcelUseCases:
             encaissement_lieu=dto.encaissement_lieu or "LIVREUR",
             # True = frais déjà payés au caisse (non déduits au reversement). False = à récupérer à l'expéditeur.
             frais_prepayes_vendeur=bool(dto.frais_prepayes_vendeur),
+            partner_name=(dto.partner_name or "").strip() or None,
         )
 
         saved = self.repo.save(parcel)
@@ -480,7 +487,7 @@ class ParcelUseCases:
         )
         if target_status in statuts_bloques:
             en_attente = self.db.query(ParcelORM.en_attente).filter(ParcelORM.id == parcel_id).scalar()
-            if en_attente:
+            if _est_vrai(en_attente):
                 raise BusinessRuleViolationException(
                     "Colis mis en attente : levez la mise en attente (Mémo / Attente) avant de le livrer, refuser, reporter ou sous-traiter."
                 )
@@ -515,6 +522,16 @@ class ParcelUseCases:
                 if not dto.payment_method:
                     raise BusinessRuleViolationException("Mode de paiement obligatoire pour validation de livraison.")
                 parcel.mark_as_delivered(PaymentMethod(dto.payment_method))
+
+        elif target_status == ParcelStatus.REPORTE and old_status == ParcelStatus.REPORTE:
+            # Colis déjà reporté : seul le changement de date est permis, le motif initial est conservé
+            if not dto.reschedule_date:
+                raise BusinessRuleViolationException("Nouvelle date de report (YYYY-MM-DD) obligatoire.")
+            if parcel.reschedule_date and str(parcel.reschedule_date)[:10] == dto.reschedule_date[:10]:
+                raise BusinessRuleViolationException("La nouvelle date de report est identique à la date actuelle.")
+            ancienne_date = parcel.reschedule_date
+            parcel.reschedule(dto.reschedule_date, parcel.incident_reason or "Report")
+            dto.incident_reason = f"Changement de date du report : {ancienne_date or '?'} -> {dto.reschedule_date}"
 
         elif target_status == ParcelStatus.REPORTE:
             if parcel.status == ParcelStatus.ASSIGNE:
@@ -709,10 +726,13 @@ class ParcelUseCases:
         old_fee = parcel.delivery_fee.amount
         old_addr = parcel.delivery_address
 
-        parcel.update_delivery_details(
-            delivery_address=delivery_address,
-            delivery_fee=new_fee_obj,
-        )
+        # N'appeler la règle adresse/tarif que si l'un des deux change : elle refuse tout statut
+        # final, ce qui bloquait la vente partielle sur un colis LIVRE (exception autorisée ci-dessus).
+        if delivery_address is not None or new_fee_obj is not None:
+            parcel.update_delivery_details(
+                delivery_address=delivery_address,
+                delivery_fee=new_fee_obj,
+            )
 
         if delivery_address and delivery_address.strip() and delivery_address.strip() != old_addr:
             new_addr = delivery_address.strip()
@@ -845,6 +865,12 @@ class ParcelUseCases:
                 notes.append(f"Axe : {parcel.axis.value} ➔ {nouvel_axe.value}")
                 parcel.axis = nouvel_axe
                 parcel.is_manual_axis = True
+                # Cohérence du flux avec l'axe (même règle que Parcel.override_axis)
+                is_prov = "PROV" in nouvel_axe.value.upper()
+                if is_prov:
+                    parcel.flux_type = FluxType.PROVINCE
+                elif parcel.flux_type == FluxType.PROVINCE:
+                    parcel.flux_type = FluxType.COD if parcel.merchandise_amount.amount > 0 else FluxType.SIMPLE
 
         if not notes:
             return self._to_response_dto(parcel, include_history=True)
@@ -1006,37 +1032,34 @@ class ParcelUseCases:
         self.db.commit()
         return self._to_response_dto(saved, include_history=True)
 
-    def return_to_depot_and_reassign(
+    def return_to_depot(
         self,
         parcel_id: int,
-        courier_id: int,
         reason: Optional[str] = None,
-        tour_id: Optional[int] = None,
-        tour_date: Optional[str] = None,
         user_role: str = "SUPERVISEUR",
         user_id: Optional[int] = None,
         user_nom: Optional[str] = None,
     ) -> ParcelResponseDTO:
-        """Remet un colis au dépôt puis le réassigne immédiatement à un coursier.
+        """Remet un colis au dépôt (EN_DEPOT) sans le réassigner.
 
-        Périmètre volontairement limité aux statuts ASSIGNE et REPORTE : aucun encaissement,
-        frais ni solde n'existe encore sur ces colis, donc le flux financier n'est pas modifié.
+        Réservé aux colis Reportés (REPORTE) ou Refusés (ANNULE_RETOUR).
+        Un colis retourné au dépôt n'est jamais réassigné automatiquement.
         """
         parcel = self.repo.get_by_id(parcel_id)
         if not parcel:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
 
-        if parcel.status not in (ParcelStatus.ASSIGNE, ParcelStatus.REPORTE):
+        if parcel.status not in (ParcelStatus.REPORTE, ParcelStatus.ANNULE_RETOUR):
             raise BusinessRuleViolationException(
                 f"Retour au dépôt impossible pour le colis BDR-{parcel.tracking_number} au statut "
-                f"'{parcel.status.value}' (autorisé : Assigné ou Reporté)."
+                f"'{parcel.status.value}' (autorisé : Reporté ou Refusé)."
             )
 
         old_status = parcel.status
         old_courier_id = parcel.courier_id
         motif_depot = reason or f"Retour au dépôt depuis le coursier #{old_courier_id}"
 
-        # 1. Retour au dépôt (libère le coursier et la tournée)
+        # Retour au dépôt (libère le coursier et la tournée)
         old_tour_id = parcel.tour_id
         parcel.unassign()
         saved = self.repo.save(parcel)
@@ -1049,7 +1072,7 @@ class ParcelUseCases:
             statut_precedent=old_status.value,
             statut_nouveau=ParcelStatus.EN_DEPOT.value,
             motif=motif_depot,
-            details=f"Colis remis au dépôt par {user_nom or user_role}, puis réassigné immédiatement au coursier #{courier_id}",
+            details=f"Colis remis au dépôt par {user_nom or user_role} (non réassigné)",
             parcel_domain=saved,
         )
         self.db.commit()
@@ -1071,17 +1094,7 @@ class ParcelUseCases:
                 tour_repo.save(old_tour)
                 self.db.commit()
 
-        # 2. Réassignation immédiate (mêmes règles et même historique AFFECTATION_LIVREUR que la réassignation standard)
-        return self.reassign_parcel(
-            parcel_id=parcel_id,
-            courier_id=courier_id,
-            tour_id=tour_id,
-            tour_date=tour_date,
-            reason=f"Réassigné après retour au dépôt : {motif_depot}",
-            user_role=user_role,
-            user_id=user_id,
-            user_nom=user_nom,
-        )
+        return self._to_response_dto(saved, include_history=True)
 
     def mark_as_prepaid(
         self,

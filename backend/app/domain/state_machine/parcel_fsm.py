@@ -106,10 +106,14 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
     ParcelStatus.REPORTE: {
         ParcelStatus.EN_DEPOT,
         ParcelStatus.ASSIGNE,
+        ParcelStatus.REPORTE,  # changement de date uniquement (le motif initial est conservé)
     },
+    # Un colis reporté ne peut plus être refusé (pas de REPORTE -> ANNULE_RETOUR).
+    # Un colis refusé peut encore être reporté, mais jamais refusé une seconde fois.
     ParcelStatus.ANNULE_RETOUR: {
         ParcelStatus.RETOUR_BOUTIQUE,
         ParcelStatus.EN_DEPOT,
+        ParcelStatus.REPORTE,
     },
     ParcelStatus.LIVRE_ENCAISSE: {ParcelStatus.CLOTURE_CAISSE},
     ParcelStatus.RETOUR_BOUTIQUE: set(),

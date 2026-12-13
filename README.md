@@ -20,6 +20,10 @@ Système de Gestion du Transport et de la Logistique du Dernier Kilomètre (Urba
 
 ---
 
+> 📦 **Cycle de vie des colis** : voir [FLUX_STATUTS.md](FLUX_STATUTS.md) pour les statuts, les transitions autorisées et les boutons de chaque écran.
+
+---
+
 ## 🏗️ Architecture & Stack Technique
 
 - **Backend** :

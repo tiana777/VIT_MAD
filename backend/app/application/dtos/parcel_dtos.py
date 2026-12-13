@@ -28,6 +28,8 @@ class CreateParcelDTO(BaseModel):
     observation: Optional[str] = None
     encaissement_lieu: Optional[str] = "LIVREUR"
     frais_prepayes_vendeur: Optional[bool] = False
+    # Gare / coopérative de départ choisie à l'import (colis PROVINCE) : une seule, enregistrée sur le colis
+    partner_name: Optional[str] = None
 
 
 class CreateBatchParcelDTO(BaseModel):
@@ -69,6 +71,11 @@ class ReassignParcelDTO(BaseModel):
     courier_id: int
     tour_id: Optional[int] = None
     tour_date: Optional[str] = None  # YYYY-MM-DD
+    reason: Optional[str] = None
+
+
+class ReturnToDepotDTO(BaseModel):
+    """Retour au dépôt simple : le colis repasse EN_DEPOT, sans réassignation."""
     reason: Optional[str] = None
 
 

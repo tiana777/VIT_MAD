@@ -28,13 +28,17 @@ class PayoutUseCases:
     def _parcel_breakdown(parcel: ParcelORM) -> dict[str, int]:
         """Ventile un colis selon le bénéficiaire réel du COD et des frais.
 
-        Un montant déjà encaissé directement par l'expéditeur ne doit pas lui
-        être reversé une seconde fois. Les frais encaissés par le livreur ou
-        le quai restent une charge de livraison de l'expéditeur et sont donc
-        déduits de son reversement. Le cas COD seul remis directement à
-        l'expéditeur reste séparé : les frais sont alors gérés par le livreur
-        ou le quai et ne sont pas récupérés une seconde fois dans ce relevé.
+        - Un COD déjà encaissé directement par l'expéditeur ne lui est pas reversé une seconde fois.
+        - Les frais ne sont déduits du reversement QUE s'ils n'ont pas été payés à TMS par le client :
+          frais payés au livreur ou au quai = déjà perçus, rien à récupérer (décision métier du
+          13/12/2026 : auparavant ils étaient aussi déduits, l'expéditeur payait donc les frais en double).
+        - Frais à récupérer chez l'expéditeur : frais reçus par l'expéditeur lui-même, colis PROVINCE
+          (aucun COD, frais dus par l'expéditeur), colis refusé dont le destinataire n'a pas payé les frais.
         """
+        statut = getattr(parcel, "statut", None)
+        if statut in ("ANNULE_RETOUR", "RETOUR_BOUTIQUE"):
+            return PayoutUseCases._refused_parcel_breakdown(parcel)
+
         merchandise = int(parcel.montant_marchandise or 0)
         delivery_fee = int(parcel.frais_livraison or 0)
         is_province = getattr(parcel, "type_flux", None) == "PROVINCE"
@@ -62,12 +66,12 @@ class PayoutUseCases:
         else:
             courier_merchandise, courier_fee = merchandise, effective_fee
 
-        is_direct_vendor_cod_only = location == "DIRECT_VENDEUR" and repartition == "COD_SEUL"
-        fee_to_recover = (
-            0
-            if bool(getattr(parcel, "frais_prepayes_vendeur", False))
-            else 0 if is_direct_vendor_cod_only else delivery_fee
-        )
+        if bool(getattr(parcel, "frais_prepayes_vendeur", False)):
+            fee_to_recover = 0
+        else:
+            # Frais déjà perçus par TMS (livreur ou quai) : rien à récupérer sur l'expéditeur
+            fee_to_recover = max(0, delivery_fee - courier_fee - siege_fee)
+        # Le fret payé en gare (frais_partenaire) n'entre pas dans le reversement (décision du 13/12/2026)
         merchandise_to_reverse = max(0, merchandise - vendor_merchandise)
         return {
             "merchandise_to_reverse": merchandise_to_reverse,
@@ -79,6 +83,34 @@ class PayoutUseCases:
             "courier_fee_received": courier_fee,
             "siege_merchandise_received": siege_merchandise,
             "siege_fee_received": siege_fee,
+        }
+
+    @staticmethod
+    def _refused_parcel_breakdown(parcel: ParcelORM) -> dict[str, int]:
+        """Colis refusé / retourné : aucune marchandise à reverser ; frais non payés par le
+        destinataire à récupérer chez l'expéditeur (même lecture que le front, cashSettlement.ts).
+
+        La fenêtre de refus du pointage écrit dans le motif :
+          « Frais encaissés par le livreur : X Ar » et/ou « Frais à réclamer chez l'expéditeur : Y Ar ».
+        """
+        import re
+
+        notes = f"{getattr(parcel, 'motif_incident', None) or ''} | {getattr(parcel, 'observation', None) or ''}"
+        total_fee = 0 if bool(getattr(parcel, "frais_prepayes_vendeur", False)) else int(parcel.frais_livraison or 0)
+        m = re.search(r"Frais encaissés par le livreur\s*[:=]\s*([\d\s  ,.]+)\s*Ar", notes, re.IGNORECASE)
+        collected = int(float(re.sub(r"[\s  ]", "", m.group(1)).replace(",", "."))) if m else 0
+        has_fee_to_claim = "Frais à réclamer chez l'expéditeur" in notes or (not collected and total_fee > 0)
+        fee_to_recover = max(0, total_fee - collected) if has_fee_to_claim else 0
+        return {
+            "merchandise_to_reverse": 0,
+            "fee_to_recover": fee_to_recover,
+            "net_to_vendor": -fee_to_recover,
+            "vendor_merchandise_received": 0,
+            "vendor_fee_received": 0,
+            "courier_merchandise_received": 0,
+            "courier_fee_received": collected,
+            "siege_merchandise_received": 0,
+            "siege_fee_received": 0,
         }
 
     @classmethod
@@ -105,6 +137,8 @@ class PayoutUseCases:
                     ParcelORM.statut == "LIVRE",
                     ParcelORM.frais_prepayes_vendeur.is_(True),
                 ),
+                # Colis refusés / retournés : leurs frais non payés sont à récupérer chez l'expéditeur
+                ParcelORM.statut.in_(["ANNULE_RETOUR", "RETOUR_BOUTIQUE"]),
             ),
             ParcelORM.statut_reversement == "NON_REVERSE",
             ParcelORM.actif == 1,
@@ -112,7 +146,11 @@ class PayoutUseCases:
         if vendor_id:
             query = query.filter(ParcelORM.vendeur_id == vendor_id)
 
-        parcels = query.all()
+        parcels = [
+            p for p in query.all()
+            if p.statut not in ("ANNULE_RETOUR", "RETOUR_BOUTIQUE")
+            or self._parcel_breakdown(p)["fee_to_recover"] > 0
+        ]
 
         # Group parcels by vendor
         by_vendor = {}

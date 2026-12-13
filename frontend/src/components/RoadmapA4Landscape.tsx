@@ -13,8 +13,8 @@ const cssImpression = `
   #feuille-print-root { position: static !important; display: block !important; background: #fff !important; }
   @page { size: A4 landscape; margin: 6mm; }
   #feuille-print-root .a4-landscape-page { width: 100% !important; max-width: none !important; min-height: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; }
-  #feuille-print-root table { width: 100% !important; border-collapse: collapse; font-size: 19px !important; }
-  #feuille-print-root th, #feuille-print-root td { padding: 1px 3px !important; font-size: 19px !important; line-height: 1.15 !important; word-break: break-word; }
+  #feuille-print-root table { width: 100% !important; border-collapse: collapse; font-size: 9.5px !important; }
+  #feuille-print-root th, #feuille-print-root td { padding: 3px 4px !important; font-size: 9.5px !important; line-height: 1.3 !important; word-break: break-word; }
   #feuille-print-root h1 { font-size: 13px !important; }
   #feuille-print-root h2 { font-size: 10px !important; }
 }`;
@@ -161,7 +161,7 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
               <div className="overflow-x-auto print:overflow-visible">
                 <table
                   data-cy="roadmap-print-table"
-                  className="w-full table-fixed border-collapse text-left text-[10px] print:text-[19px]"
+                  className="w-full table-fixed border-collapse text-left text-[10px] print:text-[9.5px]"
                 >
                   <thead className="bg-slate-100 print:bg-slate-100 print:table-header-group">
                     <tr>

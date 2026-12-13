@@ -38,6 +38,7 @@ import {
 import { OperatorBadge } from "../../components/OperatorBadge";
 import { AxisBadge } from "../../components/AxisBadge";
 import { getTodayDateString } from "../../lib/date";
+import { choisirGare, GareCandidate } from "../../lib/provinceGares";
 import { FluxType, LogisticAxis, Vendor } from "../../types";
 
 interface ParsedParcelRow {
@@ -53,6 +54,8 @@ interface ParsedParcelRow {
   axis: LogisticAxis;
   isFallbackAxis?: boolean;
   gareProvince?: string;
+  /** Gares / coopératives qui desservent la ville : toutes proposées, une seule à choisir */
+  gareCandidates?: GareCandidate[];
   photoId?: string;
   fluxType: FluxType;
   merchandiseAmount: number;
@@ -78,6 +81,10 @@ export default function ImportPage() {
   const [importSuccess, setImportSuccess] = useState<any[] | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Aperçu : 5 colis visibles, les suivants défilent dans la liste (la photo reste fixe)
+  const NB_COLIS_VISIBLES = 5;
+  const previewScrollRef = useRef<HTMLDivElement>(null);
+  const [previewMaxHeight, setPreviewMaxHeight] = useState<number | null>(null);
   const aiFileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -242,6 +249,18 @@ export default function ImportPage() {
     } finally {
       setIsCreatingSender(false);
     }
+  };
+
+  // Gare / coopérative d'un colis PROVINCE : gare citée -> choisie ; ville desservie par plusieurs -> toutes proposées
+  const infosGare = (adresse: string, axeParDefaut: LogisticAxis, estProvince: boolean) => {
+    if (!estProvince) return { axis: axeParDefaut, gareProvince: undefined, gareCandidates: [] as GareCandidate[] };
+    const choix = choisirGare(adresse, provinceGares as any);
+    const zone = choix.choisie ? provinceGares.find((g) => g.nom === choix.choisie) : undefined;
+    return {
+      axis: (zone?.axe_code as LogisticAxis) || axeParDefaut,
+      gareProvince: choix.choisie ?? undefined,
+      gareCandidates: choix.candidates,
+    };
   };
 
   // Changement de gare / coopérative sur une ligne : le colis reste de type PROVINCE
@@ -485,9 +504,8 @@ export default function ImportPage() {
         return {
           ...r,
           deliveryAddress,
-          axis: gareA ? gareA.axis : axisDetect.axis,
           isFallbackAxis: axisDetect.isFallback,
-          gareProvince: gareA ? `${gareA.name} (${gareA.ville})` : undefined,
+          ...infosGare(deliveryAddress || "", gareA ? gareA.axis : axisDetect.axis, prov),
           fluxType: prov ? "PROVINCE" : "COD",
           merchandiseAmount: mAmount,
           deliveryFee: fee,
@@ -580,9 +598,8 @@ export default function ImportPage() {
         isValidPhone: phoneDetect.isValid,
         deliveryAddress: item.delivery_address || "Antananarivo",
         photoId: item.photoId,
-        axis: gareAi ? gareAi.axis : axisDetect.axis,
         isFallbackAxis: axisDetect.isFallback,
-        gareProvince: gareAi ? `${gareAi.name} (${gareAi.ville})` : undefined,
+        ...infosGare(item.delivery_address || "", gareAi ? gareAi.axis : axisDetect.axis, isProvince),
         fluxType,
         merchandiseAmount,
         deliveryFee: fee,
@@ -777,9 +794,8 @@ export default function ImportPage() {
         isValidPhone: phoneDetect.isValid,
         deliveryAddress: address,
         designation: colDesignation >= 0 && row[colDesignation] ? String(row[colDesignation]).trim() : undefined,
-        axis: gareEx ? gareEx.axis : axisDetect.axis,
         isFallbackAxis: axisDetect.isFallback,
-        gareProvince: gareEx ? `${gareEx.name} (${gareEx.ville})` : undefined,
+        ...infosGare(address, gareEx ? gareEx.axis : axisDetect.axis, isProvinceRow),
         fluxType,
         merchandiseAmount: rawMerch,
         deliveryFee: rawFee,
@@ -950,8 +966,37 @@ export default function ImportPage() {
     }
   };
 
+  // Hauteur de la liste = en-tête + 5 premiers colis (les lignes n'ont pas toutes la même hauteur)
+  useEffect(() => {
+    const mesurer = () => {
+      const zone = previewScrollRef.current;
+      if (!zone) return;
+      const entete = zone.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+      const lignes = Array.from(zone.querySelectorAll("tbody > tr")).slice(0, NB_COLIS_VISIBLES);
+      const hauteur = lignes.reduce((total, tr) => total + tr.getBoundingClientRect().height, entete);
+      setPreviewMaxHeight(lignes.length > 0 ? Math.ceil(hauteur) + 2 : null);
+    };
+    const frame = requestAnimationFrame(mesurer);
+    window.addEventListener("resize", mesurer);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", mesurer);
+    };
+  }, [parsedRows, activeMode]);
+
   const handleConfirmImport = async () => {
     if (!isSenderSpecified || validRows.length === 0) return;
+
+    // Colis province desservi par plusieurs gares / coopératives : un choix est obligatoire
+    const sansChoix = validRows.filter(
+      (r) => r.fluxType === "PROVINCE" && !r.gareProvince && (r.gareCandidates?.length ?? 0) > 1
+    );
+    if (sansChoix.length > 0) {
+      setImportError(
+        `Choisissez la gare ou la coopérative pour ${sansChoix.length} colis province (lignes ${sansChoix.map((r) => r.index).join(", ")}).`
+      );
+      return;
+    }
 
     // Check for unknown gares/cooperatives first
     const canProceed = await detectUnknownGares(validRows);
@@ -979,6 +1024,8 @@ export default function ImportPage() {
         delivery_fee: r.deliveryFee,
         delivery_date: deliveryDate || getTodayDateString(),
         observation: r.observation || "Import Excel / CSV",
+        // Gare / coopérative de départ (une seule), enregistrée sur le colis
+        partner_name: r.fluxType === "PROVINCE" ? r.gareProvince || undefined : undefined,
       }));
 
       const results = await createParcelBatch(payload);
@@ -1574,13 +1621,13 @@ export default function ImportPage() {
           <div className="flex gap-4 items-start">
           {/* Photo du colis sélectionné (à gauche du tableau) */}
           {activeMode === "ai_vision" && (
-          <div className="w-64 shrink-0 sticky top-4">
+          <div className="w-64 shrink-0 self-start">
             {(() => {
               const photo = aiImages.find((img) => img.id === selectedPhotoId);
               return photo ? (
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold text-slate-600">Photo du colis sélectionné</div>
-                  <img src={photo.base64} alt={photo.name} className="w-full rounded-lg border border-slate-300 bg-white" />
+                  <img src={photo.base64} alt={photo.name} className="w-full max-h-[68vh] object-contain rounded-lg border border-slate-300 bg-white" />
                 </div>
               ) : (
                 <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-[11px] text-slate-500">
@@ -1590,9 +1637,13 @@ export default function ImportPage() {
             })()}
           </div>
           )}
-          <div className="flex-1 min-w-0 overflow-x-auto">
+          <div
+            ref={previewScrollRef}
+            style={{ maxHeight: previewMaxHeight ?? undefined }}
+            className="flex-1 min-w-0 overflow-auto max-h-[72vh] rounded-lg border border-slate-200"
+          >
             <table className="w-full text-left border-collapse text-xs">
-              <thead>
+              <thead className="sticky top-0 z-10 shadow-sm">
                 <tr className="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
                   <th className="py-2.5 px-3">#</th>
                   <th className="py-2.5 px-3">Statut</th>
@@ -1700,8 +1751,34 @@ export default function ImportPage() {
                       {row.fluxType === "PROVINCE" ? (
                         <>
                           <div className="mb-1 text-[10px] font-bold text-violet-700">
-                            🚌 {row.gareProvince ? row.gareProvince : "Gare / coopérative à préciser"} · {row.axis}
+                            🚌 {row.gareProvince
+                              ? row.gareProvince
+                              : (row.gareCandidates?.length ?? 0) > 1
+                                ? `⚠ Choisir le transporteur (${row.gareCandidates!.length} proposés)`
+                                : "Gare / coopérative à préciser"} · {row.axis}
                           </div>
+                          {(row.gareCandidates?.length ?? 0) > 1 && (
+                            <div className="mb-1 flex flex-wrap gap-1" data-testid={`gare-candidates-${row.index}`}>
+                              {row.gareCandidates!.map((c) => {
+                                const actif = row.gareProvince === c.nom;
+                                return (
+                                  <button
+                                    key={c.nom}
+                                    type="button"
+                                    onClick={() => updateRowGare(row.index, c.nom)}
+                                    title={c.ville ? `Dessert ${c.ville}` : undefined}
+                                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                                      actif
+                                        ? "border-violet-700 bg-violet-700 text-white"
+                                        : "border-violet-300 bg-white text-violet-800 hover:bg-violet-50"
+                                    }`}
+                                  >
+                                    {c.type === "gare" ? "🏢" : "🚌"} {c.nom}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                           <select
                             value={provinceGares.find((g) => g.nom === row.gareProvince)?.nom || ""}
                             onChange={(e) => updateRowGare(row.index, e.target.value)}

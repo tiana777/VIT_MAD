@@ -1244,9 +1244,9 @@ class TestRESTandGraphQLAPI:
         v1_pending = next(item for item in pending_list if item["vendor_id"] == 1)
         assert v1_pending["eligible_parcels_count"] >= 2
         # Check net payable calculation formula (CDC 13.3)
-        # Les deux colis sont encaissés par défaut par le livreur : les
-        # 5 000 Ar + 4 000 Ar de frais sont facturés à l'expéditeur.
-        assert v1_pending["net_payable"] >= 50000 + 30000 - 5000 - 4000
+        # Les deux colis sont encaissés par le livreur : le client a payé les frais,
+        # ils ne sont pas facturés une 2e fois à l'expéditeur (décision du 13/12/2026).
+        assert v1_pending["net_payable"] >= 50000 + 30000
 
         # 4. Super Admin creates payout for these 2 parcels
         payout_payload = {
@@ -1262,8 +1262,8 @@ class TestRESTandGraphQLAPI:
         payout_data = create_res.json()
         assert payout_data["reference_reversement"].startswith("REV-")
         assert payout_data["total_marchandise_encaissee"] == 80000
-        assert payout_data["total_frais_livraison_deduits"] == 9000
-        assert payout_data["solde_net_verse"] == 71000
+        assert payout_data["total_frais_livraison_deduits"] == 0
+        assert payout_data["solde_net_verse"] == 80000
         assert payout_data["nombre_colis"] == 2
         payout_id = payout_data["id"]
 

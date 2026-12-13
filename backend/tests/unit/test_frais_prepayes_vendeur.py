@@ -48,8 +48,9 @@ class TestFraisPrepayesVendeur:
             ("DIRECT_VENDEUR", "COD_SEUL", 0, 0, 0),
             ("DIRECT_VENDEUR", "FRAIS_SEUL", 50000, 5000, 45000),
             ("DIRECT_VENDEUR", "TOUT_VENDEUR", 0, 5000, -5000),
-            ("LIVREUR", None, 50000, 5000, 45000),
-            ("SIEGE", None, 50000, 5000, 45000),
+            # Frais payés par le client au livreur / au quai : non déduits (décision du 13/12/2026)
+            ("LIVREUR", None, 50000, 0, 50000),
+            ("SIEGE", None, 50000, 0, 50000),
         ],
     )
     def test_payout_matrix_matches_the_actual_cod_and_fee_recipient(
@@ -108,10 +109,10 @@ class TestFraisPrepayesVendeur:
 
         courier_split = PayoutUseCases._parcel_breakdown(courier)
         assert courier_split["merchandise_to_reverse"] == 50000
-        assert courier_split["fee_to_recover"] == 5000
-        assert courier_split["net_to_vendor"] == 45000
+        assert courier_split["fee_to_recover"] == 0
+        assert courier_split["net_to_vendor"] == 50000
 
-    def test_three_courier_collections_charge_all_delivery_fees(self):
+    def test_three_courier_collections_do_not_charge_fees_paid_by_clients(self):
         parcels = [
             SimpleNamespace(
                 montant_marchandise=50000,
@@ -138,9 +139,9 @@ class TestFraisPrepayesVendeur:
 
         breakdowns = [PayoutUseCases._parcel_breakdown(parcel) for parcel in parcels]
 
-        assert sum(item["fee_to_recover"] for item in breakdowns) == 12000
+        assert sum(item["fee_to_recover"] for item in breakdowns) == 0
         assert sum(item["merchandise_to_reverse"] for item in breakdowns) == 100000
-        assert sum(item["net_to_vendor"] for item in breakdowns) == 88000
+        assert sum(item["net_to_vendor"] for item in breakdowns) == 100000
 
     def test_full_vendor_prepayment_keeps_delivery_fee_for_sender_remittance(self):
         parcel = _make_parcel(merchandise=50000, fee=4000, status=ParcelStatus.EN_COURS)
@@ -403,10 +404,14 @@ class TestFraisPrepayesVendeur:
         parcel_orm.client_nom = "Client Test"
         parcel_orm.montant_marchandise = 0.0
         parcel_orm.frais_livraison = 4000.0
-        parcel_orm.statut = "LIVRE"
+        parcel_orm.statut = "SOUS_TRAITE"
         parcel_orm.statut_reversement = "NON_REVERSE"
         parcel_orm.date_reception = "2026-11-26"
         parcel_orm.frais_prepayes_vendeur = False
+        # Colis province : aucun COD, frais dus par l'expéditeur
+        parcel_orm.type_flux = "PROVINCE"
+        parcel_orm.encaissement_lieu = "LIVREUR"
+        parcel_orm.repartition_vendeur = None
 
         vendor_orm = MagicMock()
         vendor_orm.id = 10
@@ -427,3 +432,41 @@ class TestFraisPrepayesVendeur:
 
         session.add.assert_not_called()
         session.commit.assert_not_called()
+
+
+class TestReversementFraisNonPayes:
+    """Seuls les frais non payés par le client sont récupérés chez l'expéditeur (décision du 13/12/2026)."""
+
+    def test_province_fee_is_recovered_from_sender(self):
+        parcel = SimpleNamespace(
+            montant_marchandise=0, frais_livraison=6000, frais_prepayes_vendeur=False,
+            encaissement_lieu="LIVREUR", repartition_vendeur=None, type_flux="PROVINCE", statut="SOUS_TRAITE",
+        )
+        b = PayoutUseCases._parcel_breakdown(parcel)
+        assert (b["merchandise_to_reverse"], b["fee_to_recover"], b["net_to_vendor"]) == (0, 6000, -6000)
+
+    def test_refused_unpaid_fee_is_claimed_from_sender(self):
+        parcel = SimpleNamespace(
+            montant_marchandise=45000, frais_livraison=4000, frais_prepayes_vendeur=False,
+            encaissement_lieu="LIVREUR", repartition_vendeur=None, statut="ANNULE_RETOUR",
+            motif_incident="Refus client : article non conforme | Frais à réclamer chez l'expéditeur : 4 000 Ar",
+            observation=None,
+        )
+        b = PayoutUseCases._parcel_breakdown(parcel)
+        assert (b["merchandise_to_reverse"], b["fee_to_recover"]) == (0, 4000)
+
+    def test_refused_fee_paid_by_recipient_is_not_claimed(self):
+        parcel = SimpleNamespace(
+            montant_marchandise=45000, frais_livraison=4000, frais_prepayes_vendeur=False,
+            encaissement_lieu="LIVREUR", repartition_vendeur=None, statut="ANNULE_RETOUR",
+            motif_incident="Refus client | Frais encaissés par le livreur : 4 000 Ar", observation=None,
+        )
+        assert PayoutUseCases._parcel_breakdown(parcel)["fee_to_recover"] == 0
+
+    def test_province_station_freight_is_not_in_payout(self):
+        parcel = SimpleNamespace(
+            montant_marchandise=0, frais_livraison=6000, frais_partenaire=8000, frais_prepayes_vendeur=False,
+            encaissement_lieu="LIVREUR", repartition_vendeur=None, type_flux="PROVINCE", statut="CLOTURE_CAISSE",
+        )
+        b = PayoutUseCases._parcel_breakdown(parcel)
+        assert (b["fee_to_recover"], b["net_to_vendor"]) == (6000, -6000)

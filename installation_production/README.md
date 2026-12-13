@@ -18,7 +18,7 @@ les mots de passe du personnel sont générés à l'installation.
 ## Lancer l'installation
 
 1. Ouvrez le dossier du projet, puis double-cliquez sur **`installation_production\installer.bat`**.
-   (Ou depuis un terminal à la racine : `python installation_production\installer.py --db-name tms_express_prod --host <IP-du-serveur>`)
+   (Ou depuis un terminal **administrateur** à la racine : `python installation_production\installer.py --db-name tms_express_prod`)
 2. Saisissez le mot de passe PostgreSQL (la saisie est masquée).
 3. Attendez la fin : environnement Python, dépendances, base, données, puis compilation du frontend.
 
@@ -27,7 +27,9 @@ Options utiles :
 | Option | Effet |
 |---|---|
 | `--db-name NOM` | Nom de la base (défaut `tms_express_prod`) |
-| `--host IP` | Adresse du serveur vue par les postes du réseau (défaut `localhost`). Sert à régler l'API du frontend et les origines CORS. |
+| `--host IP[,IP2]` | Adresse(s) **supplémentaire(s)** du serveur pour CORS (ex. nom DNS, IP publique). Les IP locales (Wi-Fi, Ethernet, Tailscale) et le nom de la machine sont **détectés automatiquement**. |
+| `--api-url URL` | Force l'URL de l'API dans le frontend. Déconseillé : sans cette option, chaque poste joint l'API à l'adresse qu'il a tapée (port 8000). Ne jamais mettre `localhost` : les autres postes échoueraient (« Failed to fetch »). |
+| `--sans-pare-feu` | Ne crée pas les règles de pare-feu Windows (ports 3000 et 8000) |
 | `--sans-frontend` | N'installe pas ni ne compile le frontend |
 | `--reinitialiser` | Autorise la **suppression** d'une base déjà remplie. Demande de retaper le nom de la base. |
 
@@ -43,7 +45,13 @@ Options utiles :
 3. **Supprimez `identifiants_initiaux.txt`** (il n'est pas versionné, mais il ne doit pas rester sur le poste).
 4. Démarrez l'application avec **`start.bat`** à la racine du projet.
 
-Les postes du réseau accèdent au site par `http://<IP-du-serveur>:3000`. Si cette adresse n'est pas dans `CORS_ORIGINS` (`backend\.env`), le navigateur bloque les appels : relancez l'installation avec `--host <IP>`, ou ajoutez l'adresse à la main.
+Les postes du réseau accèdent au site par `http://<IP-du-serveur>:3000` (les adresses possibles sont affichées en fin d'installation).
+
+En cas de « Failed to fetch » depuis un autre poste :
+- l'adresse utilisée doit figurer dans `CORS_ORIGINS` (`backend\.env`) : relancez l'installation (les IP sont redétectées, les origines existantes sont conservées) ou ajoutez-la à la main, puis redémarrez le backend ;
+- `frontend\.env.local` ne doit **pas** contenir `NEXT_PUBLIC_API_URL="http://localhost..."` (sinon : corriger puis `npm run build`) ;
+- les ports 3000 et 8000 doivent être ouverts dans le pare-feu, et le réseau Windows classé « Privé » ;
+- réservez l'IP du serveur dans la box (bail DHCP fixe) : si elle change, relancez l'installation.
 
 ## Contenu de ce dossier
 

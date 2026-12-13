@@ -278,22 +278,22 @@ def clean_database_for_production():
         ]
 
         production_couriers = [
-            {"id": 1, "nom": "ANDOMOTO", "telephone": "0343375637", "type_vehicule": "Scooter 110cc", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
-            {"id": 2, "nom": "ELIEMOTO", "telephone": "0346807864", "type_vehicule": "Scooter 110cc", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
-            {"id": 3, "nom": "JUVENCEMOTO", "telephone": "0388597465", "type_vehicule": "Scooter 110cc", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
-            {"id": 4, "nom": "ANDRYVELO", "telephone": "0344076355", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 5, "nom": "TOKYVELO", "telephone": "0388432845", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 6, "nom": "JULIENVELO", "telephone": "0388240514", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 7, "nom": "SAFIDY 2,0VELO", "telephone": "0345122346", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 8, "nom": "ELOIVELO", "telephone": "0349385277", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 9, "nom": "JEAN PAVELO", "telephone": "0385578475", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 10, "nom": "ALEXVELO", "telephone": "0389407368", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 11, "nom": "SAFIDYMOTO", "telephone": "0349790943", "type_vehicule": "Scooter 110cc", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
-            {"id": 12, "nom": "FITAHIANTSOAVELO", "telephone": "0387171829", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 13, "nom": "ZIDA", "telephone": "0386083182", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 14, "nom": "ROLLAND", "telephone": "0389368078", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 15, "nom": "AINA", "telephone": "0332919675", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
-            {"id": 16, "nom": "ELIE 2,0", "telephone": "0350519087", "type_vehicule": "Vélo Cargo", "caution_garantie": 0.0, "capacite_max_colis": 20, "assigned_axis": None},
+            {"id": 1, "nom": "ANDO", "telephone": "0343375637", "type_vehicule": "MOTO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 2, "nom": "ELIE", "telephone": "0346807864", "type_vehicule": "MOTO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 3, "nom": "JUVENCE", "telephone": "0388597465", "type_vehicule": "MOTO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 4, "nom": "ANDRY", "telephone": "0344076355", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 5, "nom": "TOKY", "telephone": "0388432845", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 6, "nom": "JULIEN", "telephone": "0388240514", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 7, "nom": "SAFIDY 2,0", "telephone": "0345122346", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 8, "nom": "ELOI", "telephone": "0349385277", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 9, "nom": "JEAN PA", "telephone": "0385578475", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 10, "nom": "ALEX", "telephone": "0389407368", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 11, "nom": "SAFIDY", "telephone": "0349790943", "type_vehicule": "MOTO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 12, "nom": "FITAHIANTSOA", "telephone": "0387171829", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 13, "nom": "ZIDA", "telephone": "0386083182", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 14, "nom": "ROLLAND", "telephone": "0389368078", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 15, "nom": "AINA", "telephone": "0332919675", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
+            {"id": 16, "nom": "ELIE 2,0", "telephone": "0350519087", "type_vehicule": "VELO", "caution_garantie": 0.0, "capacite_max_colis": 30, "assigned_axis": None},
         ]
 
         allowed_usernames = [u["username"] for u in production_staff]

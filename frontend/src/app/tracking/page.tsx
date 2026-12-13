@@ -49,10 +49,15 @@ import {
   deleteParcel,
   bulkDeleteParcels,
   fetchUsers,
+  fetchPartners,
   UpdateParcelStatusPayload,
+  fetchMotifs,
+  addMotif,
+  deleteMotif,
+  MotifType,
 } from "../../lib/api";
 import { UserItem } from "../../types";
-import { calculateParcelCollectionSplit } from "@/lib/cashSettlement";
+import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown } from "@/lib/cashSettlement";
 import {
   appliquerConfigDetection,
   detectAxisClient,
@@ -68,23 +73,6 @@ import {
   sanitizePhoneInput,
 } from "../../lib/phone";
 import { getTodayDateString, getTomorrowDateString } from "../../lib/date";
-
-const DEFAULT_CANCEL_REASONS = [
-  "Refus client : article non conforme",
-  "Refus client : emballage endommagé",
-  "Client a annulé la commande",
-  "Refus du client de régler le montant COD",
-  "Numéro faux ou destinataire inconnu",
-  "Client introuvable à l'adresse indiquée",
-];
-
-const DEFAULT_RESCHEDULE_REASONS = [
-  "Client absent au rendez-vous",
-  "Client injoignable après 3 appels",
-  "Demande expresse du client (report de date)",
-  "Adresse inaccessible temporairement",
-  "Fonds indisponibles au moment du passage",
-];
 
 interface Courier {
   id: number;
@@ -383,8 +371,8 @@ export default function TrackingPage() {
   };
 
   // Dynamic lists for modal reasons (editable, non-hardcoded & persisted in localStorage)
-  const [cancelReasonsList, setCancelReasonsList] = useState<string[]>(DEFAULT_CANCEL_REASONS);
-  const [rescheduleReasonsList, setRescheduleReasonsList] = useState<string[]>(DEFAULT_RESCHEDULE_REASONS);
+  const [cancelReasonsList, setCancelReasonsList] = useState<string[]>([]);
+  const [rescheduleReasonsList, setRescheduleReasonsList] = useState<string[]>([]);
 
   // Form states for modals (initialized dynamically from lists)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>("ESPECES");
@@ -418,7 +406,14 @@ export default function TrackingPage() {
   const [phoneUpdateSuccess, setPhoneUpdateSuccess] = useState<string | null>(null);
   const [phoneUpdateError, setPhoneUpdateError] = useState<string | null>(null);
 
-  const [partnerName, setPartnerName] = useState<string>("Cotisse Transport");
+  const [partnerName, setPartnerName] = useState<string>("");
+  // Coopératives de transport du référentiel (Référentiel > Partenaires), plus de liste écrite en dur
+  const [cooperatives, setCooperatives] = useState<{ id: number; nom: string; gare_rattachement?: string | null }[]>([]);
+  useEffect(() => {
+    fetchPartners("COOPERATIVE")
+      .then((liste: { id: number; nom: string; gare_rattachement?: string | null }[]) => setCooperatives(Array.isArray(liste) ? liste : []))
+      .catch(() => setCooperatives([]));
+  }, []);
   const [editMemoInput, setEditMemoInput] = useState<string>("");
   const [paymentReference, setPaymentReference] = useState<string>("");
   const [partnerReference, setPartnerReference] = useState<string>("");
@@ -426,39 +421,38 @@ export default function TrackingPage() {
   const [driverContact, setDriverContact] = useState<string>("");
   const [vehiclePlate, setVehiclePlate] = useState<string>("");
 
-  // Load custom reasons from localStorage or fallback to defaults
+  // Motifs de refus / report : chargés depuis la base (partagés par tous les postes).
+  // Les anciens motifs personnalisés gardés dans le navigateur sont repris en base une seule fois.
   useEffect(() => {
-    try {
-      const storedCancel = localStorage.getItem("tms_cancel_reasons");
-      if (storedCancel) {
-        const parsed = JSON.parse(storedCancel);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setCancelReasonsList(parsed);
-          setCancelReason(parsed[0]);
-          return;
+    const charger = async (type: MotifType, cleLocale: string) => {
+      let motifs = await fetchMotifs(type);
+      try {
+        const anciens = JSON.parse(localStorage.getItem(cleLocale) || "[]");
+        if (Array.isArray(anciens)) {
+          for (const m of anciens) {
+            if (typeof m === "string" && m.trim() && !motifs.includes(m.trim())) {
+              motifs = await addMotif(type, m.trim());
+            }
+          }
         }
+        localStorage.removeItem(cleLocale);
+      } catch (e) {
+        console.warn(`Reprise des motifs locaux ${cleLocale} impossible`, e);
       }
-    } catch (e) {
-      console.warn("Erreur chargement tms_cancel_reasons", e);
-    }
-    setCancelReason(DEFAULT_CANCEL_REASONS[0]);
-  }, []);
-
-  useEffect(() => {
-    try {
-      const storedReschedule = localStorage.getItem("tms_reschedule_reasons");
-      if (storedReschedule) {
-        const parsed = JSON.parse(storedReschedule);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setRescheduleReasonsList(parsed);
-          setRescheduleReason(parsed[0]);
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn("Erreur chargement tms_reschedule_reasons", e);
-    }
-    setRescheduleReason(DEFAULT_RESCHEDULE_REASONS[0]);
+      return motifs;
+    };
+    charger("refus", "tms_cancel_reasons")
+      .then((motifs) => {
+        setCancelReasonsList(motifs);
+        setCancelReason((actuel) => (actuel && motifs.includes(actuel) ? actuel : motifs[0] || ""));
+      })
+      .catch((e) => console.warn("Chargement des motifs de refus impossible", e));
+    charger("report", "tms_reschedule_reasons")
+      .then((motifs) => {
+        setRescheduleReasonsList(motifs);
+        setRescheduleReason((actuel) => (actuel && motifs.includes(actuel) ? actuel : motifs[0] || ""));
+      })
+      .catch((e) => console.warn("Chargement des motifs de report impossible", e));
   }, []);
 
   // Load data
@@ -920,6 +914,12 @@ export default function TrackingPage() {
   ) => {
     setTargetParcel(parcel);
     setActiveModal(modalType);
+    // Le message de l'action précédente ne doit pas recouvrir le titre de la nouvelle fenêtre
+    setFeedbackMessage(null);
+    if (modalType === "OUTSOURCE") {
+      // Coopérative déjà connue du colis, sinon la première du référentiel
+      setPartnerName(parcel.partner_name || cooperatives[0]?.nom || "");
+    }
     setPrepaidType("ALL");
     setPrepaidPaymentMethod("MVOLA");
     setPrepaidReference("");
@@ -944,62 +944,59 @@ export default function TrackingPage() {
     setEditDeliveryFee(parcel.delivery_fee || 0);
   };
 
-  // Dynamic Reason Creators & Managers (never hardcoded, persistent in localStorage)
-  const handleAddCancelReason = (reasonToAdd?: string) => {
+  // Motifs dynamiques : création / suppression enregistrées en base (parametres_systeme)
+  const enregistrerMotif = async (
+    type: MotifType,
+    texte: string,
+    setListe: (l: string[]) => void,
+    setSelection: (m: string) => void
+  ) => {
+    try {
+      const motifs = await addMotif(type, texte);
+      setListe(motifs);
+      setSelection(motifs.find((m) => m.toLowerCase() === texte.toLowerCase()) || texte);
+    } catch (e: any) {
+      setFeedbackMessage({ type: "error", text: e.message || "Erreur lors de l'enregistrement du motif." });
+    }
+  };
+
+  const supprimerMotif = async (
+    type: MotifType,
+    motif: string,
+    selection: string,
+    setListe: (l: string[]) => void,
+    setSelection: (m: string) => void
+  ) => {
+    try {
+      const motifs = await deleteMotif(type, motif);
+      setListe(motifs);
+      if (selection === motif) setSelection(motifs[0] || "");
+    } catch (e: any) {
+      setFeedbackMessage({ type: "error", text: e.message || "Erreur lors de la suppression du motif." });
+    }
+  };
+
+  const handleAddCancelReason = async (reasonToAdd?: string) => {
     const text = (reasonToAdd || newCancelReasonInput).trim();
     if (!text) return;
-    let nextList = cancelReasonsList;
-    if (!cancelReasonsList.includes(text)) {
-      nextList = [...cancelReasonsList, text];
-      setCancelReasonsList(nextList);
-      try {
-        localStorage.setItem("tms_cancel_reasons", JSON.stringify(nextList));
-      } catch (e) {}
-    }
-    setCancelReason(text);
+    await enregistrerMotif("refus", text, setCancelReasonsList, setCancelReason);
     setNewCancelReasonInput("");
     setIsCreatingCancelReason(false);
   };
 
-  const handleDeleteCancelReason = (reasonToDelete: string) => {
-    const filtered = cancelReasonsList.filter((r) => r !== reasonToDelete);
-    const updated = filtered.length > 0 ? filtered : DEFAULT_CANCEL_REASONS;
-    setCancelReasonsList(updated);
-    try {
-      localStorage.setItem("tms_cancel_reasons", JSON.stringify(updated));
-    } catch (e) {}
-    if (cancelReason === reasonToDelete) {
-      setCancelReason(updated[0] || "");
-    }
-  };
+  const handleDeleteCancelReason = (reasonToDelete: string) =>
+    supprimerMotif("refus", reasonToDelete, cancelReason, setCancelReasonsList, setCancelReason);
 
-  const handleAddRescheduleReason = (reasonToAdd?: string) => {
+  const handleAddRescheduleReason = async (reasonToAdd?: string) => {
     const text = (reasonToAdd || newRescheduleReasonInput).trim();
     if (!text) return;
-    let nextList = rescheduleReasonsList;
-    if (!rescheduleReasonsList.includes(text)) {
-      nextList = [...rescheduleReasonsList, text];
-      setRescheduleReasonsList(nextList);
-      try {
-        localStorage.setItem("tms_reschedule_reasons", JSON.stringify(nextList));
-      } catch (e) {}
-    }
-    setRescheduleReason(text);
+    await enregistrerMotif("report", text, setRescheduleReasonsList, setRescheduleReason);
     setNewRescheduleReasonInput("");
     setIsCreatingRescheduleReason(false);
   };
 
-  const handleDeleteRescheduleReason = (reasonToDelete: string) => {
-    const filtered = rescheduleReasonsList.filter((r) => r !== reasonToDelete);
-    const updated = filtered.length > 0 ? filtered : DEFAULT_RESCHEDULE_REASONS;
-    setRescheduleReasonsList(updated);
-    try {
-      localStorage.setItem("tms_reschedule_reasons", JSON.stringify(updated));
-    } catch (e) {}
-    if (rescheduleReason === reasonToDelete) {
-      setRescheduleReason(updated[0] || "");
-    }
-  };
+  const handleDeleteRescheduleReason = (reasonToDelete: string) =>
+    supprimerMotif("report", reasonToDelete, rescheduleReason, setRescheduleReasonsList, setRescheduleReason);
 
   // Live Phone Number Verification & Customer Contact Update (CDC Section 7.1)
   const handleUpdateParcelPhone = async () => {
@@ -1057,27 +1054,31 @@ export default function TrackingPage() {
     try {
       setIsSubmitting(true);
 
+      if (activeModal === "REASSIGN" && isReturnToDepot) {
+        // Retour au dépôt simple : le colis repasse EN_DEPOT, jamais réassigné ici
+        await returnParcelToDepot(targetParcel.id);
+        setFeedbackMessage({
+          type: "success",
+          text: `Colis BDR-${targetParcel.tracking_number} remis au dépôt (non réassigné).`,
+        });
+        await loadData();
+        closeModal();
+        return;
+      }
+
       if (activeModal === "REASSIGN") {
         if (!reassignTargetCourierId) {
           throw new Error("Veuillez choisir un coursier cible pour la réassignation.");
         }
         const targetCourier = couriers.find((c) => c.id === Number(reassignTargetCourierId));
-        if (isReturnToDepot) {
-          await returnParcelToDepot(targetParcel.id, Number(reassignTargetCourierId), {
-            tourDate: selectedDate,
-          });
-        } else {
-          await reassignParcel(targetParcel.id, Number(reassignTargetCourierId), {
-            tourDate: selectedDate,
-            reason: targetParcel.status === "EN_COURS" ? reassignReason : undefined,
-          });
-        }
+        await reassignParcel(targetParcel.id, Number(reassignTargetCourierId), {
+          tourDate: selectedDate,
+          reason: targetParcel.status === "EN_COURS" ? reassignReason : undefined,
+        });
 
         setFeedbackMessage({
           type: "success",
-          text: isReturnToDepot
-            ? `Colis BDR-${targetParcel.tracking_number} remis au dépôt puis réassigné à ${targetCourier?.name || "Livreur"} !`
-            : `Colis BDR-${targetParcel.tracking_number} réassigné avec succès à ${targetCourier?.name || "Livreur"} !`,
+          text: `Colis BDR-${targetParcel.tracking_number} réassigné avec succès à ${targetCourier?.name || "Livreur"} !`,
         });
 
         await loadData();
@@ -1106,7 +1107,13 @@ export default function TrackingPage() {
 
       const payload: UpdateParcelStatusPayload = { status: "EN_COURS" };
 
+      let partialObservation: string | undefined;
       if (activeModal === "DELIVER") {
+        // Toutes les vérifications AVANT le moindre appel API : sinon le montant
+        // marchandise était déjà réduit alors que l'encaissement échouait ensuite.
+        if (encaissementLieu !== "LIVREUR" && !paymentReference.trim()) {
+          throw new Error("Veuillez saisir la référence du paiement virtuel / transaction.");
+        }
         if (isPartialDelivery) {
           if (partialMerchandiseAmount <= 0) {
             throw new Error("Veuillez saisir le montant réel de la marchandise achetée.");
@@ -1118,13 +1125,13 @@ export default function TrackingPage() {
             ? `Vente partielle (${partialMerchandiseAmount.toLocaleString("fr-FR")} Ar) - Reste retourné : ${partialReturnNotes.trim()}`
             : `Vente partielle (${partialMerchandiseAmount.toLocaleString("fr-FR")} Ar au lieu de ${targetParcel.merchandise_amount.toLocaleString("fr-FR")} Ar) - Articles non retenus retournés au Hub`;
 
-          const updatedObs = targetParcel.observation
+          partialObservation = targetParcel.observation
             ? `${targetParcel.observation} | ${returnNote}`
             : returnNote;
 
           await updateParcelContact(targetParcel.id, {
             merchandise_amount: partialMerchandiseAmount,
-            observation: updatedObs,
+            observation: partialObservation,
           });
         }
 
@@ -1163,10 +1170,20 @@ export default function TrackingPage() {
       } else if (activeModal === "RESCHEDULE") {
         payload.status = "REPORTE";
         payload.reschedule_date = rescheduleDate;
-        payload.incident_reason =
-          rescheduleReason === "Autre" ? customRescheduleReason.trim() : rescheduleReason;
-        if (!payload.incident_reason) {
-          throw new Error("Veuillez préciser le motif circonstancié du report.");
+        if (targetParcel.status === "REPORTE") {
+          // Colis déjà reporté : seul le changement de date est permis (le motif initial est conservé)
+          if (!rescheduleDate) {
+            throw new Error("Veuillez choisir la nouvelle date de report.");
+          }
+          if (targetParcel.reschedule_date && targetParcel.reschedule_date.slice(0, 10) === rescheduleDate) {
+            throw new Error("La nouvelle date est identique à la date de report actuelle.");
+          }
+        } else {
+          payload.incident_reason =
+            rescheduleReason === "Autre" ? customRescheduleReason.trim() : rescheduleReason;
+          if (!payload.incident_reason) {
+            throw new Error("Veuillez préciser le motif circonstancié du report.");
+          }
         }
       } else if (activeModal === "CANCEL") {
         payload.status = "ANNULE_RETOUR";
@@ -1190,6 +1207,7 @@ export default function TrackingPage() {
 
         payload.incident_reason = `${baseReason}${feeNote}`;
       } else if (activeModal === "OUTSOURCE") {
+        if (!partnerName.trim()) throw new Error("Choisissez la coopérative de transport.");
         payload.status = "SOUS_TRAITE";
         payload.partner_name = partnerName;
         payload.partner_reference = partnerReference.trim();
@@ -1229,6 +1247,7 @@ export default function TrackingPage() {
                 incident_reason: payload.incident_reason,
                 partner_name: payload.partner_name,
                 partner_reference: payload.partner_reference,
+                partner_fee: payload.partner_fee ?? p.partner_fee,
                 driver_contact: payload.driver_contact,
                 vehicle_plate: payload.vehicle_plate,
                 encaissement_lieu: payload.encaissement_lieu || p.encaissement_lieu,
@@ -1243,10 +1262,7 @@ export default function TrackingPage() {
                   activeModal === "DELIVER" && isPartialDelivery
                     ? partialMerchandiseAmount + (p.frais_prepayes_vendeur ? 0 : (p.delivery_fee || 0))
                     : p.total_to_collect,
-                observation:
-                  activeModal === "DELIVER" && isPartialDelivery
-                    ? `${p.observation || ""} | Vente partielle (${partialMerchandiseAmount.toLocaleString("fr-FR")} Ar) - Reste retourné : ${partialReturnNotes.trim()}`
-                    : p.observation,
+                observation: partialObservation ?? p.observation,
               }
             : p
         )
@@ -1254,9 +1270,12 @@ export default function TrackingPage() {
 
       closeModal();
     } catch (e: any) {
+      const injoignable = e instanceof TypeError || /failed to fetch|networkerror/i.test(e?.message || "");
       setFeedbackMessage({
         type: "error",
-        text: e.message || "Erreur lors du pointage.",
+        text: injoignable
+          ? "Serveur injoignable (backend arrêté ?) : le pointage n'a pas été enregistré. Relancez le backend puis réessayez."
+          : e.message || "Erreur lors du pointage.",
       });
     } finally {
       setIsSubmitting(false);
@@ -1287,54 +1306,62 @@ export default function TrackingPage() {
     setCancelCollectedFee(0);
   };
 
-  const handleReturnToHub = async (parcel: Parcel) => {
-    const tracking = parcel.tracking_number;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(
-        `Confirmer la réintégration physique du colis BDR-${tracking} au Hub / Bureau ?\n\nCela acte que le livreur a bien rapporté le colis au bureau et le réintègre dans le stock 'En Dépôt'.`
-      )
-    ) {
-      return;
+  // Pointage groupé : colis sélectionnés pouvant être marqués "Livré"
+  const bulkDeliverable = parcels.filter(
+    (p) => selectedTrackingParcelIds.includes(p.id) && (p.status === "ASSIGNE" || p.status === "EN_COURS") && !p.en_attente
+  );
+  // Pointage groupé : colis sélectionnés encaissables (espèces, remis au livreur, montant intégral)
+  const bulkCashable = parcels.filter(
+    (p) =>
+      selectedTrackingParcelIds.includes(p.id) &&
+      ["ASSIGNE", "EN_COURS", "LIVRE"].includes(p.status) &&
+      p.total_to_collect > 0 &&
+      p.encaissement_lieu !== "SIEGE" &&
+      !p.en_attente
+  );
+
+  const runBulkPointage = async (kind: "DELIVER" | "CASH") => {
+    const list = kind === "DELIVER" ? bulkDeliverable : bulkCashable;
+    if (list.length === 0) return;
+    const total = list.reduce((s, p) => s + (p.total_to_collect || 0), 0);
+    const question =
+      kind === "DELIVER"
+        ? `Marquer ${list.length} colis comme LIVRÉS ?`
+        : `Encaisser ${list.length} colis en espèces auprès du livreur ?\n\nTotal : ${total.toLocaleString("fr-FR")} Ar (montant intégral, COD + frais).\nPour un paiement Mobile Money, une vente partielle ou un encaissement direct vendeur, pointez le colis individuellement.`;
+    if (!confirm(question)) return;
+
+    setIsSubmitting(true);
+    const done: number[] = [];
+    const failed: string[] = [];
+    for (const p of list) {
+      try {
+        const payload: UpdateParcelStatusPayload = { status: "LIVRE" };
+        if (kind === "CASH") {
+          const split = calculateParcelCollectionSplit(
+            { ...p, encaissement_lieu: "LIVREUR" },
+            p.merchandise_amount,
+          );
+          payload.status = p.status === "LIVRE" ? "ENCAISSE" : "LIVRE_ENCAISSE";
+          payload.payment_method = "ESPECES";
+          payload.encaissement_lieu = "LIVREUR";
+          payload.montant_encaisse_livreur = split.courierMerchandise + split.courierFee;
+          payload.montant_encaisse_vendeur = split.vendorMerchandise + split.vendorFee;
+        }
+        await updateParcelStatus(p.id, payload);
+        done.push(p.id);
+      } catch (e: any) {
+        failed.push(`BDR-${p.tracking_number} (${e?.message || "erreur"})`);
+      }
     }
-
-    try {
-      const activeUserNom =
-        typeof window !== "undefined"
-          ? localStorage.getItem("tms_user_nom") || "Superviseur Hub"
-          : "Superviseur Hub";
-
-      await updateParcelStatus(parcel.id, {
-        status: "EN_DEPOT",
-        incident_reason: `Colis physique rapporté et remis au bureau par le livreur (validé par ${activeUserNom})`,
-      });
-
-      setFeedbackMessage({
-        type: "success",
-        text: `Colis BDR-${tracking} réintégré au Hub (En Dépôt) avec succès ! Le livreur est déchargé du colis physique.`,
-      });
-
-      setParcels((prev) =>
-        prev.map((p) =>
-          p.id === parcel.id
-            ? {
-                ...p,
-                status: "EN_DEPOT",
-                courier_id: undefined,
-                tour_id: undefined,
-                dernier_agent_nom: activeUserNom,
-                derniere_action: "Remis au bureau (Retour Hub)",
-                derniere_action_at: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-              }
-            : p
-        )
-      );
-    } catch (err: any) {
-      setFeedbackMessage({
-        type: "error",
-        text: err.message || "Erreur lors de la remise au bureau.",
-      });
-    }
+    setIsSubmitting(false);
+    setSelectedTrackingParcelIds((prev) => prev.filter((id) => !done.includes(id)));
+    setFeedbackMessage({
+      type: failed.length ? "error" : "success",
+      text:
+        `${done.length} colis ${kind === "DELIVER" ? "livrés" : "encaissés"}.` +
+        (failed.length ? ` Échec : ${failed.join(" ; ")}` : ""),
+    });
+    await loadData();
   };
 
   const handleBulkReturnToHub = async () => {
@@ -1575,7 +1602,11 @@ export default function TrackingPage() {
       {feedbackMessage && (
         <div
           data-cy="feedback-banner"
-          className={`p-3 rounded-xl flex items-center justify-between text-xs font-semibold ${
+          role="alert"
+          className={`p-3 rounded-xl flex items-center justify-between gap-3 text-xs font-semibold ${
+            // Modal ouvert : le bandeau passe au premier plan, sinon l'erreur restait cachée derrière le voile
+            activeModal ? "fixed top-4 left-1/2 -translate-x-1/2 z-[70] w-[92vw] max-w-lg shadow-2xl " : ""
+          }${
             feedbackMessage.type === "success"
               ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
               : "bg-rose-50 text-rose-800 border border-rose-300"
@@ -2013,7 +2044,7 @@ export default function TrackingPage() {
                 Livreur : {currentTour.courier_name}
               </span>
             )}
-            {isPrivileged && filteredParcels.length > 0 && (
+            {filteredParcels.length > 0 && (
               <button
                 type="button"
                 onClick={handleSelectAllFiltered}
@@ -2028,11 +2059,37 @@ export default function TrackingPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {isPrivileged && selectedTrackingParcelIds.length > 0 && (
+            {selectedTrackingParcelIds.length > 0 && (
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
                   {selectedTrackingParcelIds.length} sélectionné(s)
                 </span>
+                {bulkDeliverable.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => runBulkPointage("DELIVER")}
+                    data-cy="btn-bulk-deliver"
+                    className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    title="Marquer tous les colis sélectionnés comme livrés"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Livré ({bulkDeliverable.length})</span>
+                  </button>
+                )}
+                {bulkCashable.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => runBulkPointage("CASH")}
+                    data-cy="btn-bulk-cash"
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    title="Encaisser en espèces tous les colis sélectionnés (montant intégral)"
+                  >
+                    <DollarSign className="w-3.5 h-3.5" />
+                    <span>Encaisser ({bulkCashable.length})</span>
+                  </button>
+                )}
                 {parcels.some(
                   (p) =>
                     selectedTrackingParcelIds.includes(p.id) &&
@@ -2055,6 +2112,7 @@ export default function TrackingPage() {
                     })</span>
                   </button>
                 )}
+                {isPrivileged && (
                 <button
                   type="button"
                   onClick={() => setDeleteConfirmModal({ isOpen: true, isBulk: true })}
@@ -2065,6 +2123,7 @@ export default function TrackingPage() {
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Supprimer ({selectedTrackingParcelIds.length})</span>
                 </button>
+                )}
               </div>
             )}
             <p className="text-[11px] text-slate-500 hidden sm:block">
@@ -2121,6 +2180,12 @@ export default function TrackingPage() {
 @media (max-width:640px){.pc-body{grid-template-columns:1fr}}`}</style>
             {filteredParcels.map((parcel, index) => {
               const isActionable = ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE"].includes(parcel.status);
+              // Boutons alignés sur la FSM backend (parcel_fsm.py) :
+              //  - EN_DEPOT : seulement réassigner ou envoyer en gare
+              //  - REPORTE  : changer la date, remettre au bureau ou réassigner (pas de livraison directe)
+              const canDeliver = parcel.status === "ASSIGNE" || parcel.status === "EN_COURS";
+              const canReschedule = canDeliver || parcel.status === "REPORTE";
+              const canOutsource = canDeliver || parcel.status === "EN_DEPOT";
               const isCompleted = ["LIVRE_ENCAISSE", "CLOTURE_CAISSE", "SOUS_TRAITE", "ANNULE_RETOUR"].includes(parcel.status);
 
               return (
@@ -2134,7 +2199,7 @@ export default function TrackingPage() {
                     <div className="pc-header-left">
                       
 
-                      {isPrivileged && (
+                      {(
                         <input
                           type="checkbox"
                           data-cy={`select-tracking-parcel-${parcel.id}`}
@@ -2254,7 +2319,31 @@ export default function TrackingPage() {
 
                     {/* Financial Block (COD) */}
                     <div className="pc-amount">
-                      {parcel.total_to_collect === 0 ? (
+                      {parcel.status === "ANNULE_RETOUR" || parcel.status === "RETOUR_BOUTIQUE" ? (
+                        // Colis refusé : rien n'a été perçu ; seuls des frais éventuels restent dus par l'expéditeur
+                        <div data-cy={`refused-amount-${parcel.id}`} className="flex flex-col items-end">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold">
+                            <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                            Refusé : marchandise non perçue
+                          </span>
+                          {calculateVendorPayoutBreakdown(parcel).feeToRecover > 0 && (
+                            <span className="text-[10px] text-rose-700 font-semibold mt-0.5">
+                              Frais à réclamer à l&apos;expéditeur : {calculateVendorPayoutBreakdown(parcel).feeToRecover.toLocaleString("fr-FR")} Ar
+                            </span>
+                          )}
+                        </div>
+                      ) : parcel.flux_type === "PROVINCE" ? (
+                        // Province : aucun COD ; les frais sont réglés par l'expéditeur (retenus sur son reversement)
+                        <div data-cy={`province-amount-${parcel.id}`} className="flex flex-col items-end">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-bold">
+                            <Truck className="w-3.5 h-3.5 text-indigo-600" />
+                            Province : 0 Ar à percevoir
+                          </span>
+                          <span className="text-[10px] text-indigo-700 font-semibold mt-0.5">
+                            Frais {parcel.frais_prepayes_vendeur ? "prépayés par" : "à récupérer chez"} l&apos;expéditeur : {(parcel.delivery_fee || 0).toLocaleString("fr-FR")} Ar
+                          </span>
+                        </div>
+                      ) : parcel.total_to_collect === 0 ? (
                         <span
                           data-cy={`prepaid-zero-badge-${parcel.id}`}
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold"
@@ -2266,7 +2355,9 @@ export default function TrackingPage() {
                       ) : (
                         <div className="flex flex-col items-end">
                           <div className="flex items-baseline gap-1.5">
-                            <span className="text-[10px] font-bold uppercase text-slate-400">Montant à recouvrer :</span>
+                            <span className="text-[10px] font-bold uppercase text-slate-400">
+                              {["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(parcel.status) ? "Montant encaissé :" : "Montant à recouvrer :"}
+                            </span>
                             <span className="text-sm sm:text-base font-black text-slate-900 font-mono tabular-nums">
                               {parcel.total_to_collect?.toLocaleString()} Ar
                             </span>
@@ -2483,7 +2574,14 @@ export default function TrackingPage() {
                   {/* Bottom Tier: Rapid Pointage Action Bar */}
                   <div className="pc-footer">
                     <div className="text-[11px] text-slate-500 font-medium">
-                      {isActionable ? (
+                      {isActionable && !canDeliver ? (
+                        <span className="inline-flex items-center gap-1.5 text-amber-800 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          <Clock className="w-3 h-3 text-amber-600" />
+                          {parcel.status === "REPORTE"
+                            ? "Reporté — réassigner pour livrer / encaisser"
+                            : "Au dépôt — assigner à un livreur pour pointer"}
+                        </span>
+                      ) : isActionable ? (
                         <span className="inline-flex items-center gap-1.5 text-blue-700 font-semibold bg-blue-50/80 px-2 py-0.5 rounded border border-blue-100">
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
                           Prêt pour pointage terrain
@@ -2504,6 +2602,7 @@ export default function TrackingPage() {
                     <div className="pc-group">
                       {isActionable ? (
                         <>
+                          {canDeliver && (
                           <button
                             data-cy={`btn-deliver-only-${parcel.id}`}
                           disabled={!!parcel.en_attente}
@@ -2514,9 +2613,11 @@ export default function TrackingPage() {
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Livré
                           </button>
+                          )}
 
                           {parcel.total_to_collect > 0 && (
                             <>
+                              {canDeliver && (
                               <button
                                 data-cy={`btn-deliver-${parcel.id}`}
                           disabled={!!parcel.en_attente}
@@ -2527,6 +2628,7 @@ export default function TrackingPage() {
                                 <DollarSign className="w-3.5 h-3.5" />
                                 Encaisser
                               </button>
+                              )}
 
                               <button
                                 data-cy={`btn-prepaid-${parcel.id}`}
@@ -2541,6 +2643,7 @@ export default function TrackingPage() {
                             </>
                           )}
 
+                          {canReschedule && (
                           <button
                             data-cy={`btn-reschedule-${parcel.id}`}
                           disabled={!!parcel.en_attente}
@@ -2548,20 +2651,24 @@ export default function TrackingPage() {
                             className="pc-btn pc-btn-warning"
                           >
                             <Clock className="w-3.5 h-3.5 text-amber-600" />
-                            Reporter
+                            {parcel.status === "REPORTE" ? "Changer la date" : "Reporter"}
                           </button>
+                          )}
 
-                          <button
-                            data-cy={`btn-cancel-${parcel.id}`}
-                          disabled={!!parcel.en_attente}
-                            onClick={() => openModal("CANCEL", parcel)}
-                            className="pc-btn pc-btn-danger-outline"
-                          >
-                            <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                            Refus
-                          </button>
+                          {/* Un colis reporté ne peut plus être refusé ; un colis au dépôt non plus */}
+                          {canDeliver && (
+                            <button
+                              data-cy={`btn-cancel-${parcel.id}`}
+                              disabled={!!parcel.en_attente}
+                              onClick={() => openModal("CANCEL", parcel)}
+                              className="pc-btn pc-btn-danger-outline"
+                            >
+                              <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                              Refus
+                            </button>
+                          )}
 
-                          {parcel.flux_type === "PROVINCE" && (
+                          {parcel.flux_type === "PROVINCE" && canOutsource && (
                             <button
                               data-cy={`btn-outsource-${parcel.id}`}
                           disabled={!!parcel.en_attente}
@@ -2589,14 +2696,16 @@ export default function TrackingPage() {
                             {parcel.status === "EN_COURS" && currentUserRole === "SUPER_ADMIN" ? "👑 Urgence" : "Réassigner"}
                           </button>
 
-                          {(parcel.status === "ASSIGNE" || parcel.status === "REPORTE") && (
+                          {parcel.status === "REPORTE" && (
                             <button
                               data-cy={`btn-return-depot-${parcel.id}`}
+                              disabled={!!parcel.en_attente}
                               onClick={() => handleOpenReturnDepotModal(parcel)}
                               className="pc-btn pc-btn-warning"
-                              title="Remettre le colis au dépôt puis le réassigner immédiatement (historique tracé, aucun impact financier)"
+                              title="Le livreur a rapporté le colis reporté : le remettre au bureau (En Dépôt) sans le réassigner"
                             >
-                              ↩ Retour dépôt
+                              <Building2 className="w-3.5 h-3.5" />
+                              Remis au bureau
                             </button>
                           )}
                         </>
@@ -2643,17 +2752,29 @@ export default function TrackingPage() {
                             Encaisser COD ({parcel.total_to_collect?.toLocaleString()} Ar)
                           </button>
                         )
-                      ) : (parcel.status === "REPORTE" || parcel.status === "ANNULE_RETOUR") ? (
+                      ) : parcel.status === "ANNULE_RETOUR" ? (
+                        <>
+                        {/* Un colis refusé peut encore être reporté (mais jamais refusé une 2e fois) */}
                         <button
-                          data-cy={`btn-return-hub-${parcel.id}`}
+                          data-cy={`btn-reschedule-${parcel.id}`}
                           disabled={!!parcel.en_attente}
-                          onClick={() => handleReturnToHub(parcel)}
+                          onClick={() => openModal("RESCHEDULE", parcel)}
                           className="pc-btn pc-btn-warning"
-                          title="Confirmer la remise physique du colis au bureau / Hub par le livreur (réintègre le stock EN_DEPOT et décharge le livreur)"
                         >
-                          <Building2 className="w-3.5 h-3.5 text-amber-200" />
+                          <Clock className="w-3.5 h-3.5 text-amber-600" />
+                          Reporter
+                        </button>
+                        <button
+                          data-cy={`btn-return-depot-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
+                          onClick={() => handleOpenReturnDepotModal(parcel)}
+                          className="pc-btn pc-btn-warning"
+                          title="Le livreur a rapporté le colis refusé : le remettre au bureau (En Dépôt) sans le réassigner"
+                        >
+                          <Building2 className="w-3.5 h-3.5" />
                           Remis au bureau
                         </button>
+                        </>
                       ) : (
                         <span className="text-xs font-semibold text-slate-400 italic px-2 py-1">
                           Pointage clôturé
@@ -2756,7 +2877,7 @@ export default function TrackingPage() {
                 {targetParcel.total_to_collect === 0 ? (
                   <span className="text-sm font-black text-emerald-700 flex items-center gap-1">
                     <CheckCircle2 className="w-4 h-4" />
-                    0 Ar (Déjà Réglé)
+                    {targetParcel.flux_type === "PROVINCE" ? "0 Ar (Province : frais chez l'expéditeur)" : "0 Ar (Déjà Réglé)"}
                   </span>
                 ) : (
                   <span className="text-sm font-black text-teal-700">
@@ -3569,7 +3690,9 @@ export default function TrackingPage() {
                 <Clock className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-black text-lg text-slate-800">Signaler un Report de Livraison</h3>
+                <h3 className="font-black text-lg text-slate-800">
+                  {targetParcel.status === "REPORTE" ? "Changer la date du report" : "Signaler un Report de Livraison"}
+                </h3>
                 <p className="text-xs text-slate-500">
                   Colis BDR-{targetParcel.tracking_number} • {targetParcel.recipient_name}
                 </p>
@@ -3591,6 +3714,17 @@ export default function TrackingPage() {
                 />
               </div>
 
+              {targetParcel.status === "REPORTE" ? (
+                <div className="text-xs bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1 text-amber-900">
+                  <p>
+                    <strong>Date actuelle :</strong> {targetParcel.reschedule_date ? targetParcel.reschedule_date.slice(0, 10) : "—"}
+                  </p>
+                  <p>
+                    <strong>Motif (conservé) :</strong> {targetParcel.incident_reason || "—"}
+                  </p>
+                </div>
+              ) : (
+              <>
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-700 block uppercase tracking-wider">
@@ -3786,6 +3920,8 @@ export default function TrackingPage() {
                   </div>
                 </div>
               )}
+              </>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -3804,7 +3940,7 @@ export default function TrackingPage() {
                 className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl shadow-lg transition flex items-center gap-1.5"
               >
                 <Clock className="w-4 h-4" />
-                Valider le Report
+                {targetParcel.status === "REPORTE" ? "Valider la nouvelle date" : "Valider le Report"}
               </button>
             </div>
           </div>
@@ -3868,7 +4004,7 @@ export default function TrackingPage() {
           data-cy="modal-cancel"
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
         >
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-rose-100 text-rose-700 rounded-xl">
                 <XCircle className="w-6 h-6" />
@@ -3881,280 +4017,280 @@ export default function TrackingPage() {
               </div>
             </div>
 
-            <div className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700 block uppercase tracking-wider">
-                    Motif Circonstancié du Refus (Obligatoire)
-                  </label>
-                  {!isCreatingCancelReason && (
-                    <button
-                      type="button"
-                      data-cy="btn-toggle-create-cancel-reason"
-                      onClick={() => setIsCreatingCancelReason(true)}
-                      className="text-xs font-bold text-rose-600 hover:text-rose-800 hover:underline flex items-center gap-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Créer un motif</span>
-                    </button>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {/* Colonne gauche : motif + frais */}
+              <div className="space-y-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700 block uppercase tracking-wider">
+                      Motif Circonstancié du Refus (Obligatoire)
+                    </label>
+                    {!isCreatingCancelReason && (
+                      <button
+                        type="button"
+                        data-cy="btn-toggle-create-cancel-reason"
+                        onClick={() => setIsCreatingCancelReason(true)}
+                        className="text-xs font-bold text-rose-600 hover:text-rose-800 hover:underline flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Créer un motif</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {isCreatingCancelReason ? (
+                    <div className="p-3 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2">
+                      <p className="text-[11px] font-bold text-rose-900">
+                        Nouveau motif de refus personnalisé (enregistré automatiquement) :
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          data-cy="input-new-cancel-reason"
+                          type="text"
+                          placeholder="Ex: Client indisponible pour les 15 prochains jours..."
+                          value={newCancelReasonInput}
+                          onChange={(e) => setNewCancelReasonInput(e.target.value)}
+                          className="flex-1 px-3 py-1.5 text-xs border border-rose-300 rounded-lg focus:outline-none focus:border-rose-600 bg-white"
+                        />
+                        <button
+                          type="button"
+                          data-cy="btn-save-new-cancel-reason"
+                          onClick={() => handleAddCancelReason()}
+                          className="px-3 py-1.5 bg-rose-600 text-white font-bold text-xs rounded-lg hover:bg-rose-700 transition"
+                        >
+                          Enregistrer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsCreatingCancelReason(false)}
+                          className="px-2 py-1.5 bg-slate-200 text-slate-700 font-bold text-xs rounded-lg hover:bg-slate-300"
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        data-cy="cancel-reason-select"
+                        value={cancelReason}
+                        onChange={(e) => {
+                          if (e.target.value === "__NEW__") {
+                            setIsCreatingCancelReason(true);
+                          } else {
+                            setCancelReason(e.target.value);
+                          }
+                        }}
+                        className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-xl focus:outline-none focus:border-rose-500 bg-white"
+                      >
+                        {cancelReasonsList.map((reason) => (
+                          <option key={reason} value={reason}>
+                            {reason}
+                          </option>
+                        ))}
+                        <option value="__NEW__">➕ Créer un nouveau motif personnalisé...</option>
+                        <option value="Autre">Autre motif explicite...</option>
+                      </select>
+
+                      {cancelReason === "Autre" && (
+                        <div className="mt-2 space-y-1.5">
+                          <input
+                            data-cy="cancel-custom-reason"
+                            type="text"
+                            placeholder="Précisez le motif du refus..."
+                            value={customCancelReason}
+                            onChange={(e) => setCustomCancelReason(e.target.value)}
+                            className="w-full px-3 py-2 text-xs border border-rose-300 rounded-xl focus:outline-none focus:border-rose-500"
+                          />
+                          {customCancelReason.trim().length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() => handleAddCancelReason(customCancelReason)}
+                              className="text-[11px] font-bold text-rose-700 hover:text-rose-900 underline flex items-center gap-1"
+                            >
+                              💾 Enregistrer ce motif dans la liste permanente pour les prochaines fois
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
-                {isCreatingCancelReason ? (
-                  <div className="p-3 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2">
-                    <p className="text-[11px] font-bold text-rose-900">
-                      Nouveau motif de refus personnalisé (enregistré automatiquement) :
-                    </p>
+                {/* Refused Parcel Fee Collection Options */}
+                <div className="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl space-y-3">
+                  <label className="text-xs font-bold text-amber-900 block uppercase tracking-wider">
+                    Gestion des Frais de Livraison (Destinataire rencontré)
+                  </label>
+                
+                  <div className="space-y-2 text-xs">
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                      <input
+                        type="radio"
+                        name="cancelFeeOption"
+                        checked={cancelFeeOption === "NONE"}
+                        onChange={() => setCancelFeeOption("NONE")}
+                        className="text-amber-600"
+                      />
+                      <span>
+                        Destinataire n&apos;a rien payé — frais récupérés chez l&apos;expéditeur (
+                        {(targetParcel.delivery_fee || 0).toLocaleString("fr-FR")} Ar)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                      <input
+                        type="radio"
+                        name="cancelFeeOption"
+                        checked={cancelFeeOption === "FRAIS_ENCAISSES"}
+                        onChange={() => {
+                          setCancelFeeOption("FRAIS_ENCAISSES");
+                          if (cancelCollectedFee === 0) setCancelCollectedFee(targetParcel.delivery_fee || 0);
+                        }}
+                        className="text-amber-600"
+                      />
+                      <span>Frais payés au livreur par le destinataire (montant éditable, le reste est récupéré chez l&apos;expéditeur)</span>
+                    </label>
+
+                    {cancelFeeOption === "FRAIS_ENCAISSES" && (
+                      <div className="pl-6 pt-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-slate-600 font-bold">Montant perçu (Ar) :</span>
+                          <input
+                            type="number"
+                            step="500"
+                            min={0}
+                            value={cancelCollectedFee}
+                            onChange={(e) => setCancelCollectedFee(Number(e.target.value) || 0)}
+                            className="w-32 px-2.5 py-1 text-xs font-mono font-bold border border-amber-300 rounded-lg bg-white"
+                          />
+                        </div>
+                        <p className="text-[10px] text-slate-500">
+                          Prévu : {targetParcel.delivery_fee || 0} Ar • Reste à réclamer chez l&apos;expéditeur : {Math.max(0, (targetParcel.delivery_fee || 0) - cancelCollectedFee).toLocaleString("fr-FR")} Ar
+                        </p>
+                      </div>
+                    )}
+
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Colonne droite : vérification du numéro + rappel */}
+              <div className="space-y-4">
+                {/* Phone Regex Verification & Live Correction Widget (CDC 7.1) */}
+                <div
+                  data-cy="phone-verification-box"
+                  className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-blue-600" />
+                      Vérification Regex du Numéro Destinataire (CDC 7.1)
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      Format: 10 chiffres (Telma 034/036/038, Orange 032/037, Airtel 033/035)
+                    </span>
+                  </div>
+
+                  {/* Current parcel number status */}
+                  <div className="flex items-center justify-between text-xs bg-white p-2.5 rounded-lg border border-slate-200">
+                    <div>
+                      <span className="text-slate-500 block text-[10px] uppercase font-bold">Numéro actuel sur le colis</span>
+                      <span className="font-mono font-bold text-slate-800">
+                        {targetParcel.recipient_phone}
+                      </span>
+                    </div>
+                    <div>
+                      {detectMalagasyPhone(targetParcel.recipient_phone).isValid ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          Regex Valide ({targetParcel.operator})
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800">
+                          <AlertCircle className="w-3 h-3 text-rose-600" />
+                          Format Invalide
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Tester / Corrector input */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-600 block">
+                      Tester ou corriger le numéro destinataire :
+                    </label>
                     <div className="flex gap-2">
                       <input
-                        data-cy="input-new-cancel-reason"
+                        data-cy="test-recipient-phone-input"
                         type="text"
-                        placeholder="Ex: Client indisponible pour les 15 prochains jours..."
-                        value={newCancelReasonInput}
-                        onChange={(e) => setNewCancelReasonInput(e.target.value)}
-                        className="flex-1 px-3 py-1.5 text-xs border border-rose-300 rounded-lg focus:outline-none focus:border-rose-600 bg-white"
+                        placeholder="Ex: 034 12 345 67 ou +261 32 ..."
+                        value={testPhoneInput}
+                        onChange={(e) => {
+                          setTestPhoneInput(e.target.value);
+                          setPhoneUpdateSuccess(null);
+                          setPhoneUpdateError(null);
+                        }}
+                        className="flex-1 px-3 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
                       />
                       <button
                         type="button"
-                        data-cy="btn-save-new-cancel-reason"
-                        onClick={() => handleAddCancelReason()}
-                        className="px-3 py-1.5 bg-rose-600 text-white font-bold text-xs rounded-lg hover:bg-rose-700 transition"
+                        data-cy="btn-update-parcel-phone"
+                        onClick={handleUpdateParcelPhone}
+                        disabled={isUpdatingPhone || !detectMalagasyPhone(testPhoneInput).isValid}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg transition shrink-0"
                       >
-                        Enregistrer
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsCreatingCancelReason(false)}
-                        className="px-2 py-1.5 bg-slate-200 text-slate-700 font-bold text-xs rounded-lg hover:bg-slate-300"
-                      >
-                        Annuler
+                        {isUpdatingPhone ? "Enregistrement..." : "Appliquer au Colis"}
                       </button>
                     </div>
-                  </div>
-                ) : (
-                  <>
-                    <select
-                      data-cy="cancel-reason-select"
-                      value={cancelReason}
-                      onChange={(e) => {
-                        if (e.target.value === "__NEW__") {
-                          setIsCreatingCancelReason(true);
-                        } else {
-                          setCancelReason(e.target.value);
-                        }
-                      }}
-                      className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-xl focus:outline-none focus:border-rose-500 bg-white"
-                    >
-                      {cancelReasonsList.map((reason) => (
-                        <option key={reason} value={reason}>
-                          {reason}
-                        </option>
-                      ))}
-                      <option value="__NEW__">➕ Créer un nouveau motif personnalisé...</option>
-                      <option value="Autre">Autre motif explicite...</option>
-                    </select>
 
-                    {cancelReason === "Autre" && (
-                      <div className="mt-2 space-y-1.5">
-                        <input
-                          data-cy="cancel-custom-reason"
-                          type="text"
-                          placeholder="Précisez le motif du refus..."
-                          value={customCancelReason}
-                          onChange={(e) => setCustomCancelReason(e.target.value)}
-                          className="w-full px-3 py-2 text-xs border border-rose-300 rounded-xl focus:outline-none focus:border-rose-500"
-                        />
-                        {customCancelReason.trim().length > 3 && (
-                          <button
-                            type="button"
-                            onClick={() => handleAddCancelReason(customCancelReason)}
-                            className="text-[11px] font-bold text-rose-700 hover:text-rose-900 underline flex items-center gap-1"
-                          >
-                            💾 Enregistrer ce motif dans la liste permanente pour les prochaines fois
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* Phone Regex Verification & Live Correction Widget (CDC 7.1) */}
-              <div
-                data-cy="phone-verification-box"
-                className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-blue-600" />
-                    Vérification Regex du Numéro Destinataire (CDC 7.1)
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-500">
-                    Format: 10 chiffres (Telma 034/036/038, Orange 032/037, Airtel 033/035)
-                  </span>
-                </div>
-
-                {/* Current parcel number status */}
-                <div className="flex items-center justify-between text-xs bg-white p-2.5 rounded-lg border border-slate-200">
-                  <div>
-                    <span className="text-slate-500 block text-[10px] uppercase font-bold">Numéro actuel sur le colis</span>
-                    <span className="font-mono font-bold text-slate-800">
-                      {targetParcel.recipient_phone}
-                    </span>
-                  </div>
-                  <div>
-                    {detectMalagasyPhone(targetParcel.recipient_phone).isValid ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        Regex Valide ({targetParcel.operator})
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800">
-                        <AlertCircle className="w-3 h-3 text-rose-600" />
-                        Format Invalide
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Tester / Corrector input */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold text-slate-600 block">
-                    Tester ou corriger le numéro destinataire :
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      data-cy="test-recipient-phone-input"
-                      type="text"
-                      placeholder="Ex: 034 12 345 67 ou +261 32 ..."
-                      value={testPhoneInput}
-                      onChange={(e) => {
-                        setTestPhoneInput(e.target.value);
-                        setPhoneUpdateSuccess(null);
-                        setPhoneUpdateError(null);
-                      }}
-                      className="flex-1 px-3 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
-                    />
-                    <button
-                      type="button"
-                      data-cy="btn-update-parcel-phone"
-                      onClick={handleUpdateParcelPhone}
-                      disabled={isUpdatingPhone || !detectMalagasyPhone(testPhoneInput).isValid}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-lg transition shrink-0"
-                    >
-                      {isUpdatingPhone ? "Enregistrement..." : "Appliquer au Colis"}
-                    </button>
-                  </div>
-
-                  {/* Live Regex Diagnostic Feedback */}
-                  {testPhoneInput && (
-                    <div className="text-xs pt-1">
-                      {(() => {
-                        const check = detectMalagasyPhone(testPhoneInput);
-                        if (!check.isValid) {
+                    {/* Live Regex Diagnostic Feedback */}
+                    {testPhoneInput && (
+                      <div className="text-xs pt-1">
+                        {(() => {
+                          const check = detectMalagasyPhone(testPhoneInput);
+                          if (!check.isValid) {
+                            return (
+                              <p data-cy="phone-regex-error" className="text-rose-600 text-[11px] font-semibold flex items-center gap-1">
+                                <XCircle className="w-3.5 h-3.5 shrink-0" />
+                                {check.errorMessage || "Format invalide"}
+                              </p>
+                            );
+                          }
                           return (
-                            <p data-cy="phone-regex-error" className="text-rose-600 text-[11px] font-semibold flex items-center gap-1">
-                              <XCircle className="w-3.5 h-3.5 shrink-0" />
-                              {check.errorMessage || "Format invalide"}
-                            </p>
+                            <div data-cy="phone-regex-success" className="flex items-center justify-between text-[11px] text-emerald-700 font-bold bg-emerald-50 p-2 rounded-lg border border-emerald-200">
+                              <span className="flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                Format normalisé : {check.formatted}
+                              </span>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-600 text-white">
+                                {check.operator}
+                              </span>
+                            </div>
                           );
-                        }
-                        return (
-                          <div data-cy="phone-regex-success" className="flex items-center justify-between text-[11px] text-emerald-700 font-bold bg-emerald-50 p-2 rounded-lg border border-emerald-200">
-                            <span className="flex items-center gap-1.5">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              Format normalisé : {check.formatted}
-                            </span>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-600 text-white">
-                              {check.operator}
-                            </span>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  )}
-
-                  {phoneUpdateSuccess && (
-                    <p data-cy="phone-update-success" className="text-emerald-700 text-xs font-bold bg-emerald-50 p-2 rounded-lg border border-emerald-200">
-                      ✅ {phoneUpdateSuccess}
-                    </p>
-                  )}
-                  {phoneUpdateError && (
-                    <p className="text-rose-700 text-xs font-bold bg-rose-50 p-2 rounded-lg border border-rose-200">
-                      ❌ {phoneUpdateError}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Refused Parcel Fee Collection Options */}
-              <div className="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl space-y-3">
-                <label className="text-xs font-bold text-amber-900 block uppercase tracking-wider">
-                  Gestion des Frais de Livraison (Destinataire rencontré)
-                </label>
-                
-                <div className="space-y-2 text-xs">
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                    <input
-                      type="radio"
-                      name="cancelFeeOption"
-                      checked={cancelFeeOption === "NONE"}
-                      onChange={() => setCancelFeeOption("NONE")}
-                      className="text-amber-600"
-                    />
-                    <span>Retour sans frais (Annulation pure)</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                    <input
-                      type="radio"
-                      name="cancelFeeOption"
-                      checked={cancelFeeOption === "FRAIS_ENCAISSES"}
-                      onChange={() => {
-                        setCancelFeeOption("FRAIS_ENCAISSES");
-                        if (cancelCollectedFee === 0) setCancelCollectedFee(targetParcel.delivery_fee || 0);
-                      }}
-                      className="text-amber-600"
-                    />
-                    <span>Retourné — Frais encaissés par le livreur (Montant éditable)</span>
-                  </label>
-
-                  {cancelFeeOption === "FRAIS_ENCAISSES" && (
-                    <div className="pl-6 pt-1 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] text-slate-600 font-bold">Montant perçu (Ar) :</span>
-                        <input
-                          type="number"
-                          step="500"
-                          min={0}
-                          value={cancelCollectedFee}
-                          onChange={(e) => setCancelCollectedFee(Number(e.target.value) || 0)}
-                          className="w-32 px-2.5 py-1 text-xs font-mono font-bold border border-amber-300 rounded-lg bg-white"
-                        />
+                        })()}
                       </div>
-                      <p className="text-[10px] text-slate-500">
-                        Prévu : {targetParcel.delivery_fee || 0} Ar • Reste à réclamer chez l&apos;expéditeur : {Math.max(0, (targetParcel.delivery_fee || 0) - cancelCollectedFee).toLocaleString("fr-FR")} Ar
+                    )}
+
+                    {phoneUpdateSuccess && (
+                      <p data-cy="phone-update-success" className="text-emerald-700 text-xs font-bold bg-emerald-50 p-2 rounded-lg border border-emerald-200">
+                        ✅ {phoneUpdateSuccess}
                       </p>
-                    </div>
-                  )}
-
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                    <input
-                      type="radio"
-                      name="cancelFeeOption"
-                      checked={cancelFeeOption === "FRAIS_A_RECLAMER"}
-                      onChange={() => setCancelFeeOption("FRAIS_A_RECLAMER")}
-                      className="text-amber-600"
-                    />
-                    <span>Frais à réclamer chez l&apos;expéditeur ({targetParcel.delivery_fee || 0} Ar)</span>
-                  </label>
+                    )}
+                    {phoneUpdateError && (
+                      <p className="text-rose-700 text-xs font-bold bg-rose-50 p-2 rounded-lg border border-rose-200">
+                        ❌ {phoneUpdateError}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                Le colis passera au statut <strong>ANNULE_RETOUR</strong> et devra être restitué au quai
-                pour retour physique au donneur d'ordre.
-              </p>
+                <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  Le colis passera au statut <strong>ANNULE_RETOUR</strong> et devra être restitué au quai
+                  pour retour physique au donneur d'ordre.
+                </p>
+              </div>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
@@ -4210,12 +4346,21 @@ export default function TrackingPage() {
                   onChange={(e) => setPartnerName(e.target.value)}
                   className="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-xl focus:outline-none focus:border-purple-500 bg-white"
                 >
-                  <option value="Cotisse Transport">Cotisse Transport (Gare Ambodivona)</option>
-                  <option value="Kofmad">Kofmad</option>
-                  <option value="Besady Plus">Besady Plus (Gare Andohatapenaka)</option>
-                  <option value="Trans Texpress">Trans Texpress (Gare Ambodivona)</option>
-                  <option value="Sonatra">Sonatra</option>
+                  {cooperatives.length === 0 && <option value="">Aucune coopérative dans le référentiel</option>}
+                  {partnerName && !cooperatives.some((c) => c.nom === partnerName) && (
+                    <option value={partnerName}>{partnerName}</option>
+                  )}
+                  {cooperatives.map((c) => (
+                    <option key={c.id} value={c.nom}>
+                      {c.nom}{c.gare_rattachement ? ` (Gare ${c.gare_rattachement})` : ""}
+                    </option>
+                  ))}
                 </select>
+                {cooperatives.length === 0 && (
+                  <p className="text-[11px] text-amber-700 mt-1">
+                    Ajoutez les coopératives dans Référentiel &gt; Partenaires (type Coopérative).
+                  </p>
+                )}
               </div>
 
               <div>
@@ -4396,7 +4541,7 @@ export default function TrackingPage() {
                   {targetParcel.status === "EN_COURS"
                     ? "👑 Réassignation d'Urgence Terrain (Super Admin)"
                     : isReturnToDepot
-                    ? "Retour au dépôt & réassignation immédiate"
+                    ? "Remise au bureau (retour au dépôt)"
                     : "Réassignation de Colis"}
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -4419,6 +4564,12 @@ export default function TrackingPage() {
               </p>
             </div>
 
+            {isReturnToDepot ? (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+                Le colis sera retiré de sa tournée et repassera au statut <strong>EN_DEPOT</strong>. Il ne sera
+                pas réassigné : il faudra le redispatcher plus tard.
+              </p>
+            ) : (
             <div className="space-y-2">
               <label className="text-xs font-bold text-slate-700 block uppercase tracking-wider">
                 Nouveau Coursier d'Affectation
@@ -4437,8 +4588,9 @@ export default function TrackingPage() {
                 ))}
               </select>
             </div>
+            )}
 
-            {targetParcel.status === "EN_COURS" && (
+            {targetParcel.status === "EN_COURS" && !isReturnToDepot && (
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-amber-700 flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5" />
@@ -4467,11 +4619,11 @@ export default function TrackingPage() {
                 data-cy="btn-confirm-reassign"
                 type="button"
                 onClick={submitPointage}
-                disabled={isSubmitting || !reassignTargetCourierId}
+                disabled={isSubmitting || (!isReturnToDepot && !reassignTargetCourierId)}
                 className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black text-xs rounded-xl shadow-lg transition flex items-center gap-1.5"
               >
                 <Truck className="w-4 h-4" />
-                Confirmer la Réassignation
+                {isReturnToDepot ? "Confirmer la remise au bureau" : "Confirmer la Réassignation"}
               </button>
             </div>
           </div>

@@ -219,7 +219,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ANDOMOTO",
     phone: "0343375637",
     phone_formatted: "034 33 756 37",
-    vehicle_type: "Scooter 110cc",
+    vehicle_type: "MOTO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 30,
@@ -233,7 +233,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ELIEMOTO",
     phone: "0346807864",
     phone_formatted: "034 68 078 64",
-    vehicle_type: "Scooter 110cc",
+    vehicle_type: "MOTO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 30,
@@ -247,7 +247,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "JUVENCEMOTO",
     phone: "0388597465",
     phone_formatted: "038 85 974 65",
-    vehicle_type: "Scooter 110cc",
+    vehicle_type: "MOTO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 30,
@@ -261,7 +261,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ANDRYVELO",
     phone: "0344076355",
     phone_formatted: "034 40 763 55",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -275,7 +275,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "TOKYVELO",
     phone: "0388432845",
     phone_formatted: "038 84 328 45",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -289,7 +289,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "JULIENVELO",
     phone: "0388240514",
     phone_formatted: "038 82 405 14",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -303,7 +303,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "SAFIDY 2,0VELO",
     phone: "0345122346",
     phone_formatted: "034 51 223 46",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -317,7 +317,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ELOIVELO",
     phone: "0349385277",
     phone_formatted: "034 93 852 77",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -331,7 +331,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "JEAN PAVELO",
     phone: "0385578475",
     phone_formatted: "038 55 784 75",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -345,7 +345,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ALEXVELO",
     phone: "0389407368",
     phone_formatted: "038 94 073 68",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -359,7 +359,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "SAFIDYMOTO",
     phone: "0349790943",
     phone_formatted: "034 97 909 43",
-    vehicle_type: "Scooter 110cc",
+    vehicle_type: "MOTO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 30,
@@ -373,7 +373,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "FITAHIANTSOAVELO",
     phone: "0387171829",
     phone_formatted: "038 71 718 29",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -387,7 +387,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ZIDA",
     phone: "0386083182",
     phone_formatted: "038 60 831 82",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -401,7 +401,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ROLLAND",
     phone: "0389368078",
     phone_formatted: "038 93 680 78",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -415,7 +415,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "AINA",
     phone: "0332919675",
     phone_formatted: "033 29 196 75",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -429,7 +429,7 @@ export const DEFAULT_FALLBACK_COURIERS = [
     name: "ELIE 2,0",
     phone: "0350519087",
     phone_formatted: "035 05 190 87",
-    vehicle_type: "Vélo Cargo",
+    vehicle_type: "VELO",
     security_deposit: 0,
     security_deposit_formatted: "0 Ar",
     max_parcels: 20,
@@ -670,22 +670,13 @@ export async function createOrAssignTour(courierId: number, tourDate: string, pa
   return await res.json();
 }
 
-export async function returnParcelToDepot(
-  parcelId: number,
-  courierId: number,
-  options?: { tourId?: number; tourDate?: string; reason?: string }
-) {
+export async function returnParcelToDepot(parcelId: number, options?: { reason?: string }) {
   const headers = getAuthHeaders();
 
   const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/return-depot`, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      courier_id: courierId,
-      tour_id: options?.tourId,
-      tour_date: options?.tourDate,
-      reason: options?.reason,
-    }),
+    body: JSON.stringify({ reason: options?.reason }),
   });
 
   if (!res.ok) {
@@ -1619,5 +1610,37 @@ export async function recognizeManifestAI(params: {
   return await res.json();
 }
 
+// ---------------------------------------------------------------------------
+// Motifs de refus / report (stockés en base, partagés par tous les postes)
+// ---------------------------------------------------------------------------
+export type MotifType = "refus" | "report";
 
+async function lireMotifsReponse(res: Response, messageErreur: string): Promise<string[]> {
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || messageErreur);
+  }
+  return res.json();
+}
 
+export async function fetchMotifs(type: MotifType): Promise<string[]> {
+  const res = await fetch(`${getApiBaseUrl()}/master/motifs/${type}`, { headers: getAuthHeaders() });
+  return lireMotifsReponse(res, "Erreur lors du chargement des motifs.");
+}
+
+export async function addMotif(type: MotifType, motif: string): Promise<string[]> {
+  const res = await fetch(`${getApiBaseUrl()}/master/motifs/${type}`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ motif }),
+  });
+  return lireMotifsReponse(res, "Erreur lors de l'enregistrement du motif.");
+}
+
+export async function deleteMotif(type: MotifType, motif: string): Promise<string[]> {
+  const res = await fetch(
+    `${getApiBaseUrl()}/master/motifs/${type}?motif=${encodeURIComponent(motif)}`,
+    { method: "DELETE", headers: getAuthHeaders() }
+  );
+  return lireMotifsReponse(res, "Erreur lors de la suppression du motif.");
+}

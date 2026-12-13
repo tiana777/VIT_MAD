@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Wallet,
@@ -51,6 +52,7 @@ import { getTodayDateString } from "@/lib/date";
 import { useCompany } from "@/context/CompanyContext";
 import {
   calculateParcelCollectionSplit,
+  calculateActualCollectionSplit,
   getCourierDueAmount,
   getRecordedParcelCollections,
   getVendorCodCollectedAmount,
@@ -244,6 +246,7 @@ export default function CashAndClosurePage() {
               }
             }
           });
+          // Le fret payé en gare (province) n'entre pas dans la décharge (décision du 13/12/2026)
           setRemittedCash(cashSum);
           setRemittedMobile(mobileSum);
           setRemittedExpenses(0);
@@ -273,11 +276,19 @@ export default function CashAndClosurePage() {
       setTours(toursData || []);
       setCouriers(couriersData || []);
 
+      // Une tournée sélectionnée qui n'existe plus pour cette date (base vidée, autre date)
+      // est abandonnée : sinon la page continue d'interroger /tours/{id} en 404.
+      const tourExiste = (id: number | null) => !!id && (toursData || []).some((t: Tour) => t.id === id);
       const activeTourId =
         targetTourId !== undefined
           ? targetTourId
-          : selectedTourId || (toursData && toursData.length > 0 ? toursData[0].id : null);
+          : tourExiste(selectedTourId)
+            ? selectedTourId
+            : (toursData && toursData.length > 0 ? toursData[0].id : null);
 
+      if (!activeTourId && selectedTourId) {
+        setSelectedTourId(null);
+      }
       if (activeTourId) {
         if (selectedTourId !== activeTourId) {
           setSelectedTourId(activeTourId);
@@ -699,8 +710,11 @@ export default function CashAndClosurePage() {
             vendorDirectParcels.push(p);
           }
           courierTheoreticalDue += courierDue;
-          courierMerchandiseDue += collectionSplit.courierMerchandise;
-          courierFeeDue += collectionSplit.courierFee;
+          // Détail cohérent avec le dû réel (marchandise + frais = dû) : un colis province
+          // a des frais mais rien à percevoir, ses frais ne doivent pas gonfler ce détail.
+          const partMarchandise = Math.min(collectionSplit.courierMerchandise, courierDue);
+          courierMerchandiseDue += partMarchandise;
+          courierFeeDue += courierDue - partMarchandise;
           if (courierDue > 0) {
             courierParcels.push(p);
 
@@ -1578,7 +1592,7 @@ return (
                       </div>
 
                       {(() => {
-                        const split = calculateParcelCollectionSplit(parcel);
+                        const split = calculateActualCollectionSplit(parcel);
                         const confirmed = ["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE", "SOUS_TRAITE"].includes(parcel.status);
                         return (
                           <div className="rounded-lg bg-slate-50 border border-slate-100 px-2 py-1.5">
@@ -1794,7 +1808,7 @@ return (
                               Port: {formatNumber(parcel.delivery_fee || 0)}
                             </div>
                             {(() => {
-                              const split = calculateParcelCollectionSplit(parcel);
+                              const split = calculateActualCollectionSplit(parcel);
                               return (
                                 <div className="mt-1 text-[9px] leading-4 text-slate-500">
                                   <div>Livreur — COD encaissé {formatNumber(split.courierMerchandise)} Ar · Frais encaissés {formatNumber(split.courierFee)} Ar</div>
@@ -3524,9 +3538,10 @@ return (
 
   {/* PRINTABLE RECEIPT MODAL */}
           {
-            receiptData && (
+            receiptData && createPortal(
+              /* Portail vers <body> : à l'impression, seul ce bordereau est imprimé (cf. .print-receipt dans globals.css) */
               <div
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
+                className="print-receipt fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
                 data-cy="modal-discharge-receipt"
               >
                 <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 my-8">
@@ -3565,7 +3580,7 @@ return (
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Véhicule :</span>
-                      <span>{receiptData.tour.courier_vehicle || "Scooter"}</span>
+                      <span>{receiptData.tour.courier_vehicle || "MOTO"}</span>
                     </div>
 
                     {/* Rapprochement Siège vs Quai sur le Reçu */}
@@ -3604,7 +3619,7 @@ return (
                     <div className="flex justify-between">
                       <span className="text-slate-500">
                         Dépenses d&apos;exploitation (Carburant / Frais) :
-                        {receiptData.expensesReason && (
+                        {(receiptData.expenses ?? 0) > 0 && receiptData.expensesReason && (
                           <span className="block text-[10px] text-purple-700 italic font-semibold">
                             Motif : {receiptData.expensesReason} (Charge société)
                           </span>
@@ -3658,7 +3673,7 @@ return (
                     </div>
                   </div>
 
-                  <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                  <div className="mt-6 flex items-center justify-end gap-3 pt-4 border-t border-slate-100 print:hidden">
                     <button
                       onClick={() => window.print()}
                       className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition flex items-center gap-1.5"
@@ -3675,7 +3690,8 @@ return (
                     </button>
                   </div>
                 </div>
-              </div>
+              </div>,
+              document.body
             )
           }
         </div >

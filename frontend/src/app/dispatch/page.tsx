@@ -838,10 +838,10 @@ export default function DispatchPage() {
                 {AXIS_OPTIONS.map((ax) => {
                   const count =
                     ax.code === "ALL"
-                      ? visibleStockParcels.length
+                      ? urbanStockParcels.length
                       : ax.code === "AXE_PROVINCE"
                       ? visibleStockParcels.filter((p) => isProvinceParcel(p)).length
-                      : visibleStockParcels.filter((p) => p.axis === ax.code).length;
+                      : urbanStockParcels.filter((p) => p.axis === ax.code).length;
                   const isSelected = selectedAxis === ax.code;
 
                   return (

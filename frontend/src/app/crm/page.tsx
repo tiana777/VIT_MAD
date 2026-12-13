@@ -258,9 +258,14 @@ export default function CRMVendorsPage() {
   const deliveredParcels = vendorParcels.filter((p) =>
     ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status)
   );
-  const unreversedDeliveredParcels = deliveredParcels.filter(
-    (p) => !p.remittance_id || p.remittance_status !== "REVERSE"
-  );
+  // Colis à solder : livrés non reversés + refusés dont les frais restent à récupérer chez l'expéditeur
+  // (même sélection que le backend, payout_use_cases.get_pending_payouts).
+  const unreversedDeliveredParcels = vendorParcels.filter((p) => {
+    if (p.remittance_id || p.remittance_status === "REVERSE") return false;
+    if (deliveredParcels.includes(p)) return true;
+    return ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status)
+      && calculateVendorPayoutBreakdown(p).feeToRecover > 0;
+  });
   const deliveredCount = deliveredParcels.length;
   const successRate = totalVolume > 0 ? ((deliveredCount / totalVolume) * 100).toFixed(1) : "0.0";
 
@@ -1138,7 +1143,13 @@ export default function CRMVendorsPage() {
                                 À reverser : {payoutBreakdown.merchandiseToReverse.toLocaleString("fr-FR")} Ar
                               </span>
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
-                                Reçu par : {payoutBreakdown.vendorMerchandiseReceived > 0 ? "Expéditeur" : payoutBreakdown.siegeMerchandiseReceived > 0 ? "Quai" : "Livreur"}
+                                {payoutBreakdown.vendorMerchandiseReceived > 0
+                                  ? "Reçu par : Expéditeur"
+                                  : payoutBreakdown.siegeMerchandiseReceived > 0
+                                    ? "Reçu par : Quai"
+                                    : payoutBreakdown.courierMerchandiseReceived > 0
+                                      ? "Reçu par : Livreur"
+                                      : "Aucune marchandise perçue"}
                               </span>
                             </td>
                             <td className="px-2.5 py-2 print:py-1 print:px-1.5 text-right text-slate-600 text-xs print:text-[8.5px] font-mono">
@@ -1147,7 +1158,13 @@ export default function CRMVendorsPage() {
                                 {p.status === "ANNULE_RETOUR" ? "Frais à réclamer chez l'expéditeur :" : "À récupérer :"} {payoutBreakdown.feeToRecover.toLocaleString("fr-FR")} Ar
                               </span>
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
-                                Reçu par : {payoutBreakdown.vendorFeeReceived > 0 ? "Expéditeur" : payoutBreakdown.siegeFeeReceived > 0 ? "Quai" : "Livreur"}
+                                {payoutBreakdown.vendorFeeReceived > 0
+                                  ? "Reçu par : Expéditeur"
+                                  : payoutBreakdown.siegeFeeReceived > 0
+                                    ? "Reçu par : Quai"
+                                    : payoutBreakdown.courierFeeReceived > 0
+                                      ? "Reçu par : Livreur"
+                                      : "Non perçu par TMS"}
                               </span>
                               {p.frais_prepayes_vendeur && (
                                 <span className="block text-[9px] leading-tight font-sans font-bold text-amber-700">
@@ -1207,7 +1224,7 @@ export default function CRMVendorsPage() {
                   <span className="shrink-0 font-mono font-bold">{totalCodCollected.toLocaleString("fr-FR")} Ar</span>
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 font-semibold text-slate-500 print:text-black text-xs print:text-[8.5px]">
-                  <span>Frais de Livraison TMS à récupérer auprès de l'expéditeur :</span>
+                  <span>Frais TMS à récupérer auprès de l&apos;expéditeur :</span>
                   <span className="shrink-0 font-mono font-bold text-rose-600 print:text-black">{totalDeliveryFees.toLocaleString("fr-FR")} Ar</span>
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500">

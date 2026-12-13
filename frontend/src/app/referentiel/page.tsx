@@ -37,6 +37,7 @@ import {
 import { AxisInfo, Courier, Partner, UserItem, ZoneDetail } from "@/types";
 import { useCompany } from "@/context/CompanyContext";
 import { isValidMalagasyPhone } from "@/lib/phone";
+import { VehicleTypeSelect } from "@/components/VehicleTypeSelect";
 import {
   addZoneToAxis,
   createAxis,
@@ -110,7 +111,7 @@ export default function ReferentielPage() {
   }>({
     name: "",
     phone: "",
-    vehicle_type: "Moto 125cc",
+    vehicle_type: "MOTO",
     security_deposit: 150000,
     max_parcels: 30,
     assigned_axis: "",
@@ -343,7 +344,7 @@ export default function ReferentielPage() {
       setNewCourierForm({
         name: "",
         phone: "",
-        vehicle_type: "Moto 125cc",
+        vehicle_type: "MOTO",
         security_deposit: 150000,
         max_parcels: 30,
         assigned_axis: "",
@@ -2692,17 +2693,12 @@ export default function ReferentielPage() {
                   <label className="block text-slate-700 font-semibold mb-1 uppercase tracking-wider text-[11px]">
                     Véhicule : *
                   </label>
-                  <select
+                  <VehicleTypeSelect
                     value={newCourierForm.vehicle_type}
-                    onChange={(e) => setNewCourierForm({ ...newCourierForm, vehicle_type: e.target.value })}
+                    onChange={(v) => setNewCourierForm({ ...newCourierForm, vehicle_type: v })}
+                    knownTypes={couriers.map((c) => c.vehicle_type || "")}
                     className="w-full text-xs font-semibold border border-slate-300 rounded-lg px-3 py-2 outline-none bg-white"
-                  >
-                    <option value="Scooter 110cc">Scooter 110cc</option>
-                    <option value="Moto 125cc">Moto 125cc</option>
-                    <option value="Moto Cross 150cc">Moto Cross 150cc</option>
-                    <option value="Fourgonnette Urbaine">Fourgonnette Urbaine</option>
-                    <option value="Vélo Cargo">Vélo Cargo</option>
-                  </select>
+                  />
                 </div>
               </div>
 

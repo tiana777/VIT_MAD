@@ -11,6 +11,7 @@ from backend.app.infrastructure.persistence.models import (
     CompanySettingsORM,
     LigneDestinationORM,
     MotCleDetectionORM,
+    ParametreSystemeORM,
     PartnerORM,
     UserORM,
     VendorORM,
@@ -890,3 +891,127 @@ def update_company_settings(
         footer_text=cs.footer_text,
         logo_url=cs.logo_url,
     )
+
+
+# ---------------------------------------------------------------------------
+# Motifs de refus / report (dynamiques, stockés en base dans parametres_systeme)
+# ---------------------------------------------------------------------------
+
+MOTIFS_CONFIG = {
+    "refus": {
+        "code": "motifs_refus",
+        "description": "Liste des motifs de refus / annulation (JSON)",
+        "defaut": [
+            "Refus client : article non conforme",
+            "Refus client : emballage endommagé",
+            "Client a annulé la commande",
+            "Refus du client de régler le montant COD",
+            "Numéro faux ou destinataire inconnu",
+            "Client introuvable à l'adresse indiquée",
+        ],
+    },
+    "report": {
+        "code": "motifs_report",
+        "description": "Liste des motifs de report de livraison (JSON)",
+        "defaut": [
+            "Client absent au rendez-vous",
+            "Client injoignable après 3 appels",
+            "Demande expresse du client (report de date)",
+            "Adresse inaccessible temporairement",
+            "Fonds indisponibles au moment du passage",
+        ],
+    },
+}
+
+ROLES_MOTIFS = ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"]
+
+
+class MotifInputDTO(BaseModel):
+    motif: str
+
+
+def _motifs_param(db: Session, type_motif: str) -> ParametreSystemeORM:
+    """Retourne la ligne parametres_systeme du type demandé, créée avec la liste par défaut si absente."""
+    import json
+
+    cfg = MOTIFS_CONFIG.get(type_motif)
+    if not cfg:
+        raise HTTPException(status_code=404, detail="Type de motif inconnu (attendu : refus ou report).")
+    param = db.query(ParametreSystemeORM).filter(ParametreSystemeORM.code == cfg["code"]).first()
+    if not param:
+        param = ParametreSystemeORM(
+            code=cfg["code"],
+            valeur=json.dumps(cfg["defaut"], ensure_ascii=False),
+            description=cfg["description"],
+        )
+        db.add(param)
+        db.commit()
+        db.refresh(param)
+    return param
+
+
+def _lire_motifs(param: ParametreSystemeORM) -> List[str]:
+    import json
+
+    try:
+        valeur = json.loads(param.valeur or "[]")
+        return [str(m) for m in valeur if str(m).strip()] if isinstance(valeur, list) else []
+    except ValueError:
+        return []
+
+
+def _ecrire_motifs(db: Session, param: ParametreSystemeORM, motifs: List[str]) -> List[str]:
+    import json
+
+    param.valeur = json.dumps(motifs, ensure_ascii=False)
+    db.commit()
+    return motifs
+
+
+@router.get("/motifs/{type_motif}", response_model=List[str])
+def list_motifs(
+    type_motif: str,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_roles(ROLES_MOTIFS)),
+):
+    """Liste des motifs (refus ou report), partagée par tous les postes."""
+    return _lire_motifs(_motifs_param(db, type_motif))
+
+
+@router.post("/motifs/{type_motif}", response_model=List[str])
+def add_motif(
+    type_motif: str,
+    data: MotifInputDTO,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_roles(ROLES_MOTIFS)),
+):
+    """Ajoute un motif (ignoré s'il existe déjà)."""
+    texte = (data.motif or "").strip()
+    if not texte:
+        raise HTTPException(status_code=400, detail="Le motif ne peut pas être vide.")
+    if len(texte) > 255:
+        raise HTTPException(status_code=400, detail="Motif trop long (255 caractères maximum).")
+    param = _motifs_param(db, type_motif)
+    motifs = _lire_motifs(param)
+    if texte.lower() not in (m.lower() for m in motifs):
+        motifs.append(texte)
+        _ecrire_motifs(db, param, motifs)
+    return motifs
+
+
+@router.delete("/motifs/{type_motif}", response_model=List[str])
+def delete_motif(
+    type_motif: str,
+    motif: str,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_roles(["SUPERVISEUR", "SUPER_ADMIN"])),
+):
+    """Supprime un motif. Au moins un motif est toujours conservé."""
+    param = _motifs_param(db, type_motif)
+    motifs = _lire_motifs(param)
+    restants = [m for m in motifs if m != motif]
+    if not restants:
+        raise HTTPException(status_code=400, detail="Impossible de supprimer le dernier motif de la liste.")
+    if len(restants) != len(motifs):
+        _ecrire_motifs(db, param, restants)
+    return restants

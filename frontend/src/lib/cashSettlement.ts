@@ -9,6 +9,7 @@ export interface CashCollectionParcel {
   montant_encaisse_livreur?: number | null;
   montant_encaisse_vendeur?: number | null;
   observation?: string | null;
+  incident_reason?: string | null;
 }
 
 export interface ParcelCollectionSplit {
@@ -88,12 +89,46 @@ export function calculateParcelCollectionSplit(
   return split;
 }
 
+/**
+ * Plafonne une part théorique au montant réellement à percevoir sur le colis.
+ * Ex. colis PROVINCE : total_to_collect = 0 (frais récupérés chez l'expéditeur), alors que
+ * delivery_fee > 0 ; sans plafond, ces frais étaient exigés à tort du livreur (aligné sur le backend).
+ */
+function plafonnerAuTotal(parcel: CashCollectionParcel, montant: number): number {
+  const total = parcel.total_to_collect;
+  if (typeof total !== "number" || Number.isNaN(total)) return montant;
+  return Math.min(montant, Math.max(0, total));
+}
+
+/**
+ * Ventilation pour l'affichage « réellement encaissé » : les frais ne dépassent jamais ce que le
+ * client a payé (total_to_collect). Un colis PROVINCE (total 0) n'affiche donc aucun frais encaissé :
+ * ses frais (et le fret gare) sont récupérés chez l'expéditeur.
+ */
+export function calculateActualCollectionSplit(parcel: CashCollectionParcel): ParcelCollectionSplit {
+  const split = calculateParcelCollectionSplit(parcel);
+  const total = parcel.total_to_collect;
+  if (typeof total !== "number" || Number.isNaN(total)) return split;
+  let restant = Math.max(0, total - split.courierMerchandise - split.vendorMerchandise - split.siegeMerchandise);
+  const prendre = (montant: number) => {
+    const pris = Math.min(montant, restant);
+    restant -= pris;
+    return pris;
+  };
+  return {
+    ...split,
+    courierFee: prendre(split.courierFee),
+    siegeFee: prendre(split.siegeFee),
+    vendorFee: prendre(split.vendorFee),
+  };
+}
+
 export function getCourierDueAmount(parcel: CashCollectionParcel): number {
   if ((parcel.encaissement_lieu || "LIVREUR") === "SIEGE") return 0;
   if (parcel.montant_encaisse_livreur != null) return parcel.montant_encaisse_livreur;
 
   const split = calculateParcelCollectionSplit(parcel);
-  return split.courierMerchandise + split.courierFee;
+  return plafonnerAuTotal(parcel, split.courierMerchandise + split.courierFee);
 }
 
 export function getRecordedParcelCollections(
@@ -122,7 +157,7 @@ export function getRecordedParcelCollections(
   if (!confirmed) return { total: 0, courier: 0, vendor: 0, siege: 0 };
 
   const split = calculateParcelCollectionSplit(parcel);
-  const courier = split.courierMerchandise + split.courierFee;
+  const courier = plafonnerAuTotal(parcel, split.courierMerchandise + split.courierFee);
   const vendor = split.vendorMerchandise + split.vendorFee;
   const siege = split.siegeMerchandise + split.siegeFee;
   return { total: courier + vendor + siege, courier, vendor, siege };
@@ -171,7 +206,8 @@ export function calculateVendorPayoutBreakdown(
 ): VendorPayoutBreakdown {
   const isCanceledReturn = parcel.status === "ANNULE_RETOUR";
   if (isCanceledReturn) {
-    const obs = parcel.observation || "";
+    // La note de frais du refus est enregistrée dans le motif (incident_reason) ; l'observation est lue aussi
+    const obs = `${parcel.incident_reason || ""} | ${parcel.observation || ""}`;
     const collectedFeeMatch = obs.match(/Frais encaissés par le livreur\s*[:=]\s*([\d\s,.]+)\s*Ar/i);
     const collectedFee = collectedFeeMatch ? Number(collectedFeeMatch[1].replace(/\s/g, "").replace(",", ".")) : 0;
     
@@ -182,7 +218,7 @@ export function calculateVendorPayoutBreakdown(
     return {
       merchandiseToReverse: 0,
       feeToRecover,
-      netToVendor: -feeToRecover,
+      netToVendor: feeToRecover > 0 ? -feeToRecover : 0, // évite « -0 Ar » à l'affichage
       vendorMerchandiseReceived: 0,
       vendorFeeReceived: collectedFee,
       courierMerchandiseReceived: 0,
@@ -193,15 +229,20 @@ export function calculateVendorPayoutBreakdown(
   }
 
   const split = calculateParcelCollectionSplit(parcel, merchandiseAmount);
-  const location = parcel.encaissement_lieu || "LIVREUR";
-  const repartition = parcel.repartition_vendeur || "COD_SEUL";
-  const isDirectVendorCodOnly =
-    location === "DIRECT_VENDEUR" && repartition === "COD_SEUL";
+  // Frais réellement perçus par TMS (livreur ou quai) : jamais plus que ce que le client a payé.
+  // Ex. PROVINCE : total_to_collect = 0, aucun frais perçu -> frais à récupérer chez l'expéditeur.
+  const tmsFeeTheorique = split.courierFee + split.siegeFee;
+  const total = parcel.total_to_collect;
+  const tmsFeeRecu =
+    typeof total === "number" && !Number.isNaN(total)
+      ? Math.min(tmsFeeTheorique, Math.max(0, total - split.courierMerchandise - split.siegeMerchandise))
+      : tmsFeeTheorique;
+  // Décision métier (13/12/2026) : les frais déjà payés par le client à TMS ne sont PAS déduits
+  // du reversement ; seuls les frais non perçus sont récupérés chez l'expéditeur.
+  // Le fret payé en gare (province) n'entre pas dans le reversement (décision du 13/12/2026)
   const feeToRecover = parcel.frais_prepayes_vendeur
     ? 0
-    : isDirectVendorCodOnly
-      ? 0
-      : Math.max(0, parcel.delivery_fee || 0);
+    : Math.max(0, (parcel.delivery_fee || 0) - tmsFeeRecu);
   const merchandiseToReverse = Math.max(0, merchandiseAmount - split.vendorMerchandise);
 
   return {
@@ -211,8 +252,9 @@ export function calculateVendorPayoutBreakdown(
     vendorMerchandiseReceived: split.vendorMerchandise,
     vendorFeeReceived: split.vendorFee,
     courierMerchandiseReceived: split.courierMerchandise,
-    courierFeeReceived: split.courierFee,
+    // Frais réellement perçus (plafonnés : un colis province n'a rien rapporté au livreur)
+    courierFeeReceived: Math.min(split.courierFee, tmsFeeRecu),
     siegeMerchandiseReceived: split.siegeMerchandise,
-    siegeFeeReceived: split.siegeFee,
+    siegeFeeReceived: tmsFeeRecu - Math.min(split.courierFee, tmsFeeRecu),
   };
 }

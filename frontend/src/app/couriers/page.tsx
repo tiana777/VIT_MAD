@@ -38,21 +38,15 @@ import {
 } from "@/lib/api";
 import { AXIS_METADATA } from "@/lib/axis";
 import { isValidMalagasyPhone } from "@/lib/phone";
+import { VehicleTypeSelect } from "@/components/VehicleTypeSelect";
 
 type UserRole = "RECEPTIONNISTE" | "SUPERVISEUR" | "SUPER_ADMIN";
 
-const VEHICLE_OPTIONS = [
-  "Moto 125cc",
-  "Moto 150cc",
-  "Scooter 110cc",
-  "Moto Cross 150cc",
-  "Moto Trail 150cc",
-  "Navette Fourgonnette",
-  "Vélo Cargo",
-];
 
 export default function CouriersManagementPage() {
   const [couriers, setCouriers] = useState<Courier[]>([]);
+  // Types de véhicule déjà utilisés (un type ajouté via « + Nouveau type… » réapparaît ici)
+  const knownVehicleTypes = couriers.map((c) => c.vehicle_type || "");
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [axisFilter, setAxisFilter] = useState<string>("ALL");
@@ -85,7 +79,7 @@ export default function CouriersManagementPage() {
   }>({
     name: "",
     phone: "",
-    vehicle_type: "Moto 125cc",
+    vehicle_type: "MOTO",
     security_deposit: 150000,
     max_parcels: 30,
     assigned_axis: "",
@@ -205,7 +199,7 @@ export default function CouriersManagementPage() {
     setCreateForm({
       name: "",
       phone: "",
-      vehicle_type: "Moto 125cc",
+      vehicle_type: "MOTO",
       security_deposit: 150000,
       max_parcels: 30,
       assigned_axis: "",
@@ -899,18 +893,13 @@ export default function CouriersManagementPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Type de Véhicule *</label>
-                  <select
-                    data-cy="select-courier-vehicle"
+                  <VehicleTypeSelect
+                    dataCy="select-courier-vehicle"
                     value={createForm.vehicle_type}
-                    onChange={(e) => setCreateForm({ ...createForm, vehicle_type: e.target.value })}
+                    onChange={(v) => setCreateForm({ ...createForm, vehicle_type: v })}
+                    knownTypes={knownVehicleTypes}
                     className="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {VEHICLE_OPTIONS.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
 
@@ -1047,18 +1036,13 @@ export default function CouriersManagementPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Véhicule Assigné *</label>
-                  <select
-                    data-cy="select-edit-courier-vehicle"
+                  <VehicleTypeSelect
+                    dataCy="select-edit-courier-vehicle"
                     value={editForm.vehicle_type}
-                    onChange={(e) => setEditForm({ ...editForm, vehicle_type: e.target.value })}
+                    onChange={(v) => setEditForm({ ...editForm, vehicle_type: v })}
+                    knownTypes={knownVehicleTypes}
                     className="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {VEHICLE_OPTIONS.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
 

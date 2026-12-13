@@ -3,6 +3,7 @@
 import { MemoButton, MemoText, PointageMemoModal } from "@/components/PointageMemo";
 import React, { useState, useEffect } from "react";
 import { gareFiltersFromZones, gareAxisOptions, GareFilter, ZoneGare } from "@/lib/gares";
+import { gareDuColis } from "@/lib/provinceGares";
 import Link from "next/link";
 import {
   Truck,
@@ -62,6 +63,8 @@ export default function DispatchProvincePage() {
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [receptionists, setReceptionists] = useState<UserItem[]>([]);
   const [gareFilters, setGareFilters] = useState<GareFilter[]>(gareFiltersFromZones([]));
+  // Partenaire (coopérative) -> gare de rattachement, ex. "Soatrans Coopérative" -> "Ambodivona"
+  const [rattachements, setRattachements] = useState<Record<string, string>>({});
   const [zonesGaresState, setZonesGaresState] = useState<ZoneGare[]>([]);
 
   const receptionistFilters = [
@@ -199,6 +202,14 @@ export default function DispatchProvincePage() {
           }
         });
 
+        setRattachements(
+          Object.fromEntries(
+            partnersList
+              .filter((p: any) => p.nom && (p.gare_rattachement || "").trim())
+              .map((p: any) => [p.nom, (p.gare_rattachement || "").trim()])
+          )
+        );
+
         gareMap.forEach((coops, gareName) => {
           const existing = dynamicFilters.find(
             (f) => f.id.toLowerCase() === gareName.toLowerCase() || gareName.toLowerCase().includes(f.id.toLowerCase())
@@ -301,18 +312,18 @@ export default function DispatchProvincePage() {
     (p) => p.axis === "AXE_PROVINCE" || p.flux_type === "PROVINCE" || (p.axis && p.axis.startsWith("AXE_PROV"))
   );
 
+  const A_ATTRIBUER = "A_ATTRIBUER";
+  const gareDeColis = (p: Parcel) => gareDuColis((p as any).partner_name, gareFilters, rattachements);
+  const nbAAttribuer = provinceParcels.filter((p) => gareDeColis(p) === null).length;
+
   const filteredParcels = provinceParcels.filter((p) => {
     if (selectedAgentFilter !== "ALL") {
       if (p.receptionniste_nom !== selectedAgentFilter) {
         return false;
       }
     }
-    if (selectedGare !== "ALL") {
-      const gareFilter = gareFilters.find((g) => g.id === selectedGare);
-      const keywords = gareFilter?.keywords?.length ? gareFilter.keywords : [selectedGare.toLowerCase()];
-      const textToSearch = `${p.delivery_address} ${p.axis_label} ${(p as any).partner_name || (p as any).nom_partenaire || ""}`.toLowerCase();
-      if (!keywords.some((k) => textToSearch.includes(k.toLowerCase()))) return false;
-    }
+    // Un colis appartient à UNE seule gare : celle enregistrée sur le colis (sinon « À attribuer »)
+    if (selectedGare !== "ALL" && gareDeColis(p) !== (selectedGare === A_ATTRIBUER ? null : selectedGare)) return false;
     if (searchQuery.trim() !== "") {
       const q = searchQuery.toLowerCase();
       const matchBDR = p.tracking_number.toLowerCase().includes(q);
@@ -680,11 +691,7 @@ export default function DispatchProvincePage() {
                   const count =
                     g.id === "ALL"
                       ? provinceParcels.length
-                      : provinceParcels.filter((p) => {
-                          const keywords = g.keywords?.length ? g.keywords : [g.id.toLowerCase()];
-                          const textToSearch = `${p.delivery_address} ${p.axis_label} ${(p as any).partner_name || (p as any).nom_partenaire || ""}`.toLowerCase();
-                          return keywords.some((k) => textToSearch.includes(k.toLowerCase()));
-                        }).length;
+                      : provinceParcels.filter((p) => gareDeColis(p) === g.id).length;
                   const isSelected = selectedGare === g.id;
                   return (
                     <button
@@ -710,6 +717,21 @@ export default function DispatchProvincePage() {
                     </button>
                   );
                 })}
+                <button
+                  onClick={() => setSelectedGare(A_ATTRIBUER)}
+                  data-cy="gare-filter-a-attribuer"
+                  title="Colis province sans gare ni coopérative enregistrée"
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 border cursor-pointer ${
+                    selectedGare === A_ATTRIBUER
+                      ? "bg-amber-600 text-white border-amber-600 shadow-xs font-semibold"
+                      : "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300 shadow-xs"
+                  }`}
+                >
+                  <span>⚠ À attribuer</span>
+                  <span className="px-1.5 rounded-full text-[10px] tabular-nums font-mono bg-white text-amber-800 border border-amber-300">
+                    {nbAAttribuer}
+                  </span>
+                </button>
               </div>
             </div>
 
