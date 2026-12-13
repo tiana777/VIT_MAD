@@ -188,6 +188,35 @@ def processus_node_actifs(dossier: Path) -> list[int]:
     return [int(x) for x in res.stdout.split() if x.strip().isdigit()]
 
 
+def modules_natifs_verrouilles(dossier: Path) -> list[Path]:
+    """Fichiers natifs (.node) de node_modules\\@next qu'un processus a chargés.
+
+    Complète `processus_node_actifs` : un serveur lancé en administrateur (ou par un autre
+    utilisateur) a une ligne de commande illisible et passe inaperçu. Ici on tente
+    d'ouvrir le fichier en écriture, sans le modifier : Windows refuse (erreur 32, partage)
+    tant qu'il est chargé en mémoire, exactement ce qui ferait échouer `npm ci` (EPERM).
+    """
+    if os.name != "nt":
+        return []
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    invalide = wintypes.HANDLE(-1).value
+    verrouilles = []
+    for f in (dossier / "node_modules" / "@next").glob("*/*.node"):
+        # GENERIC_WRITE, partage lecture/écriture/suppression, OPEN_EXISTING
+        h = k32.CreateFileW(str(f), 0x40000000, 0x7, None, 3, 0, None)
+        if h == invalide:
+            if ctypes.get_last_error() in (5, 32):
+                verrouilles.append(f)
+        else:
+            k32.CloseHandle(h)
+    return verrouilles
+
+
 def verifier_frontend_libre() -> None:
     actifs = processus_node_actifs(FRONTEND)
     if actifs:
@@ -196,6 +225,16 @@ def verifier_frontend_libre() -> None:
             f"(PID {', '.join(map(str, actifs))}).\n"
             "   Arrêtez le serveur frontend (fenêtre 'npm run dev' ou 'next start', ou Ctrl+C), "
             "puis relancez l'installation."
+        )
+    verrouilles = modules_natifs_verrouilles(FRONTEND)
+    if verrouilles:
+        raise SystemExit(
+            "ERREUR : un serveur Next.js tourne encore et verrouille "
+            f"{verrouilles[0].relative_to(FRONTEND)}.\n"
+            "   'npm ci' ne pourrait pas remplacer node_modules (EPERM).\n"
+            "   Fermez la fenêtre du serveur frontend (start_dev / npm run dev / next start), arrêtez le\n"
+            "   service TMS-Frontend s'il tourne, ou lancez en administrateur :  taskkill /IM node.exe /F\n"
+            "   puis relancez l'installation."
         )
 
 
@@ -225,6 +264,7 @@ def configurer_frontend(api_url: str | None) -> None:
         res = subprocess.run([npm, "ci", "--no-audit", "--no-fund", *reseaux], cwd=str(FRONTEND), env=env_prod)
         if res.returncode == 0:
             break
+        verifier_frontend_libre()  # un verrou n'est pas une erreur réseau : inutile de réessayer
         if essai == 3:
             raise SystemExit("ERREUR : 'npm ci' a échoué 3 fois (réseau ou registre npm). Relancez l'installation.")
         print(f"   ⚠️ 'npm ci' a échoué (essai {essai}/3) : nouvelle tentative dans 15 s...", flush=True)
