@@ -92,7 +92,9 @@ class PostgresParcelRepository(IParcelRepository):
         return ParcelORM(
             id=domain.id,
             numero_bordereau=domain.tracking_number,
-            date_reception=domain.reception_date,
+            # Date de réception métier choisie (date de travail) ; sinon le colis était toujours
+            # enregistré à la date du jour, comme le fait déjà la mise à jour dans save().
+            date_reception=domain.date_reception.isoformat() if domain.date_reception else domain.reception_date,
             vendeur_id=domain.vendor_id,
             expediteur_type=domain.sender_type.value if hasattr(domain.sender_type, "value") else str(domain.sender_type),
             expediteur_nom=domain.sender_name,

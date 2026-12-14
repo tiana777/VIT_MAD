@@ -315,3 +315,31 @@ def test_create_dynamic_gare_and_association_to_axis(test_db):
     assert z is not None
     assert z.axe.code == "AXE_IVATO"
     assert z.type == "cooperative"
+
+
+def test_creation_enregistre_la_date_de_reception_choisie(test_db):
+    """Date de travail future (réception, import, scan) : le colis est enregistré à cette date, pas à aujourd'hui."""
+    from datetime import timedelta
+    from backend.app.infrastructure.persistence.models import ParcelORM
+
+    use_cases = ParcelUseCases(test_db)
+    demain = (date.today() + timedelta(days=1)).isoformat()
+    cree = use_cases.create_parcel(
+        CreateParcelDTO(
+            tracking_number="DATE-TRAVAIL-1",
+            sender_id=1,
+            sender_phone="0340000001",
+            recipient_name="Client Date",
+            recipient_phone="0341111999",
+            delivery_address="Analakely",
+            axis="AXE_CENTRE_1",
+            flux_type="SIMPLE",
+            merchandise_amount=0.0,
+            delivery_fee=3000.0,
+            date_reception=demain,
+        ),
+        user_id=1,
+        user_nom="Aina",
+    )
+    assert cree.date_reception == demain
+    assert test_db.query(ParcelORM).filter(ParcelORM.id == cree.id).one().date_reception == demain
