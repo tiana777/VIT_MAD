@@ -427,6 +427,7 @@ export default function CashAndClosurePage() {
     let totalMvola = 0;
     let totalAirtel = 0;
     let totalOrange = 0;
+    let totalVirement = 0;
     let pendingValidation = 0;
     let pendingCount = 0;
     let closedCount = 0;
@@ -438,8 +439,14 @@ export default function CashAndClosurePage() {
     let totalVendor = 0;
 
     codParcels.forEach((p) => {
-      totalCOD += p.total_to_collect;
       const collections = getRecordedParcelCollections(p);
+      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status);
+      // Colis refusé : le client ne doit plus rien, seuls les frais réellement perçus comptent.
+      totalCOD += refuse ? collections.total : p.total_to_collect;
+      if (refuse && collections.courier > 0) {
+        // Frais perçus en main propre par le livreur lors du refus : toujours en espèces.
+        totalEspeces += collections.courier;
+      }
       totalSiege += collections.siege;
       totalLivreur += collections.courier;
       totalVendor += collections.vendor;
@@ -466,11 +473,14 @@ export default function CashAndClosurePage() {
           totalAirtel += collections.total;
         } else if (p.payment_method === "ORANGE_MONEY") {
           totalOrange += collections.total;
+        } else if (p.payment_method === "VIREMENT") {
+          totalVirement += collections.total;
         }
       }
     });
 
-    const totalMobile = totalMvola + totalAirtel + totalOrange;
+    // Le virement n'apparaissait dans aucune carte : espèces + mobile ne retombaient pas sur le total encaissé.
+    const totalMobile = totalMvola + totalAirtel + totalOrange + totalVirement;
 
     return {
       totalCOD,
@@ -478,6 +488,7 @@ export default function CashAndClosurePage() {
       totalMvola,
       totalAirtel,
       totalOrange,
+      totalVirement,
       totalMobile,
       pendingValidation,
       pendingCount,
@@ -1117,7 +1128,7 @@ return (
               <div>
                 <div className="flex items-center justify-between text-slate-500 mb-1.5">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Mobile Money encaissé
+                    Mobile Money & virement
                   </span>
                   <Smartphone className="w-4 h-4 text-amber-600" />
                 </div>
@@ -1134,6 +1145,9 @@ return (
                 </span>
                 <span className="px-1.5 py-0.5 bg-orange-50 text-orange-800 rounded font-bold border border-orange-200">
                   Org: {formatNumber(cashMetrics.totalOrange)}
+                </span>
+                <span className="px-1.5 py-0.5 bg-sky-50 text-sky-800 rounded font-bold border border-sky-200">
+                  Vir: {formatNumber(cashMetrics.totalVirement)}
                 </span>
               </div>
             </div>
