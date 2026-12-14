@@ -132,7 +132,9 @@ class PayoutUseCases:
         """Calculates balances pending remittance, including prepaid delivery fees."""
         query = self.session.query(ParcelORM).filter(
             or_(
-                ParcelORM.statut.in_(["LIVRE_ENCAISSE", "CLOTURE_CAISSE"]),
+                # ENCAISSE (livré puis encaissé plus tard) est financièrement identique à
+                # LIVRE_ENCAISSE : il était oublié du reversement jusqu'à la clôture de caisse.
+                ParcelORM.statut.in_(["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"]),
                 and_(
                     ParcelORM.statut == "LIVRE",
                     ParcelORM.frais_prepayes_vendeur.is_(True),
