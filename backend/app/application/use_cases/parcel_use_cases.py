@@ -450,7 +450,9 @@ class ParcelUseCases:
             reschedule_date=dto.reschedule_date,
             vendor_id=effective_vendor_id,
             sender_type=sender_type_enum,
-            sender_name=dto.sender_name,
+            # Nom de l'expéditeur repris de sa fiche s'il n'est pas saisi (import, API) :
+            # sinon les écrans affichaient « Expéditeur #42 ».
+            sender_name=(dto.sender_name or "").strip() or vendor.nom,
             sender_phone=sender_phone_vo,
             sender_address=dto.sender_address,
             recipient_name=dto.recipient_name.strip() if dto.recipient_name and dto.recipient_name.strip() else "Client",
