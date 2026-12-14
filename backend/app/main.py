@@ -37,8 +37,8 @@ app.add_middleware(
 def assurer_colonne_frais_chez_vendeur() -> None:
     """Ajoute colis.frais_chez_vendeur si elle manque (l'installateur ne lance pas de migration).
 
-    Ne supprime ni ne modifie aucune donnée existante, sauf à la toute première création :
-    les colis déjà marqués « Tout payé au cybermarchand » ou « frais payés au vendeur » sont repris.
+    Schéma seulement : aucune donnée existante n'est modifiée (les colis déjà enregistrés gardent
+    la valeur par défaut FALSE ; seuls les nouveaux colis suivent la règle « frais gardés par la boutique »).
     """
     from sqlalchemy import text as sql
     from backend.app.infrastructure.database.connection import engine
@@ -54,11 +54,6 @@ def assurer_colonne_frais_chez_vendeur() -> None:
             return
         conn.execute(sql(
             "ALTER TABLE colis ADD COLUMN IF NOT EXISTS frais_chez_vendeur BOOLEAN NOT NULL DEFAULT FALSE"
-        ))
-        conn.execute(sql(
-            "UPDATE colis SET frais_chez_vendeur = TRUE WHERE frais_prepayes_vendeur = TRUE AND ("
-            "observation ILIKE '%Paiement intégral au cybermarchand%' "
-            "OR observation ILIKE '%payés d''avance au vendeur%')"
         ))
 
 

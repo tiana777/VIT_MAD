@@ -11,6 +11,8 @@ Base déjà remplie (mise à jour) — elle n'est JAMAIS supprimée ni rechargé
 1. sauvegarde complète avec pg_dump dans installation_production/sauvegardes (vérifiée par
    pg_restore --list) ; si la sauvegarde échoue, rien n'est modifié ;
 2. ajout des tables et des colonnes manquantes (ADD COLUMN IF NOT EXISTS), rien d'autre ;
+   un champ modifié dans le code (type, taille, obligatoire, colonne retirée) n'est JAMAIS appliqué :
+   il est seulement signalé, la colonne et ses données restent telles quelles ;
 3. contrôle : chaque table garde exactement son nombre de lignes, sinon arrêt avec erreur.
 """
 
@@ -130,6 +132,46 @@ def _defaut_sql(colonne):
     return None
 
 
+def _famille(type_sql):
+    """Famille d'un type (int, str, bool…) et longueur éventuelle : compare base et code sans le bruit
+    des noms de types propres à PostgreSQL (FLOAT / DOUBLE PRECISION, VARCHAR / String…)."""
+    try:
+        famille = type_sql.python_type.__name__
+    except (NotImplementedError, AttributeError):
+        famille = type(type_sql).__name__
+    if famille in ("float", "Decimal"):
+        famille = "nombre décimal"
+    return famille, getattr(type_sql, "length", None)
+
+
+def _signaler_champs_modifies(engine, Base, inspecteur, tables_avant) -> int:
+    """Liste les champs modifiés dans le code SANS les appliquer : la colonne et ses données restent
+    telles quelles en base (aucun ALTER COLUMN, aucun DROP)."""
+    alertes = []
+    for table in Base.metadata.sorted_tables:
+        if table.name not in tables_avant:
+            continue
+        en_base = {c["name"]: c for c in inspecteur.get_columns(table.name)}
+        for col in table.columns:
+            c = en_base.get(col.name)
+            if c is None:
+                continue
+            fb, lb = _famille(c["type"])
+            fc, lc = _famille(col.type)
+            if fb != fc or (lb and lc and lb != lc):
+                alertes.append(f"{table.name}.{col.name} : type en base {c['type']} / dans le code {col.type}")
+            elif c["nullable"] and not col.nullable and not col.primary_key:
+                alertes.append(f"{table.name}.{col.name} : facultatif en base / obligatoire dans le code")
+        for nom in sorted(set(en_base) - {col.name for col in table.columns}):
+            alertes.append(f"{table.name}.{nom} : présente en base, absente du code (conservée)")
+    if alertes:
+        print("   ⚠️  Champs modifiés dans le code, NON appliqués : colonnes et données laissées intactes.")
+        for a in alertes:
+            print(f"      • {a}")
+        print("      À traiter par une migration écrite et testée sur une copie de la base, jamais par l'installation.")
+    return len(alertes)
+
+
 def mettre_a_jour(database_url: str) -> None:
     """Ajoute tables et colonnes manquantes ; ne supprime, ne modifie et ne recharge aucune donnée."""
     from backend.app.infrastructure.database.connection import Base
@@ -164,7 +206,8 @@ def mettre_a_jour(database_url: str) -> None:
                 conn.execute(text(sql))
                 ajouts += 1
                 print(f"   ✓ Colonne ajoutée : {table.name}.{col.name}")
-    if not nouvelles and not ajouts:
+    modifies = _signaler_champs_modifies(engine, Base, inspecteur, tables_avant)
+    if not nouvelles and not ajouts and not modifies:
         print("   ✓ Schéma déjà à jour : aucune modification.")
 
     apres = _compter_lignes(engine)
