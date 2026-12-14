@@ -170,6 +170,17 @@ class ParcelUseCases:
             percu = int(float(re.sub(r"[\s  ]", "", m.group(1)).replace(",", "."))) if m else 0
         return max(0, min(percu, frais))
 
+    @staticmethod
+    def _garder_reference_paiement(parcel: Parcel, dto) -> None:
+        """Référence MVola / Airtel / Orange / virement saisie à l'encaissement (obligatoire à l'écran).
+
+        Elle n'était pas enregistrée : impossible ensuite de rapprocher le paiement en caisse.
+        Une référence de gare déjà présente (colis province sous-traité) n'est jamais écrasée.
+        """
+        reference = (getattr(dto, "partner_reference", None) or "").strip()
+        if reference and not parcel.partner_reference:
+            parcel.partner_reference = reference
+
     def record_history(
         self,
         colis_id: int,
@@ -532,6 +543,7 @@ class ParcelUseCases:
             if not dto.payment_method:
                 raise BusinessRuleViolationException("Mode de paiement obligatoire pour validation de l'encaissement.")
             parcel.mark_as_cashed(PaymentMethod(dto.payment_method))
+            self._garder_reference_paiement(parcel, dto)
 
         elif target_status == ParcelStatus.LIVRE_ENCAISSE:
             if parcel.status == ParcelStatus.ASSIGNE:
@@ -542,6 +554,7 @@ class ParcelUseCases:
                 if not dto.payment_method:
                     raise BusinessRuleViolationException("Mode de paiement obligatoire pour validation de livraison.")
                 parcel.mark_as_delivered(PaymentMethod(dto.payment_method))
+            self._garder_reference_paiement(parcel, dto)
 
         elif target_status == ParcelStatus.REPORTE and old_status == ParcelStatus.REPORTE:
             # Colis déjà reporté : seul le changement de date est permis, le motif initial est conservé

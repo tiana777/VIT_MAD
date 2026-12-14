@@ -953,6 +953,9 @@ export default function TrackingPage() {
     setIsPartialDelivery(false);
     setPartialMerchandiseAmount(parcel.merchandise_amount || 0);
     setPartialReturnNotes("");
+    // Chaque colis repart d'un choix vierge : pas de mode ni de référence hérités du colis précédent
+    setSelectedPaymentMethod("ESPECES");
+    setPaymentReference("");
     setEncaissementLieu((parcel.encaissement_lieu as any) || "LIVREUR");
     setRepartitionVendeur(
       parcel.repartition_vendeur === "FRAIS_SEUL" || parcel.repartition_vendeur === "TOUT_VENDEUR"
@@ -1159,6 +1162,11 @@ export default function TrackingPage() {
           payload.payment_method = "ESPECES";
           payload.partner_reference = undefined;
         } else {
+          // Quai / expéditeur : règlement virtuel uniquement. L'état reste à « ESPECES » (valeur du livreur)
+          // tant qu'aucun bouton n'est cliqué : sans ce contrôle, un paiement en espèces était enregistré.
+          if (!["MVOLA", "AIRTEL", "ORANGE_MONEY", "VIREMENT"].includes(selectedPaymentMethod)) {
+            throw new Error("Choisissez le mode de règlement (MVola, Airtel Money, Orange Money ou Virement).");
+          }
           payload.payment_method = selectedPaymentMethod;
           payload.partner_reference = paymentReference.trim() || undefined;
           if (!payload.partner_reference) {
