@@ -78,22 +78,34 @@ def get_me(current_user: UserORM = Depends(get_current_user)):
     )
 
 
+# Profils qui réceptionnent des colis : visibles par un agent dans le filtre « Agent Quai »
+ROLES_PERSONNEL_RECEPTION = ("RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN")
+
+
 @router.get("/users", response_model=List[UserResponseDTO])
 def list_users(
     role: Optional[str] = None,
     include_inactive: bool = True,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR", "RECEPTIONNISTE"])),
 ):
-    """List all registered platform users with optional role filtering."""
-    if current_user.role == "RECEPTIONNISTE" and (not role or role.upper() != "RECEPTIONNISTE"):
+    """List all registered platform users with optional role filtering.
+
+    `role` accepte un rôle ou une liste séparée par des virgules (ex. « RECEPTIONNISTE,SUPER_ADMIN »).
+    Un RECEPTIONNISTE ne peut lister que le personnel qui réceptionne des colis
+    (RECEPTIONNISTE, SUPERVISEUR, SUPER_ADMIN) pour le filtre « Agent Quai » de Dispatch
+    et Pointage, et sans leur email.
+    """
+    roles = [r.strip().upper() for r in (role or "").split(",") if r.strip() and r.strip().upper() != "ALL"]
+    is_receptionniste = current_user.role == "RECEPTIONNISTE"
+    if is_receptionniste and (not roles or any(r not in ROLES_PERSONNEL_RECEPTION for r in roles)):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Accès restreint : vous ne pouvez consulter que la liste des agents de réception.",
+            detail="Accès restreint : vous ne pouvez consulter que la liste du personnel de réception.",
         )
     query = db.query(UserORM)
-    if role and role.upper() != "ALL":
-        query = query.filter(UserORM.role == role.upper())
+    if roles:
+        query = query.filter(UserORM.role.in_(roles))
     if not include_inactive:
         query = query.filter(UserORM.actif == 1)
     users = query.order_by(UserORM.id.asc()).all()
@@ -101,7 +113,7 @@ def list_users(
         UserResponseDTO(
             id=u.id,
             username=u.username,
-            email=u.email,
+            email="" if is_receptionniste else u.email,
             role=u.role,
             nom_complet=u.nom_complet,
             assigned_flux=u.assigned_flux,

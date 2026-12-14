@@ -53,6 +53,7 @@ import {
 } from "@/lib/api";
 import { Courier, LogisticAxis, Parcel, Tour, UserItem } from "@/types";
 import { getTodayDateString } from "@/lib/date";
+import { construireFiltresAgents, ROLES_FILTRE_AGENTS } from "@/lib/agentFilters";
 
 
 export default function DispatchProvincePage() {
@@ -67,18 +68,11 @@ export default function DispatchProvincePage() {
   const [rattachements, setRattachements] = useState<Record<string, string>>({});
   const [zonesGaresState, setZonesGaresState] = useState<ZoneGare[]>([]);
 
-  const receptionistFilters = [
-    { id: "ALL", label: "Tous les Agents Référents (Vue Direction)", short: "Tous les Agents", icon: "👥" },
-    ...receptionists.map((u) => ({
-      id: u.nom_complet,
-      label: `${u.nom_complet} (${u.username})`,
-      short: u.nom_complet,
-      icon: "👤",
-    })),
-  ];
 
   // Dispatch state (Écran 03B Province)
   const [stockParcels, setStockParcels] = useState<Parcel[]>([]);
+  // Agents de quai + toute personne ayant réceptionné un colis du stock (voir lib/agentFilters)
+  const receptionistFilters = construireFiltresAgents(receptionists, stockParcels);
   const [selectedGare, setSelectedGare] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedParcelIds, setSelectedParcelIds] = useState<number[]>([]);
@@ -177,7 +171,7 @@ export default function DispatchProvincePage() {
       const [couriersList, pAxes, uList, partnersList, zonesGares] = await Promise.all([
         fetchCouriers(),
         fetchAxes("PROVINCE").catch(() => []),
-        fetchUsers("RECEPTIONNISTE", false),
+        fetchUsers(ROLES_FILTRE_AGENTS, false),
         fetchPartners().catch(() => []),
         fetchMasterZones({ type: "gare" }).catch(() => []),
       ]);

@@ -43,6 +43,14 @@ RULES = [
     ("GET", "/api/v1/manifests/ai-config", None, {"SUPER_ADMIN"}),
     ("GET", "/api/v1/manifests/ai-consumption", None, {"SUPER_ADMIN"}),
     ("POST", "/api/v1/manifests/recognize-ai-json", {"is_sample": True}, {"RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"}),
+    # Filtre « Agent Quai » (Dispatch, Pointage) : l'agent liste le personnel de réception (admin compris),
+    # mais ni la liste complète ni les livreurs
+    ("GET", "/api/v1/auth/users?role=RECEPTIONNISTE", None, {"RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"}),
+    ("GET", "/api/v1/auth/users?role=RECEPTIONNISTE,SUPERVISEUR,SUPER_ADMIN", None, {"RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"}),
+    ("GET", "/api/v1/auth/users?role=SUPER_ADMIN", None, {"RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"}),
+    ("GET", "/api/v1/auth/users", None, {"SUPERVISEUR", "SUPER_ADMIN"}),
+    ("GET", "/api/v1/auth/users?role=LIVREUR", None, {"SUPERVISEUR", "SUPER_ADMIN"}),
+    ("GET", "/api/v1/auth/users?role=RECEPTIONNISTE,LIVREUR", None, {"SUPERVISEUR", "SUPER_ADMIN"}),
 ]
 
 ROLES = ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"]

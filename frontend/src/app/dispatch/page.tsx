@@ -54,6 +54,7 @@ import {
 } from "@/lib/api";
 import { AxisInfo, Courier, LogisticAxis, Parcel, Tour, UserItem } from "@/types";
 import { getTodayDateString } from "@/lib/date";
+import { construireFiltresAgents, ROLES_FILTRE_AGENTS } from "@/lib/agentFilters";
 
 
 
@@ -89,18 +90,11 @@ export default function DispatchPage() {
   );
   const [receptionists, setReceptionists] = useState<UserItem[]>([]);
 
-  const receptionistFilters = [
-    { id: "ALL", label: "Tous les Agents Référents (Vue Direction)", short: "Tous les Agents", icon: "👥" },
-    ...receptionists.map((u) => ({
-      id: u.nom_complet,
-      label: `${u.nom_complet} (${u.username})`,
-      short: u.nom_complet,
-      icon: "👤",
-    })),
-  ];
 
   // Dispatch state (Écran 03)
   const [stockParcels, setStockParcels] = useState<Parcel[]>([]);
+  // Agents de quai + toute personne ayant réceptionné un colis du stock (voir lib/agentFilters)
+  const receptionistFilters = construireFiltresAgents(receptionists, stockParcels);
   const [selectedAxis, setSelectedAxis] = useState<LogisticAxis | "ALL">("ALL");
   const [selectedGare, setSelectedGare] = useState<string>("ALL");
   const [selectedAgentFilter, setSelectedAgentFilter] = useState<string>("ALL");
@@ -326,7 +320,7 @@ export default function DispatchPage() {
       const [cList, aList, uList] = await Promise.all([
         fetchCouriers(),
         fetchAxes(),
-        fetchUsers("RECEPTIONNISTE", false),
+        fetchUsers(ROLES_FILTRE_AGENTS, false),
       ]);
       setCouriers(cList);
       setAxes(aList);

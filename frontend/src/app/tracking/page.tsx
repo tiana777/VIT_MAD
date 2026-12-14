@@ -65,6 +65,7 @@ import {
   syncMasterZones,
   trouverGareOuVille,
 } from "@/lib/axis";
+import { iconeAgent, ROLES_FILTRE_AGENTS } from "@/lib/agentFilters";
 import {
   detectMalagasyPhone,
   cleanMalagasyPhone,
@@ -473,9 +474,8 @@ export default function TrackingPage() {
           date: dateParam,
           courier_id: courierParam,
         }),
-        currentUserRole !== "RECEPTIONNISTE"
-          ? fetchUsers("RECEPTIONNISTE", false)
-          : Promise.resolve([]),
+        // Tous les profils (agent compris) voient le filtre « Agent Réception Quai », admin et superviseur inclus
+        fetchUsers(ROLES_FILTRE_AGENTS, false),
       ]);
       setTours(tList || []);
       setCouriers(cList || []);
@@ -537,6 +537,25 @@ export default function TrackingPage() {
     // Colis province regroupés en tête de liste (ordre stable pour le reste)
     return [...list].sort((a, b) => (a.flux_type === "PROVINCE" ? 0 : 1) - (b.flux_type === "PROVINCE" ? 0 : 1));
   }, [parcels, selectedCourierId, selectedTourId, fluxFilter]);
+
+  // Boutons agent : comptes RECEPTIONNISTE + toute personne ayant réceptionné un colis affiché
+  // (superviseur, admin…), sinon ses colis comptent dans « Tous les Agents » sans être filtrables.
+  const agentsQuai = useMemo(() => {
+    const liste = receptionists.map((a) => ({
+      id: a.id,
+      nom_complet: a.nom_complet,
+      username: a.username as string | undefined,
+      role: a.role as string | undefined,
+    }));
+    const connus = new Set(liste.map((a) => a.id));
+    for (const p of receptionistFilterParcels) {
+      if (p.receptionniste_id && !connus.has(p.receptionniste_id)) {
+        connus.add(p.receptionniste_id);
+        liste.push({ id: p.receptionniste_id, nom_complet: p.receptionniste_nom || `Agent #${p.receptionniste_id}`, username: undefined, role: undefined });
+      }
+    }
+    return liste;
+  }, [receptionists, receptionistFilterParcels]);
 
   // Scoped parcels for currently selected tour / courier / agent / flux (used to compute dynamic tab counts and live metrics)
   const scopedParcels = useMemo(() => {
@@ -1829,13 +1848,13 @@ L'encaissement reste à faire colis par colis.`)) return;
       {/* Agents Réceptionnistes Quai & Flux Filter Bar */}
       <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {currentUserRole === "RECEPTIONNISTE" ? (
+          {currentUserRole === "RECEPTIONNISTE" && (
             <span className="text-xs font-bold text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 flex items-center gap-1.5 shadow-2xs">
               <User className="w-3.5 h-3.5 text-blue-600" />
-              Session Agent Quai : <span className="font-black text-slate-900">{activeUserNom || "Agent"}</span> (Vos propres flux)
+              Session : <span className="font-black text-slate-900">{activeUserNom || "Agent"}</span>
             </span>
-          ) : (
-            <>
+          )}
+          <>
               <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 shrink-0">
                 <User className="w-3.5 h-3.5 text-blue-600" /> Agent Réception Quai :
               </span>
@@ -1858,21 +1877,21 @@ L'encaissement reste à faire colis par colis.`)) return;
                     {receptionistFilterParcels.length}
                   </span>
                 </button>
-                {receptionists.map((agent) => (
+                {agentsQuai.map((agent) => (
                   <button
                     key={agent.id}
                     type="button"
                     data-cy={`filter-agent-${agent.id}`}
                     aria-pressed={receptionistFilter === agent.id}
                     onClick={() => setReceptionistFilter(agent.id)}
-                    title={`${agent.nom_complet} (${agent.username})`}
+                    title={agent.username ? `${agent.nom_complet} (${agent.username})` : agent.nom_complet}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 border cursor-pointer ${
                       receptionistFilter === agent.id
                         ? "bg-slate-900 text-white border-slate-900 shadow-xs font-semibold"
                         : "bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-xs"
                     }`}
                   >
-                    <span>👤 {agent.nom_complet}</span>
+                    <span>{iconeAgent(agent.role)} {agent.nom_complet}</span>
                     <span className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums font-mono ${
                       receptionistFilter === agent.id
                         ? "bg-white/20 text-white"
@@ -1883,11 +1902,10 @@ L'encaissement reste à faire colis par colis.`)) return;
                   </button>
                 ))}
               </div>
-            </>
-          )}
+          </>
 
-          {/* Quick "My Parcels" button for Supervisors/Admins */}
-          {activeUserId && currentUserRole !== "RECEPTIONNISTE" && (
+          {/* Raccourci « Mes Réceptions » : tous les profils */}
+          {activeUserId && (
             <button
               type="button"
               data-cy="filter-my-parcels"
