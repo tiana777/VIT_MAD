@@ -179,17 +179,41 @@ export function getVendorCodCollectedAmount(parcel: CashCollectionParcel): numbe
   return Math.min(merchandise, Math.max(0, vendorMerchandiseCollected));
 }
 
-export function getVendorPrepaidAmount(parcel: CashCollectionParcel): number {
-  const match = parcel.observation?.match(
-    /Paiement intégral au cybermarchand[^|]*?\(COD initial ([\d\s,.]+) Ar neutralisé/i,
-  );
-  if (!match) return 0;
-
-  const amount = Number(match[1].replace(/\s/g, "").replace(",", "."));
+function lireMontant(brut: string): number {
+  const amount = Number(brut.replace(/[\s  ]/g, "").replace(",", "."));
   if (!Number.isFinite(amount) || amount < 0) {
     throw new Error("Montant prépayé au cybermarchand invalide dans l'observation du colis.");
   }
   return amount;
+}
+
+/** Montants payés par le client directement à la boutique, relus dans la note du « Déjà réglé ». */
+function reglementsDirectsBoutique(parcel: CashCollectionParcel): { total: number; cod: number } {
+  const obs = parcel.observation || "";
+  // « Tout payé au cybermarchand » : COD initial (marchandise + frais) entièrement chez la boutique
+  const tout = obs.match(/Paiement intégral au cybermarchand[^|]*?\(COD initial ([\d\s  ,.]+) Ar neutralisé/i);
+  if (tout) {
+    const total = lireMontant(tout[1]);
+    const frais = obs.match(/frais TMS à récupérer au donneur d'ordre ([\d\s  ,.]+) Ar/i);
+    return { total, cod: Math.max(0, total - (frais ? lireMontant(frais[1]) : 0)) };
+  }
+  // « Marchandise seule réglée » : le client a payé la marchandise à la boutique, les frais restent au livreur
+  const marchandise = obs.match(/Marchandise payée d'avance[^|(]*\(([\d\s  ,.]+) Ar\)/i);
+  if (marchandise) {
+    const cod = lireMontant(marchandise[1]);
+    return { total: cod, cod };
+  }
+  return { total: 0, cod: 0 };
+}
+
+/** Total payé par le client directement à la boutique (marchandise, et frais s'il a tout réglé). */
+export function getVendorPrepaidAmount(parcel: CashCollectionParcel): number {
+  return reglementsDirectsBoutique(parcel).total;
+}
+
+/** Part marchandise (COD) payée par le client directement à la boutique, hors frais de livraison. */
+export function getVendorPrepaidCodAmount(parcel: CashCollectionParcel): number {
+  return reglementsDirectsBoutique(parcel).cod;
 }
 
 /**

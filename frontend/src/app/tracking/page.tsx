@@ -57,7 +57,7 @@ import {
   MotifType,
 } from "../../lib/api";
 import { UserItem } from "../../types";
-import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown } from "@/lib/cashSettlement";
+import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown, getVendorPrepaidAmount } from "@/lib/cashSettlement";
 import {
   appliquerConfigDetection,
   detectAxisClient,
@@ -2559,9 +2559,20 @@ L'encaissement reste à faire colis par colis.`)) return;
                           </span>
                         </span>
                       )}
-                      {parcel.payment_method && (
+                      {/* « Encaissé » seulement si le colis est réellement encaissé : un règlement anticipé partiel
+                          pose aussi payment_method alors qu'il reste de l'argent à percevoir. */}
+                      {parcel.payment_method && ["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(parcel.status) && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-[11px]">
-                          ✓ Encaissé via {parcel.payment_method} {parcel.partner_reference ? `(Réf: ${parcel.partner_reference})` : ""}
+                          {/* Tout payé au cybermarchand : TMS n'a rien encaissé, la boutique a tout reçu */}
+                          {(parcel.total_to_collect || 0) === 0 && getVendorPrepaidAmount(parcel) > 0
+                            ? `✓ Réglé directement à la boutique via ${parcel.payment_method}`
+                            : `✓ Encaissé via ${parcel.payment_method}`}{" "}
+                          {parcel.partner_reference ? `(Réf: ${parcel.partner_reference})` : ""}
+                        </span>
+                      )}
+                      {parcel.payment_method && !["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(parcel.status) && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 font-semibold text-[11px]">
+                          ⏳ Règlement anticipé via {parcel.payment_method} • reste à percevoir : {(parcel.total_to_collect || 0).toLocaleString("fr-FR")} Ar
                         </span>
                       )}
                     </div>

@@ -76,3 +76,19 @@ test("PROVINCE : le fret payé en gare n'entre pas dans le reversement, seuls le
   assert.equal(r.feeToRecover, 6000);
   assert.equal(r.netToVendor, -6000);
 });
+
+test("paiements directs à la boutique : total et part COD relus dans la note du « Déjà réglé »", async () => {
+  const { getVendorPrepaidAmount, getVendorPrepaidCodAmount } = await import("../src/lib/cashSettlement.ts");
+  const tout = {
+    observation:
+      "Paiement intégral au cybermarchand MVOLA - Réf: R9 (COD initial 74000 Ar neutralisé; frais TMS à récupérer au donneur d'ordre 4000 Ar; 0 Ar à encaisser par le livreur)",
+  };
+  assert.equal(getVendorPrepaidAmount(tout), 74000);
+  assert.equal(getVendorPrepaidCodAmount(tout), 70000);
+
+  const marchandise = { observation: "Marchandise payée d'avance MVOLA - Réf: R11 (35000 Ar). Frais de port restants: 4000 Ar" };
+  assert.equal(getVendorPrepaidAmount(marchandise), 35000);
+  assert.equal(getVendorPrepaidCodAmount(marchandise), 35000);
+
+  assert.equal(getVendorPrepaidAmount({ observation: "Paiement anticipé intégral MVOLA (COD initial 50000 Ar neutralisé)" }), 0);
+});

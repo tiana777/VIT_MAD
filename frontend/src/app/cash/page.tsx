@@ -57,6 +57,7 @@ import {
   getRecordedParcelCollections,
   getVendorCodCollectedAmount,
   getVendorPrepaidAmount,
+  getVendorPrepaidCodAmount,
 } from "@/lib/cashSettlement";
 
 function formatMGA(amount: number): string {
@@ -391,9 +392,14 @@ export default function CashAndClosurePage() {
       const label = getSenderLabel(parcel);
       const current = summaries.get(label) || { label, count: 0, total: 0, codCollected: 0 };
       const prepaidToVendor = getVendorPrepaidAmount(parcel);
+      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status);
       current.count += 1;
-      current.total += parcel.total_to_collect + prepaidToVendor;
-      current.codCollected += prepaidToVendor;
+      // Même règle que la carte « Total client » : un refus ne compte que les frais réellement perçus,
+      // et ce que le client a payé directement à la boutique s'ajoute (avant : refus comptés en entier).
+      current.total += (refuse ? getRecordedParcelCollections(parcel).total : parcel.total_to_collect) + prepaidToVendor;
+      // COD seul : les frais payés à la boutique ne sont pas du COD (avant : frais inclus,
+      // et la marchandise réglée directement à la boutique était oubliée).
+      current.codCollected += getVendorPrepaidCodAmount(parcel);
       current.codCollected += getVendorCodCollectedAmount(parcel);
       summaries.set(label, current);
     });
@@ -1411,7 +1417,7 @@ return (
                               COD réglé au marchand
                             </span>
                             <span className="font-mono text-sm font-black text-emerald-800">
-                              {formatMGA(getVendorPrepaidAmount(parcel))}
+                              {formatMGA(getVendorPrepaidCodAmount(parcel))}
                             </span>
                           </div>
                         </div>

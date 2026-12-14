@@ -27,7 +27,7 @@ import {
 import { Parcel, Vendor, Payout, Courier } from "@/types";
 import { sanitizePhoneInput } from "@/lib/phone";
 import { getTodayDateString } from "@/lib/date";
-import { calculateVendorPayoutBreakdown } from "@/lib/cashSettlement";
+import { calculateVendorPayoutBreakdown, getVendorPrepaidCodAmount } from "@/lib/cashSettlement";
 import { useCompany } from "@/context/CompanyContext";
 import {
   createPayout,
@@ -279,8 +279,10 @@ export default function CRMVendorsPage() {
     (sum, p) => sum + calculateVendorPayoutBreakdown(p).feeToRecover,
     0,
   );
+  // Inclut la marchandise payée par le client directement à la boutique (« Déjà réglé ») :
+  // avant, ces montants n'apparaissaient pas (0 Ar alors que la caisse les affichait).
   const totalCodAlreadyReceivedByVendor = unreversedDeliveredParcels.reduce(
-    (sum, p) => sum + calculateVendorPayoutBreakdown(p).vendorMerchandiseReceived,
+    (sum, p) => sum + calculateVendorPayoutBreakdown(p).vendorMerchandiseReceived + getVendorPrepaidCodAmount(p),
     0,
   );
   const totalFeesAlreadyReceivedByOperations = unreversedDeliveredParcels.reduce((sum, p) => {
@@ -1074,6 +1076,10 @@ export default function CRMVendorsPage() {
                         const isProvince = p.flux_type === "PROVINCE" || p.axis.includes("PROV");
                         const payoutBreakdown = calculateVendorPayoutBreakdown(p);
                         const parcelNetDue = payoutBreakdown.netToVendor;
+                        // Non livré et non refusé (en dépôt, en tournée, reporté) : aucun argent perçu
+                        // (avant : « À reverser : 60 000 Ar, reçu par : Livreur » sur un colis en dépôt).
+                        const isEnAttente = !isDelivered && !["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status);
+                        const codRegleBoutique = getVendorPrepaidCodAmount(p);
                         const isAlreadyRemitted = Boolean(p.remittance_id) || p.remittance_status === "REVERSE";
                         const isDirectSenderPaid = p.payment_method === "MVOLA" && (
                           (p.observation && p.observation.toLowerCase().includes("direct")) ||
@@ -1140,10 +1146,14 @@ export default function CRMVendorsPage() {
                             <td className="px-2.5 py-2 print:py-1 print:px-1.5 text-right font-medium text-slate-700 whitespace-nowrap text-xs print:text-[8.5px] font-mono">
                               {p.merchandise_amount.toLocaleString("fr-FR")} Ar
                               <span className="block text-[9px] font-sans font-semibold text-emerald-700 print:text-black">
-                                À reverser : {payoutBreakdown.merchandiseToReverse.toLocaleString("fr-FR")} Ar
+                                À reverser : {(isEnAttente ? 0 : payoutBreakdown.merchandiseToReverse).toLocaleString("fr-FR")} Ar
                               </span>
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
-                                {payoutBreakdown.vendorMerchandiseReceived > 0
+                                {isEnAttente
+                                  ? "Non livré : rien de perçu"
+                                  : codRegleBoutique > 0
+                                  ? `Réglée directement à la boutique (${codRegleBoutique.toLocaleString("fr-FR")} Ar)`
+                                  : payoutBreakdown.vendorMerchandiseReceived > 0
                                   ? "Reçu par : Expéditeur"
                                   : payoutBreakdown.siegeMerchandiseReceived > 0
                                     ? "Reçu par : Quai"
@@ -1155,10 +1165,12 @@ export default function CRMVendorsPage() {
                             <td className="px-2.5 py-2 print:py-1 print:px-1.5 text-right text-slate-600 text-xs print:text-[8.5px] font-mono">
                               <span className="whitespace-nowrap">{p.delivery_fee.toLocaleString("fr-FR")} Ar</span>
                               <span className="block text-[9px] font-sans font-semibold text-rose-700 print:text-black">
-                                {p.status === "ANNULE_RETOUR" ? "Frais à réclamer chez l'expéditeur :" : "À récupérer :"} {payoutBreakdown.feeToRecover.toLocaleString("fr-FR")} Ar
+                                {p.status === "ANNULE_RETOUR" ? "Frais à réclamer chez l'expéditeur :" : "À récupérer :"} {(isEnAttente ? 0 : payoutBreakdown.feeToRecover).toLocaleString("fr-FR")} Ar
                               </span>
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
-                                {payoutBreakdown.vendorFeeReceived > 0
+                                {isEnAttente
+                                  ? "Non livré : rien de perçu"
+                                  : payoutBreakdown.vendorFeeReceived > 0
                                   ? "Reçu par : Expéditeur"
                                   : payoutBreakdown.siegeFeeReceived > 0
                                     ? "Reçu par : Quai"
