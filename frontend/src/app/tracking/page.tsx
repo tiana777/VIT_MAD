@@ -1259,7 +1259,7 @@ export default function TrackingPage() {
         }
       }
 
-      await updateParcelStatus(targetParcel.id, payload);
+      const reponseServeur: Parcel | undefined = await updateParcelStatus(targetParcel.id, payload);
 
       setFeedbackMessage({
         type: "success",
@@ -1299,6 +1299,9 @@ export default function TrackingPage() {
                     ? partialMerchandiseAmount + (p.frais_prepayes_vendeur ? 0 : (p.delivery_fee || 0))
                     : p.total_to_collect,
                 observation: partialObservation ?? p.observation,
+                // La réponse du serveur fait foi : la recopie des seuls champs envoyés effaçait
+                // par exemple le motif d'un report lors d'un simple changement de date.
+                ...(reponseServeur && reponseServeur.id === p.id ? reponseServeur : {}),
               }
             : p
         )
@@ -2522,7 +2525,9 @@ L'encaissement reste à faire colis par colis.`)) return;
                   {/* Operational Event Alerts / Notes if any */}
                   {(parcel.reschedule_date || (parcel.status === "ANNULE_RETOUR" && parcel.incident_reason) || parcel.status === "SOUS_TRAITE" || parcel.payment_method || parcel.observation) && (
                     <div className="flex flex-wrap gap-1.5 pt-1 text-xs">
-                      {parcel.observation && (
+                      {/* La consigne est déjà affichée dans l'encadré « Note / Mémo interne » ci-dessus :
+                          on ne la répète ici que pour l'alerte URGENT (clignotante). */}
+                      {parcel.observation && parcel.observation.toUpperCase().includes("URGENT") && (
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold text-[11px] ${
                           parcel.observation.toUpperCase().includes("URGENT")
                             ? "bg-rose-50 text-rose-800 border-rose-300 font-extrabold animate-pulse"
@@ -2531,9 +2536,12 @@ L'encaissement reste à faire colis par colis.`)) return;
                           {parcel.observation.toUpperCase().includes("URGENT") ? "⚡" : "⏰"} Consigne / Plage : {parcel.observation}
                         </span>
                       )}
-                      {parcel.reschedule_date && (
+                      {/* reschedule_date porte aussi la date de livraison planifiée à la réception :
+                          « Reporté au » seulement pour un colis réellement reporté. */}
+                      {parcel.reschedule_date && parcel.status === "REPORTE" && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
-                          🗓️ Reporté au {parcel.reschedule_date} • Motif : {parcel.incident_reason}
+                          🗓️ Reporté au {parcel.reschedule_date}
+                          {parcel.incident_reason ? ` • Motif : ${parcel.incident_reason}` : ""}
                         </span>
                       )}
                       {parcel.status === "ANNULE_RETOUR" && parcel.incident_reason && (
