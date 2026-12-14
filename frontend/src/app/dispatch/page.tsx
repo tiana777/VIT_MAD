@@ -56,6 +56,7 @@ import { AxisInfo, Courier, LogisticAxis, Parcel, Tour, UserItem } from "@/types
 import { getTodayDateString } from "@/lib/date";
 import { construireFiltresAgents, ROLES_FILTRE_AGENTS } from "@/lib/agentFilters";
 import { totalARecouvrer } from "@/lib/tourTotals";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 
 
@@ -70,7 +71,8 @@ export default function DispatchPage() {
   }, []);
   const [activeTab, setActiveTab] = useState<"dispatch" | "roadmaps">("dispatch");
   const [roadmapStatusFilter, setRoadmapStatusFilter] = useState<"ALL" | "ACTIVE" | "ARCHIVED">("ALL");
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString);
+  // Date de travail commune (barre du haut) : la même sur toutes les pages
+  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
 
   // Master data
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -333,7 +335,8 @@ export default function DispatchPage() {
 
   const loadStockParcels = async () => {
     try {
-      const parcels = await fetchParcels({ status: "EN_DEPOT" });
+      // Stock de la date de travail seulement (reçus, reportés ou affectés ce jour-là)
+      const parcels = await fetchParcels({ status: "EN_DEPOT", date: selectedDate });
       setStockParcels(parcels);
     } catch (e) {
       console.error("Error loading stock parcels", e);

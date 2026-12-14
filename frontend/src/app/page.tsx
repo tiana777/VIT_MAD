@@ -30,6 +30,7 @@ import { getTodayDateString } from "../lib/date";
 import { getRecordedParcelCollections } from "../lib/cashSettlement";
 import { totalARecouvrer } from "../lib/tourTotals";
 import { useCompany } from "../context/CompanyContext";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 interface Parcel {
   id: number;
@@ -92,7 +93,8 @@ interface Courier {
 
 export default function CockpitDashboardPage() {
   const { company } = useCompany();
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString);
+  // Date de travail commune (barre du haut) : la même sur toutes les pages
+  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
   const [currentUserRole, setCurrentUserRole] = useState<string>("SUPERVISEUR");
   const [userNom, setUserNom] = useState<string>("Direction");
   const [parcels, setParcels] = useState<Parcel[]>([]);

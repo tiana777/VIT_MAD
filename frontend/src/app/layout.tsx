@@ -2,6 +2,7 @@ import React from "react";
 import "./globals.css";
 import { AppShell } from "../components/AppShell";
 import { CompanyProvider } from "../context/CompanyContext";
+import { DateTravailProvider } from "../context/DateTravailContext";
 
 export const metadata = {
   title: process.env.NEXT_PUBLIC_COMPANY_NAME || "VIT MAD",
@@ -17,7 +18,9 @@ export default function RootLayout({
     <html lang="fr">
       <body>
         <CompanyProvider>
-          <AppShell>{children}</AppShell>
+          <DateTravailProvider>
+            <AppShell>{children}</AppShell>
+          </DateTravailProvider>
         </CompanyProvider>
       </body>
     </html>

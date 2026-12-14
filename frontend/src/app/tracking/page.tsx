@@ -74,6 +74,7 @@ import {
   sanitizePhoneInput,
 } from "../../lib/phone";
 import { getTodayDateString, getTomorrowDateString } from "../../lib/date";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 interface Courier {
   id: number;
@@ -151,7 +152,8 @@ interface Tour {
 }
 
 export default function TrackingPage() {
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString);
+  // Date de travail commune (barre du haut) : la même sur toutes les pages
+  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
   const [showAllDates, setShowAllDates] = useState<boolean>(false);
   const [selectedCourierId, setSelectedCourierId] = useState<number | "ALL">("ALL");
   const [tours, setTours] = useState<Tour[]>([]);

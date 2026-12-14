@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { HeaderUserRole } from "./HeaderUserRole";
+import { useDateTravail } from "../context/DateTravailContext";
+import { getTodayDateString } from "../lib/date";
 
 export function isUserAuthenticated(): boolean {
   if (typeof window === "undefined") return false;
@@ -31,6 +33,7 @@ export function isUserAuthenticated(): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { dateTravail, setDateTravail } = useDateTravail();
   const isLoginPage = pathname === "/login";
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
@@ -92,6 +95,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="text-xs text-slate-300">•</span>
             <span className="text-xs text-slate-500">Antananarivo</span>
           </div>
+          {/* Date de travail commune : filtre les colis de toutes les pages et date la réception */}
+          <label
+            className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+              dateTravail === getTodayDateString()
+                ? "bg-slate-50 border-slate-200 text-slate-700"
+                : "bg-amber-50 border-amber-300 text-amber-800"
+            }`}
+            title="Date de travail : seuls les colis de cette date sont affichés sur toutes les pages"
+          >
+            <span>📅 Date de travail</span>
+            <input
+              type="date"
+              value={dateTravail}
+              onChange={(e) => setDateTravail(e.target.value)}
+              className="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer"
+              data-cy="date-travail-globale"
+            />
+            {dateTravail !== getTodayDateString() && (
+              <button
+                type="button"
+                onClick={() => setDateTravail(getTodayDateString())}
+                className="px-1.5 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[10px]"
+              >
+                Aujourd&apos;hui
+              </button>
+            )}
+          </label>
           <HeaderUserRole />
         </header>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 max-w-full overflow-x-hidden">{children}</main>

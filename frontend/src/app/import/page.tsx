@@ -40,6 +40,7 @@ import { AxisBadge } from "../../components/AxisBadge";
 import { getTodayDateString } from "../../lib/date";
 import { choisirGare, GareCandidate } from "../../lib/provinceGares";
 import { FluxType, LogisticAxis, Vendor } from "../../types";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 interface ParsedParcelRow {
   index: number;
@@ -75,7 +76,12 @@ export default function ImportPage() {
   >([]);
   const [selectedVendorId, setSelectedVendorId] = useState<number>(0);
   const [customSenderName, setCustomSenderName] = useState<string>("");
+  // Date de travail (barre du haut) : date de réception des colis importés
+  const { dateTravail } = useDateTravail();
   const [deliveryDate, setDeliveryDate] = useState<string>(() => getTodayDateString());
+  useEffect(() => {
+    setDeliveryDate((d) => (d < dateTravail ? dateTravail : d));
+  }, [dateTravail]);
   const [parsedRows, setParsedRows] = useState<ParsedParcelRow[]>([]);
   const [isImporting, setIsImporting] = useState(false);
   const [importSuccess, setImportSuccess] = useState<any[] | null>(null);
@@ -1022,7 +1028,9 @@ export default function ImportPage() {
         flux_type: r.fluxType,
         merchandise_amount: r.merchandiseAmount,
         delivery_fee: r.deliveryFee,
-        delivery_date: deliveryDate || getTodayDateString(),
+        // « delivery_date » n'existe pas côté serveur : la date choisie était ignorée sans erreur.
+        date_reception: dateTravail,
+        reschedule_date: deliveryDate || dateTravail,
         observation: r.observation || "Import Excel / CSV",
         // Gare / coopérative de départ (une seule), enregistrée sur le colis
         partner_name: r.fluxType === "PROVINCE" ? r.gareProvince || undefined : undefined,

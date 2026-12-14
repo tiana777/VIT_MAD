@@ -59,6 +59,7 @@ import {
   getVendorPrepaidAmount,
   getVendorPrepaidCodAmount,
 } from "@/lib/cashSettlement";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 function formatMGA(amount: number): string {
   if (amount === undefined || amount === null || isNaN(amount)) return "0\u00A0Ar";
@@ -139,7 +140,8 @@ function collectionSourceSummary(courier: number, vendor: number, siege: number)
 export default function CashAndClosurePage() {
   const { company } = useCompany();
   const [activeTab, setActiveTab] = useState<"caisse" | "decharge" | "siege">("caisse");
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString);
+  // Date de travail commune (barre du haut) : la même sur toutes les pages
+  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);

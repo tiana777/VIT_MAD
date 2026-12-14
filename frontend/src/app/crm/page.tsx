@@ -38,6 +38,7 @@ import {
   fetchCouriers,
   updateVendor,
 } from "@/lib/api";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 export default function CRMVendorsPage() {
   const { company } = useCompany();
@@ -46,7 +47,8 @@ export default function CRMVendorsPage() {
   const [scheduledParcels, setScheduledParcels] = useState<Parcel[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString);
+  // Date de travail commune (barre du haut) : la même sur toutes les pages
+  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);

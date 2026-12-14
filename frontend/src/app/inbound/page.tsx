@@ -57,6 +57,7 @@ import { FluxType, LogisticAxis, SenderType, Vendor, Partner } from "../../types
 import { ReceptionistAgent, UserRole } from "../../components/HeaderUserRole";
 import { useCompany } from "../../context/CompanyContext";
 import { getTodayDateString } from "../../lib/date";
+import { useDateTravail } from "@/context/DateTravailContext";
 
 interface InboundRow {
   id: string;
@@ -170,7 +171,13 @@ export default function InboundPage() {
   const [isSavingVendor, setIsSavingVendor] = useState<boolean>(false);
   const [printViewMode, setPrintViewMode] = useState<"BDR" | "LABELS">("BDR");
   const [showSenderSuggestions, setShowSenderSuggestions] = useState<boolean>(false);
+  // Date de travail (barre du haut) : date de réception des colis saisis, scannés ou reconnus
+  const { dateTravail } = useDateTravail();
   const [globalDeliveryDate, setGlobalDeliveryDate] = useState<string>(getTodayDateString());
+  // La livraison ne peut pas précéder la réception : elle suit la date de travail
+  useEffect(() => {
+    setGlobalDeliveryDate((d) => (d < dateTravail ? dateTravail : d));
+  }, [dateTravail]);
 
   // Modal state for adding a new sender / vendor
   const [isNewSenderModalOpen, setIsNewSenderModalOpen] = useState<boolean>(false);
@@ -1010,7 +1017,7 @@ export default function InboundPage() {
         observation: r.observation ? r.observation.trim() : undefined,
         encaissement_lieu: r.encaissementLieu || "LIVREUR",
         frais_prepayes_vendeur: Boolean(r.fraisPrepayesVendeur),
-        date_reception: getTodayDateString(),
+        date_reception: dateTravail,
         reschedule_date: r.deliveryDate || globalDeliveryDate,
       }));
 
