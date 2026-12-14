@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { fetchParcels, fetchTours, fetchCouriers } from "../lib/api";
 import { getTodayDateString } from "../lib/date";
+import { getRecordedParcelCollections } from "../lib/cashSettlement";
+import { totalARecouvrer } from "../lib/tourTotals";
 import { useCompany } from "../context/CompanyContext";
 
 interface Parcel {
@@ -53,6 +55,15 @@ interface Parcel {
   tour_id?: number;
   courier_id?: number;
   payment_method?: string;
+  // Répartition réelle de l'encaissement (mêmes règles que la caisse, lib/cashSettlement)
+  encaissement_lieu?: string | null;
+  frais_prepayes_vendeur?: boolean;
+  frais_chez_vendeur?: boolean;
+  repartition_vendeur?: string | null;
+  montant_encaisse_livreur?: number | null;
+  montant_encaisse_vendeur?: number | null;
+  observation?: string | null;
+  incident_reason?: string | null;
 }
 
 interface Tour {
@@ -159,7 +170,11 @@ export default function CockpitDashboardPage() {
       if (countByStatus[p.status] !== undefined) {
         countByStatus[p.status]++;
       }
-      totalTheoreticalToCollect += p.total_to_collect || 0;
+      const refuse = p.status === "ANNULE_RETOUR" || p.status === "RETOUR_BOUTIQUE";
+      // Refus : le client ne doit plus que les frais réellement perçus par le livreur (même règle
+      // que la caisse) ; avant, le colis refusé restait attendu pour son montant entier.
+      const percuAuRefus = refuse ? getRecordedParcelCollections(p).total : 0;
+      totalTheoreticalToCollect += refuse ? percuAuRefus : p.total_to_collect || 0;
       totalDeliveryFeesExpected += p.delivery_fee || 0;
 
       if (p.status === "ENCAISSE" || p.status === "LIVRE_ENCAISSE" || p.status === "CLOTURE_CAISSE") {
@@ -169,9 +184,13 @@ export default function CockpitDashboardPage() {
         if (p.flux_type === "SIMPLE" || p.total_to_collect === 0) {
           totalDeliveryFeesCollected += p.delivery_fee || 0;
         }
+      } else if (refuse) {
+        // Frais encaissés au refus : de l'argent réellement perçu (dû au quai par le livreur)
+        totalCODCollected += percuAuRefus;
+        totalDeliveryFeesCollected += percuAuRefus;
       }
 
-      if (p.status === "ANNULE_RETOUR" || p.status === "RETOUR_BOUTIQUE") {
+      if (refuse) {
         totalReturns++;
       }
 
@@ -695,7 +714,7 @@ export default function CockpitDashboardPage() {
                           : "bg-emerald-50 text-emerald-700 border-emerald-200"
                       }`}
                     >
-                      {t.status === "ASSIGNE" ? "Assigné (Quai)" : t.status === "EN_COURS" ? "En Course" : t.status}
+                      {t.status === "ASSIGNE" ? "Assigné (Quai)" : t.status === "EN_COURS" ? "En Course" : t.status === "CLOTURE" ? "Clôturée" : t.status}
                     </span>
                   </div>
 
@@ -729,9 +748,18 @@ export default function CockpitDashboardPage() {
 
                   <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/60">
                     <div>
-                      <p className="text-[10px] text-slate-400 uppercase font-semibold">Total Théorique</p>
+                      {/* theoretical_total = dû au quai pour les colis déjà livrés (décharge du soir) :
+                          avant clôture, on affiche ce que le livreur doit récupérer chez les clients
+                          (même calcul que Dispatch, feuille de route et WhatsApp). */}
+                      <p className="text-[10px] text-slate-400 uppercase font-semibold">
+                        {t.status === "CLOTURE" ? "Dû au quai (décharge)" : "À recouvrer"}
+                      </p>
                       <p className="font-semibold text-slate-900 font-mono tabular-nums">
-                        {t.theoretical_total?.toLocaleString()} Ar
+                        {(t.status === "CLOTURE"
+                          ? t.theoretical_total || 0
+                          : totalARecouvrer(t.parcels?.length ? t.parcels : tourParcels)
+                        ).toLocaleString("fr-FR")}{" "}
+                        Ar
                       </p>
                     </div>
                     <Link
