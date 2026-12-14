@@ -358,7 +358,13 @@ class TourUseCases:
                 ParcelStatus.SOUS_TRAITE.value,
             ]),
         ).all()
-        tour.parcels = [self.parcel_repo._to_domain(po) for po in delivered_orms]
+        # Colis refusés : seulement pour le dû du livreur (frais perçus au refus), ils ne sont pas clôturés.
+        refused_orms = self.db.query(ParcelORM).filter(
+            ParcelORM.tournee_id == tour_id,
+            ParcelORM.statut == ParcelStatus.ANNULE_RETOUR.value,
+            ParcelORM.actif == 1,
+        ).all()
+        tour.parcels = [self.parcel_repo._to_domain(po) for po in delivered_orms + refused_orms]
         theor = tour.calculate_theoretical_total()
 
         # Règle Métier 7 : Séparation stricte Litiges vs Dépenses d'exploitation

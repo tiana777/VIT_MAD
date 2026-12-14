@@ -150,6 +150,26 @@ class ParcelUseCases:
             historique=historique_items,
         )
 
+    @staticmethod
+    def _frais_percus_au_refus(parcel: Parcel, dto) -> int:
+        """Frais encaissés par le livreur lors d'un refus : montant envoyé par le pointage,
+        sinon relu dans le motif (« Frais encaissés par le livreur : X Ar »), plafonné aux frais."""
+        import re
+
+        if parcel.frais_prepayes_vendeur:
+            return 0
+        frais = int(parcel.delivery_fee.amount if parcel.delivery_fee else 0)
+        if dto.montant_encaisse_livreur is not None:
+            percu = int(dto.montant_encaisse_livreur)
+        else:
+            m = re.search(
+                r"Frais encaissés par le livreur\s*[:=]\s*([\d\s  ,.]+)\s*Ar",
+                dto.incident_reason or "",
+                re.IGNORECASE,
+            )
+            percu = int(float(re.sub(r"[\s  ]", "", m.group(1)).replace(",", "."))) if m else 0
+        return max(0, min(percu, frais))
+
     def record_history(
         self,
         colis_id: int,
@@ -609,6 +629,12 @@ class ParcelUseCases:
 
             parcel.montant_encaisse_livreur = courier_amount
             parcel.montant_encaisse_vendeur = vendor_amount
+
+        if target_status == ParcelStatus.ANNULE_RETOUR:
+            # Refus : seuls les frais éventuellement perçus par le livreur restent dus au quai.
+            # Sans ce montant, la décharge du soir oubliait l'argent que le livreur a en poche.
+            parcel.montant_encaisse_livreur = Money(self._frais_percus_au_refus(parcel, dto))
+            parcel.montant_encaisse_vendeur = Money.zero()
 
         # Persist updated parcel
         saved = self.repo.save(parcel)

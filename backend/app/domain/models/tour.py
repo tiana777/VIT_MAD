@@ -47,6 +47,10 @@ class Tour:
                 ParcelStatus.SOUS_TRAITE,
             ]:
                 total += p.courier_due_amount
+            elif p.status == ParcelStatus.ANNULE_RETOUR and p.montant_encaisse_livreur is not None:
+                # Refus : le livreur rend au quai les frais qu'il a pu percevoir (jamais la marchandise).
+                if (p.encaissement_lieu or "LIVREUR") != "SIEGE":
+                    total += p.montant_encaisse_livreur
         self.theoretical_total = total
         return total
 

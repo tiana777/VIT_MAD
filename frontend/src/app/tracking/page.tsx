@@ -1225,6 +1225,9 @@ export default function TrackingPage() {
         }
 
         payload.incident_reason = `${baseReason}${feeNote}`;
+        // Montant chiffré : c'est lui que la décharge du soir réclame au livreur.
+        payload.montant_encaisse_livreur =
+          cancelFeeOption === "FRAIS_ENCAISSES" ? Math.min(Number(cancelCollectedFee) || 0, expectedFee) : 0;
       } else if (activeModal === "OUTSOURCE") {
         if (!partnerName.trim()) throw new Error("Choisissez la coopérative de transport.");
         payload.status = "SOUS_TRAITE";
