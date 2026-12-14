@@ -441,6 +441,10 @@ class TourUseCases:
         for po in reported_orms:
             old_statut = po.statut
             po.statut = ParcelStatus.EN_DEPOT.value
+            # Comme « Remis au bureau » : de retour en stock, le colis n'appartient plus au livreur
+            # ni à la tournée clôturée (sinon il restait affiché sous le livreur, EN_DEPOT).
+            po.livreur_id = None
+            po.tournee_id = None
             self._historiser(
                 po.id, old_statut, ParcelStatus.EN_DEPOT.value,
                 f"Retour au Hub Central et réintégration en stock (Clôture tournée #{tour.id})",
