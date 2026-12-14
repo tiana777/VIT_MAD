@@ -31,12 +31,18 @@ Options utiles :
 | `--api-url URL` | Force l'URL de l'API dans le frontend. Déconseillé : sans cette option, chaque poste joint l'API à l'adresse qu'il a tapée (port 8000). Ne jamais mettre `localhost` : les autres postes échoueraient (« Failed to fetch »). |
 | `--sans-pare-feu` | Ne crée pas les règles de pare-feu Windows (ports 3000 et 8000) |
 | `--sans-frontend` | N'installe pas ni ne compile le frontend |
-| `--reinitialiser` | Autorise la **suppression** d'une base déjà remplie. Demande de retaper le nom de la base. |
 
 ## Ce que l'installation ne fait jamais sans votre accord
 
-- Elle **n'efface jamais** une base qui contient déjà des tables. Si la base existe, elle s'arrête avec un message et ne touche à rien.
-- Pour recréer une base existante, il faut `--reinitialiser` **et** retaper le nom exact de la base. Toutes ses données sont alors perdues.
+- Elle **n'efface jamais** une base qui contient déjà des tables, et ne la recharge pas : aucune réinitialisation n'est possible.
+- Base déjà remplie = **mise à jour** (relancer `installer.bat` après une nouvelle version) :
+  1. **sauvegarde complète** de la base avec `pg_dump`, dans `installation_production\sauvegardes\<base>_avant_mise_a_jour_<date>.dump`, vérifiée avec `pg_restore --list`. Si la sauvegarde échoue, **rien n'est modifié** ;
+  2. ajout des **tables et colonnes manquantes** seulement (rien n'est supprimé ni modifié) ;
+  3. contrôle : chaque table doit garder **exactement** son nombre de lignes, sinon l'installation s'arrête.
+- Les comptes et mots de passe existants sont conservés : `identifiants_initiaux.txt` n'est écrit qu'à la première installation.
+- Restaurer une sauvegarde (base arrêtée, en cas de besoin) :
+  `pg_restore -U postgres -d tms_express_prod --clean --if-exists "installation_production\sauvegardes\<fichier>.dump"`
+- Les sauvegardes contiennent toutes les données : conservez-les en lieu sûr (elles ne sont pas versionnées).
 
 ## Après l'installation
 

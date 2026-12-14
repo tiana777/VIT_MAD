@@ -6,7 +6,9 @@ Ce qui est fait, dans l'ordre :
   3. backend\\.env : DATABASE_URL, SECRET_KEY générée (conservée si elle existe), CORS_ORIGINS
      (localhost + IP locales détectées + --host + origines déjà présentes).
   4. Base PostgreSQL neuve + schéma + données de départ (installation_production\\donnees).
-     Une base déjà remplie n'est JAMAIS effacée sans --reinitialiser ET confirmation par retape du nom.
+     Une base déjà remplie n'est JAMAIS effacée : elle est sauvegardée (pg_dump, dossier
+     installation_production\\sauvegardes), puis mise à jour (tables et colonnes manquantes ajoutées),
+     sans modifier les données enregistrées.
   5. Frontend : frontend\\.env.local (sans URL d'API figée, sauf --api-url), npm ci, npm run build (sauf --sans-frontend).
   6. Pare-feu Windows : ports 3000 et 8000 ouverts en réseau privé/domaine (sauf --sans-pare-feu).
 
@@ -142,25 +144,14 @@ def ecrire_env_backend(db_url: str, hotes: list[str]) -> None:
     print(f"   [OK] {env_path} écrit.")
 
 
-def confirmer_reinitialisation(nom_base: str) -> None:
-    print(
-        f"\n   ⚠️  --reinitialiser : la base '{nom_base}' sera SUPPRIMÉE si elle contient des données."
-    )
-    saisie = input(f"   Pour confirmer, retapez exactement le nom de la base ({nom_base}) : ").strip()
-    if saisie != nom_base:
-        raise SystemExit("Confirmation incorrecte : aucune modification effectuée.")
-
-
-def charger_base(db_url: str, reinitialiser: bool) -> None:
-    etape("4. Base PostgreSQL, schéma et données de départ")
+def charger_base(db_url: str) -> None:
+    etape("4. Base PostgreSQL : création, ou sauvegarde puis mise à jour (données conservées)")
     env = os.environ.copy()
     env["DATABASE_URL"] = db_url
     env["PYTHONPATH"] = str(ROOT)
     env["PYTHONIOENCODING"] = "utf-8"
     cmd = [str(VENV_PY), "-W", "ignore", str(ROOT / "installation_production" / "outils" / "charger_donnees.py"),
            "--identifiants", str(IDENTIFIANTS)]
-    if reinitialiser:
-        cmd.append("--reinitialiser")
     lancer(cmd, cwd=str(ROOT), env=env)
 
 
@@ -321,8 +312,6 @@ def main() -> None:
     parser.add_argument("--api-url", default="",
                         help="Force l'URL de l'API dans le frontend (déconseillé : détectée par chaque poste)")
     parser.add_argument("--sans-pare-feu", action="store_true", help="Ne pas créer les règles de pare-feu")
-    parser.add_argument("--reinitialiser", action="store_true",
-                        help="Autorise la suppression d'une base existante (confirmation demandée)")
     parser.add_argument("--sans-frontend", action="store_true")
     args = parser.parse_args()
 
@@ -346,9 +335,7 @@ def main() -> None:
     verifier_prerequis(not args.sans_frontend, args.db_host, args.db_port)
     preparer_venv()
     ecrire_env_backend(db_url, hotes)
-    if args.reinitialiser:
-        confirmer_reinitialisation(args.db_name)
-    charger_base(db_url, args.reinitialiser)
+    charger_base(db_url)
     if not args.sans_frontend:
         configurer_frontend(args.api_url.strip() or None)
     if not args.sans_pare_feu:

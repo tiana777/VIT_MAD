@@ -1,30 +1,38 @@
-"""Crée la base de production (si besoin), son schéma, et charge les données de départ.
+"""Crée la base de production, ou met à jour une base existante sans toucher à ses données.
 
 Appelé par installer.py avec la variable d'environnement DATABASE_URL (et non lancé à la main).
 
-- Crée la base si elle n'existe pas.
-- Si la base existe et contient déjà des tables : refuse, sauf --reinitialiser
-  (la base est alors supprimée puis recréée : l'installeur demande de retaper son nom).
-- Charge les données de donnees/*.json (axes, zones, livreurs, partenaires, expéditeurs,
-  paramètres, comptes du personnel).
-- Crée chaque compte du personnel avec un mot de passe généré aléatoirement, écrit une
-  seule fois dans le fichier d'identifiants (à conserver puis à supprimer).
+Base absente ou vide (première installation) :
+- crée la base et son schéma, charge les données de donnees/*.json (axes, zones, livreurs,
+  partenaires, expéditeurs, paramètres, comptes du personnel) ;
+- crée chaque compte avec un mot de passe généré, écrit une seule fois dans le fichier d'identifiants.
+
+Base déjà remplie (mise à jour) — elle n'est JAMAIS supprimée ni rechargée :
+1. sauvegarde complète avec pg_dump dans installation_production/sauvegardes (vérifiée par
+   pg_restore --list) ; si la sauvegarde échoue, rien n'est modifié ;
+2. ajout des tables et des colonnes manquantes (ADD COLUMN IF NOT EXISTS), rien d'autre ;
+3. contrôle : chaque table garde exactement son nombre de lignes, sinon arrêt avec erreur.
 """
 
 import argparse
+import glob
 import json
 import os
 import secrets
+import shutil
+import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy import create_engine, inspect, text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 
 DONNEES = ROOT / "installation_production" / "donnees"
+SAUVEGARDES = ROOT / "installation_production" / "sauvegardes"
 
 # Ordre de chargement : les tables référencées avant les tables qui les référencent
 ORDRE = [
@@ -41,45 +49,136 @@ ORDRE = [
 ]
 
 
-def _creer_ou_reinitialiser_base(database_url: str, reinitialiser: bool) -> None:
+def _etat_base(database_url: str) -> str:
+    """« absente », « vide » ou « remplie » (au moins une table dans le schéma public)."""
     url = make_url(database_url)
-    nom_base = url.database
     maintenance = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with maintenance.connect() as conn:
-        existe = conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": nom_base}).scalar()
-        if existe:
-            cible = create_engine(database_url)
-            with cible.connect() as c2:
-                nb_tables = c2.execute(text(
-                    "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
-                )).scalar()
-            cible.dispose()
-            if nb_tables and not reinitialiser:
-                raise SystemExit(
-                    f"ERREUR : la base '{nom_base}' existe déjà et contient {nb_tables} table(s). "
-                    "Aucune donnée n'a été touchée. Choisissez un autre nom de base, "
-                    "ou relancez avec --reinitialiser pour la recréer (toutes ses données seront perdues)."
-                )
-            if nb_tables:
-                conn.execute(text(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = :n AND pid <> pg_backend_pid()"
-                ), {"n": nom_base})
-                conn.execute(text(f'DROP DATABASE "{nom_base}"'))
-                print(f"   ✓ Ancienne base '{nom_base}' supprimée (réinitialisation confirmée).")
-                existe = None
+        existe = conn.execute(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": url.database}).scalar()
         if not existe:
-            conn.execute(text(f'CREATE DATABASE "{nom_base}" ENCODING \'UTF8\''))
-            print(f"   ✓ Base '{nom_base}' créée.")
+            conn.execute(text(f'CREATE DATABASE "{url.database}" ENCODING \'UTF8\''))
+            print(f"   ✓ Base '{url.database}' créée.")
     maintenance.dispose()
+    if not existe:
+        return "absente"
+    cible = create_engine(database_url)
+    with cible.connect() as conn:
+        nb_tables = conn.execute(text(
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
+        )).scalar()
+    cible.dispose()
+    return "remplie" if nb_tables else "vide"
 
 
-def charger(database_url: str, identifiants: Path, reinitialiser: bool) -> dict:
+def _outil_postgres(nom: str) -> str:
+    """pg_dump / pg_restore : dans le PATH, sinon la version la plus récente de PostgreSQL installée."""
+    trouve = shutil.which(nom)
+    if trouve:
+        return trouve
+    candidats = glob.glob(rf"C:\Program Files\PostgreSQL\*\bin\{nom}.exe")
+    candidats.sort(key=lambda c: int(Path(c).parents[1].name) if Path(c).parents[1].name.isdigit() else 0)
+    if not candidats:
+        raise SystemExit(
+            f"ERREUR : '{nom}' introuvable (outils PostgreSQL). La sauvegarde est impossible : "
+            "aucune modification effectuée. Ajoutez le dossier bin de PostgreSQL au PATH puis relancez."
+        )
+    return candidats[-1]
+
+
+def sauvegarder(database_url: str) -> Path:
+    """Sauvegarde complète (format custom de pg_dump), vérifiée avant toute modification."""
+    url = make_url(database_url)
+    SAUVEGARDES.mkdir(parents=True, exist_ok=True)
+    fichier = SAUVEGARDES / f"{url.database}_avant_mise_a_jour_{datetime.now():%Y-%m-%d_%H%M%S}.dump"
+    env = os.environ.copy()
+    env["PGPASSWORD"] = url.password or ""
+    cmd = [_outil_postgres("pg_dump"), "-Fc", "-h", url.host or "localhost", "-p", str(url.port or 5432),
+           "-U", url.username or "postgres", "-d", url.database, "-f", str(fichier)]
+    res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if res.returncode != 0 or not fichier.exists() or fichier.stat().st_size == 0:
+        raise SystemExit(f"ERREUR : sauvegarde échouée, aucune modification effectuée.\n{res.stderr}")
+    controle = subprocess.run([_outil_postgres("pg_restore"), "--list", str(fichier)],
+                              capture_output=True, text=True)
+    if controle.returncode != 0 or "TABLE DATA" not in controle.stdout:
+        raise SystemExit(f"ERREUR : la sauvegarde {fichier} est illisible, aucune modification effectuée.")
+    print(f"   ✓ Sauvegarde : {fichier} ({fichier.stat().st_size // 1024} Ko, vérifiée)")
+    return fichier
+
+
+def _compter_lignes(engine) -> dict:
+    with engine.connect() as conn:
+        tables = [t for (t,) in conn.execute(text(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema='public' AND table_type='BASE TABLE'"
+        ))]
+        return {t: conn.execute(text(f'SELECT count(*) FROM "{t}"')).scalar() for t in tables}
+
+
+def _defaut_sql(colonne):
+    """Valeur par défaut SQL d'une colonne du modèle (server_default, sinon défaut Python simple)."""
+    if colonne.server_default is not None and hasattr(colonne.server_default, "arg"):
+        arg = colonne.server_default.arg
+        return arg.text if hasattr(arg, "text") else "'" + str(arg).replace("'", "''") + "'"
+    if colonne.default is not None and getattr(colonne.default, "is_scalar", False):
+        v = colonne.default.arg
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, (int, float)):
+            return str(v)
+        if isinstance(v, str):
+            return "'" + v.replace("'", "''") + "'"
+    return None
+
+
+def mettre_a_jour(database_url: str) -> None:
+    """Ajoute tables et colonnes manquantes ; ne supprime, ne modifie et ne recharge aucune donnée."""
+    from backend.app.infrastructure.database.connection import Base
+    from backend.app.infrastructure.persistence import models  # noqa: F401  (enregistre toutes les tables)
+
+    sauvegarder(database_url)
+    engine = create_engine(database_url, pool_pre_ping=True)
+    avant = _compter_lignes(engine)
+
+    inspecteur = inspect(engine)
+    tables_avant = set(inspecteur.get_table_names())
+    Base.metadata.create_all(bind=engine)  # crée seulement les tables absentes
+    nouvelles = sorted(set(inspect(engine).get_table_names()) - tables_avant)
+    for t in nouvelles:
+        print(f"   ✓ Table ajoutée : {t}")
+
+    ajouts = 0
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if table.name not in tables_avant:
+                continue
+            existantes = {c["name"] for c in inspecteur.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in existantes:
+                    continue
+                defaut = _defaut_sql(col)
+                sql = f'ALTER TABLE "{table.name}" ADD COLUMN IF NOT EXISTS "{col.name}" {col.type.compile(dialect=engine.dialect)}'
+                if defaut is not None:
+                    sql += f" DEFAULT {defaut}"
+                    if not col.nullable:
+                        sql += " NOT NULL"
+                conn.execute(text(sql))
+                ajouts += 1
+                print(f"   ✓ Colonne ajoutée : {table.name}.{col.name}")
+    if not nouvelles and not ajouts:
+        print("   ✓ Schéma déjà à jour : aucune modification.")
+
+    apres = _compter_lignes(engine)
+    engine.dispose()
+    pertes = {t: (n, apres.get(t)) for t, n in avant.items() if apres.get(t) != n}
+    if pertes:
+        raise SystemExit(f"ERREUR : nombre de lignes modifié {pertes}. Restaurez la sauvegarde ci-dessus.")
+    print(f"   ✓ Données intactes : {len(avant)} tables, {sum(avant.values())} lignes, identiques avant/après.")
+
+
+def charger(database_url: str, identifiants: Path) -> dict:
     from backend.app.infrastructure.database.connection import Base
     from backend.app.infrastructure.persistence import models  # noqa: F401  (enregistre toutes les tables)
     from backend.app.infrastructure.security.auth import hash_password
-
-    _creer_ou_reinitialiser_base(database_url, reinitialiser)
 
     engine = create_engine(database_url, pool_pre_ping=True)
     Base.metadata.create_all(bind=engine)
@@ -129,12 +228,15 @@ def charger(database_url: str, identifiants: Path, reinitialiser: bool) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--identifiants", required=True, type=Path)
-    parser.add_argument("--reinitialiser", action="store_true")
     args = parser.parse_args()
 
     url = os.environ.get("DATABASE_URL", "")
     if not url:
         raise SystemExit("DATABASE_URL absent de l'environnement.")
-    bilan = charger(url, args.identifiants, args.reinitialiser)
+    if _etat_base(url) == "remplie":
+        print("   Base existante : MISE À JOUR (sauvegarde, puis ajout du manquant ; données conservées).")
+        mettre_a_jour(url)
+        raise SystemExit(0)
+    bilan = charger(url, args.identifiants)
     for nom in ORDRE:
         print(f"   • {nom:24} {bilan[nom]:>5} ligne(s)")
