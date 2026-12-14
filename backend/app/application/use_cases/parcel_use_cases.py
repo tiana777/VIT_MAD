@@ -132,6 +132,7 @@ class ParcelUseCases:
             vehicle_plate=p.vehicle_plate,
             encaissement_lieu=p.encaissement_lieu or "LIVREUR",
             frais_prepayes_vendeur=bool(getattr(p, "frais_prepayes_vendeur", False)),
+            frais_chez_vendeur=bool(getattr(p, "frais_chez_vendeur", False)),
             note_pointage=self._pointage_fields(p)[0],
             en_attente=self._pointage_fields(p)[1],
             repartition_vendeur=p.repartition_vendeur,
@@ -612,6 +613,8 @@ class ParcelUseCases:
         if dto.encaissement_lieu:
             parcel.encaissement_lieu = dto.encaissement_lieu
         if dto.frais_prepayes_vendeur is not None:
+            if dto.frais_prepayes_vendeur != parcel.frais_prepayes_vendeur:
+                parcel.frais_chez_vendeur = False
             parcel.frais_prepayes_vendeur = dto.frais_prepayes_vendeur
         if dto.repartition_vendeur:
             parcel.repartition_vendeur = dto.repartition_vendeur
@@ -761,6 +764,8 @@ class ParcelUseCases:
             notes.append(f"Lieu d'encaissement : {encaissement_lieu}")
         if frais_prepayes_vendeur is not None and frais_prepayes_vendeur != parcel.frais_prepayes_vendeur:
             parcel.frais_prepayes_vendeur = frais_prepayes_vendeur
+            # « Prépayés au vendeur » : la boutique garde les frais, ils sont retenus au reversement.
+            parcel.frais_chez_vendeur = bool(frais_prepayes_vendeur)
             notes.append("Frais de livraison prépayés au vendeur (déduits au reversement)" if frais_prepayes_vendeur else "Frais de livraison à encaisser par le livreur")
         if recipient_phone:
             validated_phone = PhoneNumber(recipient_phone)
@@ -856,6 +861,7 @@ class ParcelUseCases:
         encaissement_lieu: Optional[str] = None,
         frais_prepayes_vendeur: Optional[bool] = None,
         axis: Optional[str] = None,
+        frais_chez_vendeur: Optional[bool] = None,
         user_id: Optional[int] = None,
         user_nom: Optional[str] = None,
         user_role: Optional[str] = None,
@@ -906,6 +912,15 @@ class ParcelUseCases:
         if frais_prepayes_vendeur is not None and frais_prepayes_vendeur != parcel.frais_prepayes_vendeur:
             notes.append(f"Frais prépayés vendeur : {parcel.frais_prepayes_vendeur} ➔ {frais_prepayes_vendeur}")
             parcel.frais_prepayes_vendeur = frais_prepayes_vendeur
+            parcel.frais_chez_vendeur = False  # par défaut : frais payés à TMS
+        if frais_chez_vendeur is not None:
+            nouveau = bool(frais_chez_vendeur) and parcel.frais_prepayes_vendeur
+            if nouveau != parcel.frais_chez_vendeur:
+                notes.append(
+                    "Frais gardés par la boutique (retenus au reversement)" if nouveau
+                    else "Frais prépayés à TMS (rien à retenir au reversement)"
+                )
+                parcel.frais_chez_vendeur = nouveau
         if axis:
             nouvel_axe = LogisticAxis(axis)
             if nouvel_axe != parcel.axis:

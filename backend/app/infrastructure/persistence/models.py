@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     Index,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import relationship
 from backend.app.infrastructure.database.connection import Base
@@ -241,6 +242,9 @@ class ParcelORM(Base):
     vehicle_plate = Column(String(50), nullable=True)
     encaissement_lieu = Column(String(30), default="LIVREUR", nullable=True)
     frais_prepayes_vendeur = Column(Boolean, default=False, nullable=False)
+    # True : les frais ont été encaissés par la boutique (client qui a tout payé au cybermarchand) ;
+    # TMS ne les a jamais reçus, ils sont retenus sur le reversement. False : prépayés à TMS.
+    frais_chez_vendeur = Column(Boolean, default=False, nullable=False, server_default=text("false"))
     repartition_vendeur = Column(String(40), nullable=True)
     montant_encaisse_livreur = Column(Float, nullable=True)
     montant_encaisse_vendeur = Column(Float, nullable=True)

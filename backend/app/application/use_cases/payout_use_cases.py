@@ -66,7 +66,10 @@ class PayoutUseCases:
         else:
             courier_merchandise, courier_fee = merchandise, effective_fee
 
-        if bool(getattr(parcel, "frais_prepayes_vendeur", False)):
+        if bool(getattr(parcel, "frais_prepayes_vendeur", False)) and not bool(
+            getattr(parcel, "frais_chez_vendeur", False)
+        ):
+            # Frais prépayés à TMS par l'expéditeur : déjà payés, rien à retenir.
             fee_to_recover = 0
         else:
             # Frais déjà perçus par TMS (livreur ou quai) : rien à récupérer sur l'expéditeur
@@ -96,7 +99,11 @@ class PayoutUseCases:
         import re
 
         notes = f"{getattr(parcel, 'motif_incident', None) or ''} | {getattr(parcel, 'observation', None) or ''}"
-        total_fee = 0 if bool(getattr(parcel, "frais_prepayes_vendeur", False)) else int(parcel.frais_livraison or 0)
+        # Frais prépayés à TMS : rien à récupérer. Frais gardés par la boutique : à récupérer.
+        prepayes_a_tms = bool(getattr(parcel, "frais_prepayes_vendeur", False)) and not bool(
+            getattr(parcel, "frais_chez_vendeur", False)
+        )
+        total_fee = 0 if prepayes_a_tms else int(parcel.frais_livraison or 0)
         m = re.search(r"Frais encaissés par le livreur\s*[:=]\s*([\d\s  ,.]+)\s*Ar", notes, re.IGNORECASE)
         collected = int(float(re.sub(r"[\s  ]", "", m.group(1)).replace(",", "."))) if m else 0
         has_fee_to_claim = "Frais à réclamer chez l'expéditeur" in notes or (not collected and total_fee > 0)
@@ -125,6 +132,7 @@ class PayoutUseCases:
             status=parcel.statut,
             reception_date=parcel.date_reception,
             frais_prepayes_vendeur=bool(getattr(parcel, "frais_prepayes_vendeur", False)),
+            frais_chez_vendeur=bool(getattr(parcel, "frais_chez_vendeur", False)),
             **breakdown,
         )
 

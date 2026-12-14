@@ -89,3 +89,21 @@ test("colis sans frais de livraison : rien à récupérer", () => {
   assert.equal(r.feeToRecover, 0);
   assert.equal(r.netToVendor, 0);
 });
+
+test("frais gardés par la boutique (tout payé au cybermarchand) : retenus au reversement", () => {
+  const livre = calculateVendorPayoutBreakdown({
+    status: "LIVRE_ENCAISSE",
+    merchandise_amount: 0,
+    delivery_fee: 4500,
+    total_to_collect: 0,
+    frais_prepayes_vendeur: true,
+    frais_chez_vendeur: true,
+  });
+  assert.equal(livre.feeToRecover, 4500);
+  assert.equal(livre.netToVendor, -4500);
+
+  const refuse = calculateVendorPayoutBreakdown(
+    colisRefuse({ frais_prepayes_vendeur: true, frais_chez_vendeur: true, incident_reason: "Refus client" })
+  );
+  assert.equal(refuse.feeToRecover, FRAIS);
+});

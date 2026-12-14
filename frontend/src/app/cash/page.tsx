@@ -2965,7 +2965,9 @@ return (
                                     </div>
                                     <div className="text-[10px] text-slate-500">
                                       Répartition frais : {p.frais_prepayes_vendeur
-                                        ? "Prépayés par l'expéditeur (hors encaissement client)"
+                                        ? (p.frais_chez_vendeur
+                                          ? "Gardés par la boutique (retenus au reversement)"
+                                          : "Prépayés à TMS par l'expéditeur (hors encaissement client)")
                                         : collectionSourceSummary(
                                           collectionSplit.courierFee,
                                           collectionSplit.vendorFee,
@@ -3175,7 +3177,7 @@ return (
                                       collectionSplit.siegeMerchandise,
                                     )}</div>
                                     <div>Frais : {p.frais_prepayes_vendeur
-                                      ? "prépayés par l'expéditeur"
+                                      ? (p.frais_chez_vendeur ? "gardés par la boutique" : "prépayés à TMS par l'expéditeur")
                                       : collectionSourceSummary(
                                         collectionSplit.courierFee,
                                         collectionSplit.vendorFee,
@@ -3189,7 +3191,7 @@ return (
                                     {formatMGA(p.delivery_fee)}
                                     {p.frais_prepayes_vendeur && (
                                       <span className="block text-[9px] font-sans font-bold text-amber-700">
-                                        Prépayés vendeur (déduits)
+                                        {p.frais_chez_vendeur ? "Gardés par la boutique (déduits)" : "Déjà payés à TMS"}
                                       </span>
                                     )}
                                   </td>

@@ -1168,7 +1168,7 @@ export default function CRMVendorsPage() {
                               </span>
                               {p.frais_prepayes_vendeur && (
                                 <span className="block text-[9px] leading-tight font-sans font-bold text-amber-700">
-                                  Prépayés vendeur (déduits)
+                                  {p.frais_chez_vendeur ? "Gardés par la boutique (déduits)" : "Déjà payés à TMS"}
                                 </span>
                               )}
                             </td>

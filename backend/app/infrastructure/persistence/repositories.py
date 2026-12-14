@@ -69,6 +69,7 @@ class PostgresParcelRepository(IParcelRepository):
             vehicle_plate=orm.vehicle_plate,
             encaissement_lieu=getattr(orm, "encaissement_lieu", "LIVREUR") or "LIVREUR",
             frais_prepayes_vendeur=bool(getattr(orm, "frais_prepayes_vendeur", False)),
+            frais_chez_vendeur=bool(getattr(orm, "frais_chez_vendeur", False)),
             repartition_vendeur=getattr(orm, "repartition_vendeur", None),
             montant_encaisse_livreur=Money(orm.montant_encaisse_livreur) if getattr(orm, "montant_encaisse_livreur", None) is not None else None,
             montant_encaisse_vendeur=Money(orm.montant_encaisse_vendeur) if getattr(orm, "montant_encaisse_vendeur", None) is not None else None,
@@ -123,6 +124,7 @@ class PostgresParcelRepository(IParcelRepository):
             vehicle_plate=domain.vehicle_plate,
             encaissement_lieu=domain.encaissement_lieu,
             frais_prepayes_vendeur=domain.frais_prepayes_vendeur,
+            frais_chez_vendeur=domain.frais_chez_vendeur,
             repartition_vendeur=domain.repartition_vendeur,
             montant_encaisse_livreur=float(domain.montant_encaisse_livreur.amount) if domain.montant_encaisse_livreur else None,
             montant_encaisse_vendeur=float(domain.montant_encaisse_vendeur.amount) if domain.montant_encaisse_vendeur else None,
@@ -175,6 +177,7 @@ class PostgresParcelRepository(IParcelRepository):
                 orm.vehicle_plate = parcel.vehicle_plate
                 orm.encaissement_lieu = parcel.encaissement_lieu
                 orm.frais_prepayes_vendeur = parcel.frais_prepayes_vendeur
+                orm.frais_chez_vendeur = parcel.frais_chez_vendeur
                 orm.repartition_vendeur = parcel.repartition_vendeur
                 orm.montant_encaisse_livreur = float(parcel.montant_encaisse_livreur.amount) if parcel.montant_encaisse_livreur else None
                 orm.montant_encaisse_vendeur = float(parcel.montant_encaisse_vendeur.amount) if parcel.montant_encaisse_vendeur else None

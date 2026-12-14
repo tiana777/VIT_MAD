@@ -168,6 +168,7 @@ def admin_edit_parcel(
             delivery_fee=dto.delivery_fee,
             encaissement_lieu=dto.encaissement_lieu,
             frais_prepayes_vendeur=dto.frais_prepayes_vendeur,
+            frais_chez_vendeur=dto.frais_chez_vendeur,
             axis=dto.axis,
             user_id=current_user.id,
             user_nom=current_user.nom_complet,

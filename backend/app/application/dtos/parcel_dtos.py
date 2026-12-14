@@ -53,6 +53,8 @@ class AdminEditParcelDTO(BaseModel):
     delivery_fee: Optional[int] = None
     encaissement_lieu: Optional[str] = None
     frais_prepayes_vendeur: Optional[bool] = None
+    # Avec frais_prepayes_vendeur=True : False = payés à TMS, True = gardés par la boutique.
+    frais_chez_vendeur: Optional[bool] = None
     axis: Optional[str] = None
 
 
@@ -173,6 +175,7 @@ class ParcelResponseDTO(BaseModel):
     vehicle_plate: Optional[str] = None
     encaissement_lieu: Optional[str] = None
     frais_prepayes_vendeur: Optional[bool] = None
+    frais_chez_vendeur: bool = False
     repartition_vendeur: Optional[str] = None
     montant_encaisse_livreur: Optional[float] = None
     montant_encaisse_vendeur: Optional[float] = None

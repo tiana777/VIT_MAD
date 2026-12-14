@@ -31,6 +31,37 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+
+@app.on_event("startup")
+def assurer_colonne_frais_chez_vendeur() -> None:
+    """Ajoute colis.frais_chez_vendeur si elle manque (l'installateur ne lance pas de migration).
+
+    Ne supprime ni ne modifie aucune donnée existante, sauf à la toute première création :
+    les colis déjà marqués « Tout payé au cybermarchand » ou « frais payés au vendeur » sont repris.
+    """
+    from sqlalchemy import text as sql
+    from backend.app.infrastructure.database.connection import engine
+
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as conn:
+        existe = conn.execute(sql(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'colis' AND column_name = 'frais_chez_vendeur'"
+        )).first()
+        if existe:
+            return
+        conn.execute(sql(
+            "ALTER TABLE colis ADD COLUMN IF NOT EXISTS frais_chez_vendeur BOOLEAN NOT NULL DEFAULT FALSE"
+        ))
+        conn.execute(sql(
+            "UPDATE colis SET frais_chez_vendeur = TRUE WHERE frais_prepayes_vendeur = TRUE AND ("
+            "observation ILIKE '%Paiement intégral au cybermarchand%' "
+            "OR observation ILIKE '%payés d''avance au vendeur%')"
+        ))
+
+
 # Mount REST Routers
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(parcel_router, prefix=settings.API_V1_STR)

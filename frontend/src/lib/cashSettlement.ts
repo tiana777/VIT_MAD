@@ -5,6 +5,8 @@ export interface CashCollectionParcel {
   status: string;
   encaissement_lieu?: string | null;
   frais_prepayes_vendeur?: boolean;
+  /** Frais gardés par la boutique (client qui a tout payé au cybermarchand) : retenus au reversement. */
+  frais_chez_vendeur?: boolean;
   repartition_vendeur?: string | null;
   montant_encaisse_livreur?: number | null;
   montant_encaisse_vendeur?: number | null;
@@ -212,7 +214,8 @@ export function calculateVendorPayoutBreakdown(
     const collectedFee = collectedFeeMatch ? Number(collectedFeeMatch[1].replace(/\s/g, "").replace(",", ".")) : 0;
     
     const hasFeeToClaim = obs.includes("Frais à réclamer chez l'expéditeur") || (!collectedFee && (parcel.delivery_fee || 0) > 0);
-    const totalFee = parcel.frais_prepayes_vendeur ? 0 : Math.max(0, parcel.delivery_fee || 0);
+    const prepayesATms = parcel.frais_prepayes_vendeur && !parcel.frais_chez_vendeur;
+    const totalFee = prepayesATms ? 0 : Math.max(0, parcel.delivery_fee || 0);
     const feeToRecover = hasFeeToClaim ? Math.max(0, totalFee - collectedFee) : 0;
 
     return {
@@ -240,7 +243,8 @@ export function calculateVendorPayoutBreakdown(
   // Décision métier (13/12/2026) : les frais déjà payés par le client à TMS ne sont PAS déduits
   // du reversement ; seuls les frais non perçus sont récupérés chez l'expéditeur.
   // Le fret payé en gare (province) n'entre pas dans le reversement (décision du 13/12/2026)
-  const feeToRecover = parcel.frais_prepayes_vendeur
+  // Frais prépayés à TMS : rien à retenir. Frais gardés par la boutique : retenus sur son reversement.
+  const feeToRecover = parcel.frais_prepayes_vendeur && !parcel.frais_chez_vendeur
     ? 0
     : Math.max(0, (parcel.delivery_fee || 0) - tmsFeeRecu);
   const merchandiseToReverse = Math.max(0, merchandiseAmount - split.vendorMerchandise);

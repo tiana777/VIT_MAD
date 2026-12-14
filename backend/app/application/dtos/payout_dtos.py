@@ -22,6 +22,7 @@ class PayoutParcelSummaryDTO(BaseModel):
     status: str
     reception_date: str
     frais_prepayes_vendeur: bool = False
+    frais_chez_vendeur: bool = False
     merchandise_to_reverse: int = 0
     fee_to_recover: int = 0
     net_to_vendor: int = 0

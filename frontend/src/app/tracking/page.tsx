@@ -126,6 +126,7 @@ interface Parcel {
   observation?: string;
   encaissement_lieu?: string;
   frais_prepayes_vendeur?: boolean;
+  frais_chez_vendeur?: boolean;
   note_pointage?: string | null;
   en_attente?: boolean;
   repartition_vendeur?: string | null;
@@ -711,7 +712,8 @@ export default function TrackingPage() {
     merchandise_amount: String(p.merchandise_amount ?? 0),
     delivery_fee: String(p.delivery_fee ?? 0),
     encaissement_lieu: p.encaissement_lieu || "LIVREUR",
-    frais_prepayes_vendeur: p.frais_prepayes_vendeur ? "oui" : "non",
+    // non = le client paie les frais ; tms = prépayés à TMS ; boutique = gardés par la boutique (retenus au reversement)
+    frais_prepayes_vendeur: !p.frais_prepayes_vendeur ? "non" : p.frais_chez_vendeur ? "boutique" : "tms",
     axis: p.axis || "",
     gare: "",
   });
@@ -727,7 +729,10 @@ export default function TrackingPage() {
       if (k === "gare") return;
       if (adminEdit.form[k] !== base[k]) {
         if (k === "merchandise_amount" || k === "delivery_fee") payload[k] = Number(adminEdit.form[k]);
-        else if (k === "frais_prepayes_vendeur") payload[k] = adminEdit.form[k] === "oui";
+        else if (k === "frais_prepayes_vendeur") {
+          payload.frais_prepayes_vendeur = adminEdit.form[k] !== "non";
+          payload.frais_chez_vendeur = adminEdit.form[k] === "boutique";
+        }
         else payload[k] = adminEdit.form[k];
       }
     });
@@ -830,14 +835,15 @@ export default function TrackingPage() {
             </select>
           </label>
           <label className="block text-xs font-bold text-slate-700">
-            Frais prépayés vendeur
+            Frais de livraison
             <select
               value={f.frais_prepayes_vendeur}
               onChange={(e) => set("frais_prepayes_vendeur", e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
             >
-              <option value="non">Non</option>
-              <option value="oui">Oui</option>
+              <option value="non">Payés par le client</option>
+              <option value="tms">Prépayés à TMS par l&apos;expéditeur</option>
+              <option value="boutique">Gardés par la boutique (retenus au reversement)</option>
             </select>
           </label>
           <label className="block text-xs font-bold text-slate-700">
@@ -2329,7 +2335,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             Province : 0 Ar à percevoir
                           </span>
                           <span className="text-[10px] text-indigo-700 font-semibold mt-0.5">
-                            Frais {parcel.frais_prepayes_vendeur ? "prépayés par" : "à récupérer chez"} l&apos;expéditeur : {(parcel.delivery_fee || 0).toLocaleString("fr-FR")} Ar
+                            Frais {parcel.frais_prepayes_vendeur && !parcel.frais_chez_vendeur ? "prépayés par" : "à récupérer chez"} l&apos;expéditeur : {(parcel.delivery_fee || 0).toLocaleString("fr-FR")} Ar
                           </span>
                         </div>
                       ) : parcel.total_to_collect === 0 ? (
@@ -2353,6 +2359,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                           </div>
                           <span className="text-[10px] text-slate-500 font-medium">
                             Marchandise : {parcel.merchandise_amount?.toLocaleString()} Ar • Port : {parcel.delivery_fee?.toLocaleString()} Ar
+                            {parcel.frais_prepayes_vendeur && (parcel.frais_chez_vendeur ? " (gardés par la boutique)" : " (prépayés à TMS)")}
                           </span>
                         </div>
                       )}
@@ -3498,7 +3505,9 @@ L'encaissement reste à faire colis par colis.`)) return;
                     ))}
                     {targetParcel.frais_prepayes_vendeur && (
                       <p className="text-[10px] text-amber-800">
-                        Les frais étant déjà payés à l'expéditeur, ils ne sont pas réclamés une seconde fois.
+                        {targetParcel.frais_chez_vendeur
+                          ? "Les frais ont été payés à la boutique : ils ne sont pas réclamés au client, ils seront retenus sur le reversement."
+                          : "Les frais ont déjà été prépayés à TMS par l'expéditeur : ils ne sont pas réclamés une seconde fois."}
                       </p>
                     )}
                   </div>

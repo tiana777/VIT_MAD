@@ -62,6 +62,7 @@ class Parcel:
     vehicle_plate: Optional[str] = None
     encaissement_lieu: Optional[str] = "LIVREUR"
     frais_prepayes_vendeur: bool = False
+    frais_chez_vendeur: bool = False
     repartition_vendeur: Optional[str] = None
     montant_encaisse_livreur: Optional[Money] = None
     montant_encaisse_vendeur: Optional[Money] = None
@@ -312,6 +313,7 @@ class Parcel:
             else:
                 prepaid_delivery_fee = self.delivery_fee.amount
                 self.frais_prepayes_vendeur = True
+                self.frais_chez_vendeur = True
                 note = (
                     f"Paiement intégral au cybermarchand {method_name}{ref_str} "
                     f"(COD initial {old_total} Ar neutralisé; frais TMS à récupérer au donneur d'ordre "
@@ -326,6 +328,7 @@ class Parcel:
             self.observation = f"{self.observation} | {note}" if self.observation else note
         elif prepaid_type in ("DELIVERY_FEE_ONLY", "FRAIS_VENDEUR"):
             self.frais_prepayes_vendeur = True
+            self.frais_chez_vendeur = True
             self.payment_method = payment_method
             note = f"Frais de livraison ({self.delivery_fee.amount} Ar) payés d'avance au vendeur {method_name}{ref_str}. Reste COD à encaisser: {self.merchandise_amount.amount} Ar. Frais déduits au reversement."
             self.observation = f"{self.observation} | {note}" if self.observation else note

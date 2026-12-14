@@ -326,6 +326,7 @@ class TestFraisPrepayesVendeur:
         p_orm.statut_reversement = "NON_REVERSE"
         p_orm.date_reception = "2026-11-26"
         p_orm.frais_prepayes_vendeur = True
+        p_orm.frais_chez_vendeur = False  # frais prépayés à TMS (réception)
 
         vendor_orm = MagicMock()
         vendor_orm.id = 10
@@ -371,6 +372,7 @@ class TestFraisPrepayesVendeur:
         p_orm.statut_reversement = "NON_REVERSE"
         p_orm.date_reception = "2026-11-26"
         p_orm.frais_prepayes_vendeur = True
+        p_orm.frais_chez_vendeur = False  # frais prépayés à TMS (réception)
 
         vendor_orm = MagicMock()
         vendor_orm.id = 10
@@ -470,3 +472,76 @@ class TestReversementFraisNonPayes:
         )
         b = PayoutUseCases._parcel_breakdown(parcel)
         assert (b["fee_to_recover"], b["net_to_vendor"]) == (6000, -6000)
+
+
+class TestFraisGardesParLaBoutique:
+    """Client qui a tout payé au cybermarchand : la boutique garde les frais TMS,
+    ils sont retenus sur son reversement. Frais prépayés à TMS à la réception : rien à retenir."""
+
+    @staticmethod
+    def _orm(**champs):
+        base = dict(
+            statut="LIVRE_ENCAISSE", montant_marchandise=0, frais_livraison=4500, type_flux="SIMPLE",
+            frais_prepayes_vendeur=True, frais_chez_vendeur=False, encaissement_lieu="LIVREUR",
+            repartition_vendeur=None, motif_incident=None, observation=None,
+        )
+        base.update(champs)
+        return SimpleNamespace(**base)
+
+    def test_tout_paye_au_cybermarchand_marque_les_frais_chez_la_boutique(self):
+        parcel = _make_parcel(merchandise=60000, fee=4500, status=ParcelStatus.EN_COURS)
+        parcel.mark_as_prepaid("ALL_TO_VENDOR", PaymentMethod.MVOLA)
+        assert parcel.frais_prepayes_vendeur is True
+        assert parcel.frais_chez_vendeur is True
+        assert parcel.total_to_collect.amount == 0
+
+    def test_frais_payes_au_vendeur_marque_les_frais_chez_la_boutique(self):
+        parcel = _make_parcel(merchandise=60000, fee=4500, status=ParcelStatus.EN_COURS)
+        parcel.mark_as_prepaid("DELIVERY_FEE_ONLY", PaymentMethod.MVOLA)
+        assert parcel.frais_chez_vendeur is True
+        assert parcel.total_to_collect.amount == 60000
+
+    def test_frais_gardes_par_la_boutique_sont_retenus(self):
+        b = PayoutUseCases._parcel_breakdown(self._orm(frais_chez_vendeur=True))
+        assert (b["merchandise_to_reverse"], b["fee_to_recover"], b["net_to_vendor"]) == (0, 4500, -4500)
+
+    def test_frais_prepayes_a_tms_ne_sont_pas_retenus(self):
+        b = PayoutUseCases._parcel_breakdown(self._orm(montant_marchandise=30000))
+        assert (b["merchandise_to_reverse"], b["fee_to_recover"], b["net_to_vendor"]) == (30000, 0, 30000)
+
+    def test_refus_frais_gardes_par_la_boutique_sont_retenus(self):
+        b = PayoutUseCases._parcel_breakdown(
+            self._orm(statut="ANNULE_RETOUR", frais_chez_vendeur=True, motif_incident="Refus client")
+        )
+        assert b["fee_to_recover"] == 4500
+
+
+class TestCorrectionAdminFraisPrepayes:
+    """La correction admin distingue : payés par le client / prépayés à TMS / gardés par la boutique."""
+
+    def _uc(self, parcel):
+        repo_mock = MagicMock()
+        repo_mock.get_by_id.return_value = parcel
+        repo_mock.save.side_effect = lambda p: p
+        uc = ParcelUseCases(MagicMock())
+        uc.repo = repo_mock
+        uc.record_history = MagicMock()
+        uc._to_response_dto = MagicMock(side_effect=lambda p, **_: p)
+        return uc
+
+    def test_admin_passe_en_frais_gardes_par_la_boutique(self):
+        parcel = _make_parcel(status=ParcelStatus.EN_DEPOT)
+        res = self._uc(parcel).admin_edit_parcel(1, frais_prepayes_vendeur=True, frais_chez_vendeur=True)
+        assert (res.frais_prepayes_vendeur, res.frais_chez_vendeur) == (True, True)
+
+    def test_admin_passe_en_prepayes_a_tms(self):
+        parcel = _make_parcel(status=ParcelStatus.EN_DEPOT)
+        parcel.frais_prepayes_vendeur, parcel.frais_chez_vendeur = True, True
+        res = self._uc(parcel).admin_edit_parcel(1, frais_prepayes_vendeur=True, frais_chez_vendeur=False)
+        assert (res.frais_prepayes_vendeur, res.frais_chez_vendeur) == (True, False)
+
+    def test_frais_payes_par_le_client_efface_la_boutique(self):
+        parcel = _make_parcel(status=ParcelStatus.EN_DEPOT)
+        parcel.frais_prepayes_vendeur, parcel.frais_chez_vendeur = True, True
+        res = self._uc(parcel).admin_edit_parcel(1, frais_prepayes_vendeur=False, frais_chez_vendeur=False)
+        assert (res.frais_prepayes_vendeur, res.frais_chez_vendeur) == (False, False)

@@ -91,6 +91,8 @@ export interface Parcel {
   vehicle_plate?: string | null;
   encaissement_lieu?: "LIVREUR" | "DIRECT_VENDEUR" | "SIEGE" | string | null;
   frais_prepayes_vendeur?: boolean;
+  /** Frais gardés par la boutique : retenus sur son reversement. */
+  frais_chez_vendeur?: boolean;
   note_pointage?: string | null;
   en_attente?: boolean;
   repartition_vendeur?: "COD_SEUL" | "FRAIS_SEUL" | "TOUT_VENDEUR" | string | null;
@@ -243,6 +245,8 @@ export interface PayoutParcelSummary {
   status: string;
   reception_date: string;
   frais_prepayes_vendeur?: boolean;
+  /** Frais gardés par la boutique : retenus sur son reversement. */
+  frais_chez_vendeur?: boolean;
   merchandise_to_reverse?: number;
   fee_to_recover?: number;
   net_to_vendor?: number;
