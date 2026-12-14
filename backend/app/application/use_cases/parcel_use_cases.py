@@ -349,7 +349,9 @@ class ParcelUseCases:
             axis_code = dto.axis.strip()
             gare_axis = get_axis_for_gare(axis_code, db=self.db)
             axis = gare_axis if gare_axis else LogisticAxis(axis_code)
-            is_manual_axis = True
+            # L'écran de réception envoie toujours l'axe, même détecté automatiquement :
+            # seul l'indicateur dit si l'agent l'a réellement choisi (badge « Manuel »).
+            is_manual_axis = bool(dto.is_manual_axis)
         else:
             detection = AxisAutoDetector.detect(dto.delivery_address, db=self.db)
             axis = detection.axis

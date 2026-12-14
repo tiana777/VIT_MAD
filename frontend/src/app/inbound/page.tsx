@@ -79,6 +79,12 @@ interface InboundRow {
   deliveryDate?: string;
 }
 
+/** Montant que le livreur encaisse chez le client (même règle que Parcel.amount_to_collect côté backend). */
+function montantDuClient(row: Pick<InboundRow, "merchandiseAmount" | "deliveryFee" | "fraisPrepayesVendeur" | "fluxType">): number {
+  const fraisPayesParClient = !row.fraisPrepayesVendeur && row.fluxType !== "PROVINCE";
+  return (Number(row.merchandiseAmount) || 0) + (fraisPayesParClient ? Number(row.deliveryFee) || 0 : 0);
+}
+
 function extractTimeRange(val: string): { start: string; end: string } {
   if (!val) return { start: "", end: "" };
   const m = val.match(/(\d{1,2})[h:](\d{2})?\s*[-–à]\s*(\d{1,2})[h:](\d{2})?/i);
@@ -922,7 +928,9 @@ export default function InboundPage() {
     (sum, r) => sum + (Number(r.deliveryFee) || 0),
     0
   );
-  const totalToCollect = totalMerchandise + totalFees;
+  // À encaisser chez le client : mêmes règles que le backend (Parcel.amount_to_collect) —
+  // frais prépayés par l'expéditeur ou colis province : le client ne paie pas les frais.
+  const totalToCollect = lignesSaisies.reduce((sum, r) => sum + montantDuClient(r), 0);
 
   const senderPhoneDetect = detectMalagasyPhone(senderPhone);
 
@@ -1523,9 +1531,7 @@ export default function InboundPage() {
             .map((idx, pos) => {
             const row = rows[idx];
             const phoneDetect = detectMalagasyPhone(row.recipientPhone);
-            const rowTotal =
-              (Number(row.merchandiseAmount) || 0) +
-              (row.fraisPrepayesVendeur ? 0 : (Number(row.deliveryFee) || 0));
+            const rowTotal = montantDuClient(row);
 
             return (
               <div
