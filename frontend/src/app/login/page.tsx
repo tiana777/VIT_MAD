@@ -151,7 +151,9 @@ export default function LoginPage() {
           )}
 
           {/* Form */}
-          <form onSubmit={handleLogin} className="space-y-4">
+          {/* method="post" : si le formulaire part avant le chargement du JavaScript (page pas encore
+              hydratée), le navigateur n'envoie pas le mot de passe dans l'URL (historique, journaux). */}
+          <form onSubmit={handleLogin} method="post" className="space-y-4">
             <div>
               <label
                 htmlFor="username"
