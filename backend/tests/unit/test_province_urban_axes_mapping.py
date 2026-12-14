@@ -194,6 +194,7 @@ def test_override_axis_with_gare_name(test_db):
     updated = use_cases.override_parcel_axis(
         created.id,
         new_axis="Andohatapenaka",
+        new_delivery_fee=4000,
         user_id=1,
         user_nom="Aina",
         user_role="RECEPTIONNISTE",
@@ -202,6 +203,52 @@ def test_override_axis_with_gare_name(test_db):
     assert updated.axis == "AXE_ITAOSY"
     all_axes = test_db.query(AxisORM).all()
     assert len(all_axes) == 9
+
+
+def _creer_colis_simple(use_cases, tracking, phone):
+    return use_cases.create_parcel(
+        CreateParcelDTO(
+            tracking_number=tracking,
+            sender_id=1,
+            sender_phone="0340000001",
+            recipient_name="Client Frais",
+            recipient_phone=phone,
+            delivery_address="Analakely",
+            axis="AXE_CENTRE_1",
+            flux_type="SIMPLE",
+            merchandise_amount=0.0,
+            delivery_fee=3000.0,
+        ),
+        user_id=1,
+        user_nom="Aina",
+    )
+
+
+def test_override_axis_applies_mandatory_new_fee(test_db):
+    """Changer l'axe impose un nouveau frais : il est appliqué même en EN_DEPOT et tracé dans l'historique."""
+    use_cases = ParcelUseCases(test_db)
+    created = _creer_colis_simple(use_cases, "BDR-AXFEE1", "0340000005")
+
+    updated = use_cases.override_parcel_axis(
+        created.id, new_axis="AXE_IVATO", new_delivery_fee=5000, user_id=1, user_nom="Aina", user_role="RECEPTIONNISTE"
+    )
+
+    assert updated.axis == "AXE_IVATO"
+    assert updated.delivery_fee == 5000
+    assert any(
+        h.action == "MODIFICATION_AXE" and "3000 Ar ➔ 5000 Ar" in (h.details or "") for h in (updated.historique or [])
+    )
+
+
+def test_override_axis_rejects_negative_fee(test_db):
+    """Un frais négatif est refusé."""
+    import pytest
+
+    use_cases = ParcelUseCases(test_db)
+    created = _creer_colis_simple(use_cases, "BDR-AXFEE2", "0340000006")
+
+    with pytest.raises(Exception):
+        use_cases.override_parcel_axis(created.id, new_axis="AXE_IVATO", new_delivery_fee=-500)
 
 
 def test_courier_not_locked_to_axis_and_can_be_assigned_by_receptionniste(test_db):

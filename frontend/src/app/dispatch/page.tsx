@@ -157,6 +157,9 @@ export default function DispatchPage() {
   // Axis modification state (CDC Section 5.2)
   const [editingAxisParcel, setEditingAxisParcel] = useState<Parcel | null>(null);
   const [targetAxis, setTargetAxis] = useState<LogisticAxis>("AXE_CENTRE_1");
+  // Nouveau frais de livraison : saisie obligatoire à chaque changement d'axe (vide à l'ouverture)
+  const [targetFee, setTargetFee] = useState<string>("");
+  const [axisFeeError, setAxisFeeError] = useState<string | null>(null);
   const [isSavingAxis, setIsSavingAxis] = useState<boolean>(false);
   const [axisFeedback, setAxisFeedback] = useState<string | null>(null);
 
@@ -217,55 +220,33 @@ export default function DispatchPage() {
   const handleOpenEditAxisModal = (parcel: Parcel) => {
     setEditingAxisParcel(parcel);
     setTargetAxis(parcel.axis);
+    setTargetFee("");
+    setAxisFeeError(null);
   };
 
   const handleConfirmOverrideAxis = async () => {
     if (!editingAxisParcel) return;
+    const feeText = targetFee.trim();
+    const fee = Number(feeText);
+    if (feeText === "" || !Number.isInteger(fee) || fee < 0) {
+      setAxisFeeError("Le nouveau frais de livraison est obligatoire (montant entier en Ar, 0 accepté).");
+      return;
+    }
+    setAxisFeeError(null);
     setIsSavingAxis(true);
     try {
-      await overrideParcelAxis(editingAxisParcel.id, targetAxis);
+      const updated: Parcel = await overrideParcelAxis(editingAxisParcel.id, targetAxis, fee);
       setAxisFeedback(
-        `Axe du colis BDR-${editingAxisParcel.tracking_number} modifié avec succès vers ${targetAxis} !`
+        `Axe du colis BDR-${editingAxisParcel.tracking_number} modifié vers ${targetAxis} • frais ${fee.toLocaleString("fr-FR")} Ar`
       );
-      // Update local stock parcels
-      setStockParcels((prev) =>
-        prev.map((p) =>
-          p.id === editingAxisParcel.id
-            ? {
-                ...p,
-                axis: targetAxis,
-                is_manual_axis: true,
-                flux_type:
-                  targetAxis.includes("PROV")
-                    ? "PROVINCE"
-                    : p.merchandise_amount > 0
-                    ? "COD"
-                    : "SIMPLE",
-              }
-            : p
-        )
-      );
-      // Update selected tour if applicable
+      // La réponse du serveur fait foi (axe, flux, frais et total à encaisser recalculés)
+      setStockParcels((prev) => prev.map((p) => (p.id === editingAxisParcel.id ? { ...p, ...updated } : p)));
       if (selectedTour) {
         setSelectedTour((prev) => {
           if (!prev || !prev.parcels) return prev;
           return {
             ...prev,
-            parcels: prev.parcels.map((p) =>
-              p.id === editingAxisParcel.id
-                ? {
-                    ...p,
-                    axis: targetAxis,
-                    is_manual_axis: true,
-                    flux_type:
-                      targetAxis.includes("PROV")
-                        ? "PROVINCE"
-                        : p.merchandise_amount > 0
-                        ? "COD"
-                        : "SIMPLE",
-                  }
-                : p
-            ),
+            parcels: prev.parcels.map((p) => (p.id === editingAxisParcel.id ? { ...p, ...updated } : p)),
           };
         });
       }
@@ -2024,6 +2005,32 @@ export default function DispatchPage() {
               </select>
             </div>
 
+            {/* Nouveau frais de livraison : obligatoire à chaque changement d'axe */}
+            <div className="space-y-1.5">
+              <label htmlFor="input-override-axis-fee" className="text-xs font-semibold text-slate-700 block uppercase tracking-wider">
+                Nouveau frais de livraison (Ar) <span className="text-rose-600">*</span>
+              </label>
+              <input
+                id="input-override-axis-fee"
+                data-cy="input-override-axis-fee"
+                type="number"
+                min={0}
+                step={500}
+                inputMode="numeric"
+                required
+                value={targetFee}
+                onChange={(e) => {
+                  setTargetFee(e.target.value);
+                  setAxisFeeError(null);
+                }}
+                placeholder={`Frais actuel : ${editingAxisParcel.delivery_fee.toLocaleString("fr-FR")} Ar`}
+                className={`w-full bg-white border text-slate-800 font-medium text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 ${
+                  axisFeeError ? "border-rose-400" : "border-slate-300"
+                }`}
+              />
+              {axisFeeError && <p className="text-[11px] text-rose-600 font-medium">{axisFeeError}</p>}
+            </div>
+
             {/* Explanatory note */}
             <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-900 leading-relaxed">
               💡 <strong>Règle Métier (CDC 5.2) :</strong> La sélection de l&apos;axe est 100% manuelle et modifiable. Si l&apos;axe Province est choisi, le flux bascule automatiquement en <strong>PROVINCE</strong>. S&apos;il est rebasculé en corridor urbain, le flux redevient <strong>COD</strong> ou <strong>SIMPLE</strong>.
@@ -2040,7 +2047,7 @@ export default function DispatchPage() {
               <button
                 data-cy="btn-confirm-override-axis"
                 type="button"
-                disabled={isSavingAxis}
+                disabled={isSavingAxis || targetFee.trim() === ""}
                 onClick={handleConfirmOverrideAxis}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs uppercase tracking-wider rounded-lg transition shadow-xs flex items-center gap-1.5"
               >

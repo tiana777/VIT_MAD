@@ -133,6 +133,9 @@ export default function DispatchProvincePage() {
   // Axis modification state (CDC 5.2)
   const [editingAxisParcel, setEditingAxisParcel] = useState<Parcel | null>(null);
   const [targetAxis, setTargetAxis] = useState<LogisticAxis>("AXE_PROVINCE");
+  // Nouveau frais de livraison : saisie obligatoire à chaque changement d'axe (vide à l'ouverture)
+  const [targetFee, setTargetFee] = useState<string>("");
+  const [axisFeeError, setAxisFeeError] = useState<string | null>(null);
   const [provinceAxes, setProvinceAxes] = useState<{ id?: number; code: string; libelle: string }[]>([]);
   const [isSavingAxis, setIsSavingAxis] = useState<boolean>(false);
   const [axisFeedback, setAxisFeedback] = useState<string | null>(null);
@@ -470,11 +473,18 @@ export default function DispatchProvincePage() {
 
   const handleConfirmOverrideAxis = async () => {
     if (!editingAxisParcel) return;
+    const feeText = targetFee.trim();
+    const fee = Number(feeText);
+    if (feeText === "" || !Number.isInteger(fee) || fee < 0) {
+      setAxisFeeError("Le nouveau frais de livraison est obligatoire (montant entier en Ar, 0 accepté).");
+      return;
+    }
+    setAxisFeeError(null);
     setIsSavingAxis(true);
     try {
-      await overrideParcelAxis(editingAxisParcel.id, targetAxis);
+      await overrideParcelAxis(editingAxisParcel.id, targetAxis, fee);
       setAxisFeedback(
-        `Axe du colis BDR-${editingAxisParcel.tracking_number} modifié avec succès vers ${targetAxis} !`
+        `Axe du colis BDR-${editingAxisParcel.tracking_number} modifié vers ${targetAxis} • frais ${fee.toLocaleString("fr-FR")} Ar`
       );
       setEditingAxisParcel(null);
       await loadStockParcels();
@@ -1087,6 +1097,8 @@ export default function DispatchProvincePage() {
                                 onClick={() => {
                                   setEditingAxisParcel(p);
                                   setTargetAxis(p.axis);
+                                  setTargetFee("");
+                                  setAxisFeeError(null);
                                 }}
                                 data-cy={`edit-axis-btn-${p.id}`}
                                 title="Modifier l'axe province"
@@ -1478,6 +1490,32 @@ export default function DispatchProvincePage() {
               </select>
             </div>
 
+            {/* Nouveau frais de livraison : obligatoire à chaque changement d'axe */}
+            <div className="space-y-1.5">
+              <label htmlFor="input-override-axis-fee" className="text-xs font-semibold text-slate-700 block uppercase tracking-wider">
+                Nouveau frais de livraison (Ar) <span className="text-rose-600">*</span>
+              </label>
+              <input
+                id="input-override-axis-fee"
+                data-cy="input-override-axis-fee"
+                type="number"
+                min={0}
+                step={500}
+                inputMode="numeric"
+                required
+                value={targetFee}
+                onChange={(e) => {
+                  setTargetFee(e.target.value);
+                  setAxisFeeError(null);
+                }}
+                placeholder={`Frais actuel : ${editingAxisParcel.delivery_fee.toLocaleString("fr-FR")} Ar`}
+                className={`w-full bg-white border text-slate-800 font-medium text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 ${
+                  axisFeeError ? "border-rose-400" : "border-slate-300"
+                }`}
+              />
+              {axisFeeError && <p className="text-[11px] text-rose-600 font-medium">{axisFeeError}</p>}
+            </div>
+
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
@@ -1489,7 +1527,7 @@ export default function DispatchProvincePage() {
               <button
                 data-cy="btn-confirm-override-axis"
                 onClick={handleConfirmOverrideAxis}
-                disabled={isSavingAxis}
+                disabled={isSavingAxis || targetFee.trim() === ""}
                 className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-semibold text-xs uppercase tracking-wider rounded-lg transition shadow-xs flex items-center gap-1.5"
               >
                 {isSavingAxis ? "Enregistrement..." : "Confirmer"}

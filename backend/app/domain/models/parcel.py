@@ -165,12 +165,22 @@ class Parcel:
         split = self.collection_split()
         return split["courier_merchandise"] + split["courier_fee"]
 
-    def override_axis(self, new_axis: LogisticAxis) -> None:
-        """Allow manual override of logistic corridor if locality is new/custom (CDC Section 5.2)."""
+    def override_axis(self, new_axis: LogisticAxis, new_delivery_fee: Money) -> None:
+        """Allow manual override of logistic corridor if locality is new/custom (CDC Section 5.2).
+
+        Changer d'axe change la zone desservie, donc le tarif : le nouveau frais de
+        livraison est obligatoire et fait partie de la même opération. C'est la seule
+        voie qui modifie le frais hors du statut EN_COURS (voir update_delivery_details).
+        """
         if self.status not in (ParcelStatus.EN_DEPOT, ParcelStatus.ASSIGNE):
             raise BusinessRuleViolationException(
                 f"Impossible de modifier l'axe d'un colis au statut '{self.status.value}'. Autorisé uniquement sous EN_DEPOT ou ASSIGNE."
             )
+        if new_delivery_fee is None:
+            raise BusinessRuleViolationException("Le nouveau frais de livraison est obligatoire lors d'un changement d'axe.")
+        if new_delivery_fee.amount < 0:
+            raise BusinessRuleViolationException("Les frais de livraison ne peuvent pas être négatifs.")
+        self.delivery_fee = new_delivery_fee
         self.axis = new_axis
         self.is_manual_axis = True
         is_prov = "PROV" in str(new_axis).upper()

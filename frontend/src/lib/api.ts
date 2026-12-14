@@ -878,13 +878,14 @@ export async function markParcelPrepaid(parcelId: number, payload: MarkPrepaidPa
   return await res.json();
 }
 
-export async function overrideParcelAxis(parcelId: number, axis: string) {
+/** Change l'axe d'un colis. Le nouveau frais de livraison est obligatoire : changer d'axe change le tarif. */
+export async function overrideParcelAxis(parcelId: number, axis: string, deliveryFee: number) {
   const headers = getAuthHeaders();
 
   const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/axis`, {
     method: "PATCH",
     headers,
-    body: JSON.stringify({ axis }),
+    body: JSON.stringify({ axis, delivery_fee: deliveryFee }),
   });
 
   if (!res.ok) {

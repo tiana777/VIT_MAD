@@ -38,6 +38,8 @@ class CreateBatchParcelDTO(BaseModel):
 
 class UpdateParcelAxisDTO(BaseModel):
     axis: str
+    # Obligatoire : un changement d'axe impose de fixer le nouveau frais de livraison.
+    delivery_fee: int = Field(..., ge=0)
 
 
 class AdminEditParcelDTO(BaseModel):

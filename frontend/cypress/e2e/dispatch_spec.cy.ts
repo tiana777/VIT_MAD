@@ -396,13 +396,16 @@ describe("Module Dispatching, Tournées & Feuilles de Route (Écrans 03 & 04) - 
 
     // Select AXE_IVATO
     cy.get('[data-cy="select-override-axis"]').select("AXE_IVATO");
-    cy.get('[data-cy="btn-confirm-override-axis"]').click();
-    cy.wait("@overrideAxisToIvato");
+    // Le nouveau frais est obligatoire : sans lui, la validation reste bloquée
+    cy.get('[data-cy="btn-confirm-override-axis"]').should("be.disabled");
+    cy.get('[data-cy="input-override-axis-fee"]').type("5000");
+    cy.get('[data-cy="btn-confirm-override-axis"]').should("not.be.disabled").click();
+    cy.wait("@overrideAxisToIvato").its("request.body").should("deep.equal", { axis: "AXE_IVATO", delivery_fee: 5000 });
 
     // Check toast notification appears
     cy.get('[data-cy="axis-feedback-banner"]')
       .should("be.visible")
-      .and("contain", "modifié avec succès vers AXE_IVATO");
+      .and("contain", "modifié vers AXE_IVATO");
 
     // Verify parcel row updated with Ivato and Choix Manuel badge
     cy.get('[data-cy="parcel-row-201"]').within(() => {

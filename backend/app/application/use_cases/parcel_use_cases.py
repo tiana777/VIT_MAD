@@ -636,6 +636,7 @@ class ParcelUseCases:
         self,
         parcel_id: int,
         new_axis: str,
+        new_delivery_fee: int,
         user_id: Optional[int] = None,
         user_nom: Optional[str] = None,
         user_role: Optional[str] = None,
@@ -643,12 +644,15 @@ class ParcelUseCases:
         parcel = self.repo.get_by_id(parcel_id)
         if not parcel:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        if new_delivery_fee is None:
+            raise BusinessRuleViolationException("Le nouveau frais de livraison est obligatoire lors d'un changement d'axe.")
 
         old_axis = parcel.axis.value
+        old_fee = parcel.delivery_fee.amount
         axis_code = new_axis.strip()
         gare_axis = get_axis_for_gare(axis_code, db=self.db)
         target_axis = gare_axis if gare_axis else LogisticAxis(axis_code)
-        parcel.override_axis(target_axis)
+        parcel.override_axis(target_axis, Money(new_delivery_fee))
 
         saved = self.repo.save(parcel)
         self.record_history(
@@ -659,7 +663,11 @@ class ParcelUseCases:
             user_role=user_role,
             statut_precedent=saved.status.value,
             statut_nouveau=saved.status.value,
-            details=f"Axe logistique modifié manuellement de {old_axis} à {target_axis.value} par {user_nom or 'Agent'}",
+            motif=f"Frais de livraison : {old_fee} Ar ➔ {new_delivery_fee} Ar",
+            details=(
+                f"Axe logistique modifié manuellement de {old_axis} à {target_axis.value} par {user_nom or 'Agent'}"
+                f" • Frais de livraison : {old_fee} Ar ➔ {new_delivery_fee} Ar"
+            ),
             parcel_domain=saved,
         )
         return self._to_response_dto(saved, include_history=True)

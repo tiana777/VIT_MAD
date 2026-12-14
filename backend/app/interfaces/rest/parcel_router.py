@@ -139,6 +139,7 @@ def override_parcel_axis(
         return use_cases.override_parcel_axis(
             parcel_id,
             dto.axis,
+            dto.delivery_fee,
             user_id=current_user.id,
             user_nom=current_user.nom_complet,
             user_role=current_user.role,
