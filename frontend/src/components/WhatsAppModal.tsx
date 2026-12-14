@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { MessageSquare, Copy, Check, ExternalLink, X } from "lucide-react";
 import { Tour } from "@/types";
 import { useCompany } from "@/context/CompanyContext";
+import { fraisPayesParClient, montantARecouvrer, totalARecouvrer } from "@/lib/tourTotals";
 
 interface WhatsAppModalProps {
   tour: Tour;
@@ -23,7 +24,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({ tour, onClose }) =
       `🛵 *Livreur :* ${tour.courier_name || `Livreur #${tour.courier_id}`}`,
       `📞 *Contact :* ${tour.courier_phone_formatted || tour.courier_phone || "N/A"}`,
       `📦 *Colis assignés :* ${parcels.length}`,
-      `💰 *TOTAL À ENCAISSER :* *${tour.theoretical_total.toLocaleString("fr-FR")} Ar*`,
+      `💰 *TOTAL À ENCAISSER :* *${totalARecouvrer(parcels).toLocaleString("fr-FR")} Ar*`,
       `━━━━━━━━━━━━━━━━━━━━━━━━━`,
     ];
 
@@ -36,8 +37,10 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({ tour, onClose }) =
         `📍 *Lieu :* ${p.delivery_address}`,
         p.designation ? `📦 *Article :* ${p.designation}` : `📦 *Article :* Colis standard`,
         `💵 *Marchandise (COD) :* ${Number(p.merchandise_amount || 0).toLocaleString("fr-FR")} Ar`,
-        `🚚 *Frais de livraison :* ${Number(p.delivery_fee || 0).toLocaleString("fr-FR")} Ar`,
-        `💰 *Total Dû :* *${p.total_to_collect.toLocaleString("fr-FR")} Ar*`,
+        fraisPayesParClient(p) === 0 && Number(p.delivery_fee || 0) > 0
+          ? `🚚 *Frais de livraison :* déjà payés par l'expéditeur — NE PAS encaisser`
+          : `🚚 *Frais de livraison :* ${Number(p.delivery_fee || 0).toLocaleString("fr-FR")} Ar`,
+        `💰 *Total Dû :* *${montantARecouvrer(p).toLocaleString("fr-FR")} Ar*`,
       ];
       if (p.observation || p.incident_reason) {
         parcelLines.push(`💬 *Retour d'appel livreur :* ${p.incident_reason || p.observation}`);
@@ -83,7 +86,7 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({ tour, onClose }) =
             <div>
               <h3 className="font-bold text-white text-base">Synthèse WhatsApp Tournée</h3>
               <p className="text-xs text-slate-400">
-                {tour.courier_name} • {parcels.length} colis • {tour.theoretical_total.toLocaleString("fr-FR")} Ar
+                {tour.courier_name} • {parcels.length} colis • {totalARecouvrer(parcels).toLocaleString("fr-FR")} Ar
               </p>
             </div>
           </div>

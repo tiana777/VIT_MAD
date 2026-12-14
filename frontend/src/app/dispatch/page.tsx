@@ -55,6 +55,7 @@ import {
 import { AxisInfo, Courier, LogisticAxis, Parcel, Tour, UserItem } from "@/types";
 import { getTodayDateString } from "@/lib/date";
 import { construireFiltresAgents, ROLES_FILTRE_AGENTS } from "@/lib/agentFilters";
+import { totalARecouvrer } from "@/lib/tourTotals";
 
 
 
@@ -1560,7 +1561,7 @@ export default function DispatchPage() {
                             {t.parcels_count || t.parcels?.length || 0} colis
                           </span>
                           <p className="text-xs font-bold text-emerald-700 font-mono mt-0.5">
-                            {t.theoretical_total.toLocaleString("fr-FR")} Ar
+                            {totalARecouvrer(t.parcels).toLocaleString("fr-FR")} Ar
                           </p>
                         </div>
                       </div>
@@ -1597,8 +1598,13 @@ export default function DispatchPage() {
                         📦 <strong>Total Colis :</strong> {selectedTour.parcels?.length || 0}
                       </span>
                       <span className="text-emerald-700 font-bold">
-                        💰 <strong>Total COD :</strong> {selectedTour.theoretical_total.toLocaleString("fr-FR")} Ar
+                        💰 <strong>Total à recouvrer :</strong> {totalARecouvrer(selectedTour.parcels).toLocaleString("fr-FR")} Ar
                       </span>
+                      {selectedTour.theoretical_total > 0 && (
+                        <span className="text-blue-700 font-bold">
+                          🧾 <strong>Déjà dû au quai (livrés) :</strong> {selectedTour.theoretical_total.toLocaleString("fr-FR")} Ar
+                        </span>
+                      )}
                     </div>
                   </div>
 

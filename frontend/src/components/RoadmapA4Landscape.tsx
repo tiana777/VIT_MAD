@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 import { Tour } from "@/types";
 import { useCompany } from "@/context/CompanyContext";
+import { fraisARecouvrer, fraisPayesParClient, marchandiseARecouvrer, totalARecouvrer } from "@/lib/tourTotals";
 
 // Impression : seule la feuille de route est affichée, le reste de la page est masqué
 const cssImpression = `
@@ -53,9 +54,10 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
   const { company } = useCompany();
   const parcels = tour.parcels || [];
 
-  const totalMerchandise = parcels.reduce((sum, p) => p.encaissement_lieu === "SIEGE" ? sum : sum + Number(p.merchandise_amount || 0), 0);
-  const totalFee = parcels.reduce((sum, p) => sum + Number(p.delivery_fee || 0), 0);
-  const grandTotal = totalMerchandise + totalFee;
+  // Frais prépayés par l'expéditeur, colis province ou encaissement au siège : rien à encaisser chez le client
+  const totalMerchandise = parcels.reduce((sum, p) => sum + marchandiseARecouvrer(p), 0);
+  const totalFee = parcels.reduce((sum, p) => sum + fraisARecouvrer(p), 0);
+  const grandTotal = totalARecouvrer(parcels);
 
 
   const rendu = (
@@ -143,7 +145,7 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
               <div className="border border-slate-300 rounded p-2 print:p-1.5">
                 <p className="text-slate-500 uppercase font-bold">Colis / Total à encaisser</p>
                 <p className="font-black">
-                  {parcels.length} colis • {Number(tour.theoretical_total || 0).toLocaleString("fr-FR")} Ar
+                  {parcels.length} colis • {grandTotal.toLocaleString("fr-FR")} Ar
                 </p>
               </div>
             </section>
@@ -226,7 +228,9 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                           {parcel.encaissement_lieu === "SIEGE" ? "0 Ar" : `${Number(parcel.merchandise_amount || 0).toLocaleString("fr-FR")} Ar`}
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 text-right font-black whitespace-nowrap">
-                          {Number(parcel.delivery_fee || 0).toLocaleString("fr-FR")} Ar
+                          {parcel.encaissement_lieu !== "SIEGE" && fraisPayesParClient(parcel) === 0 && Number(parcel.delivery_fee || 0) > 0
+                            ? "Prépayé"
+                            : `${fraisARecouvrer(parcel).toLocaleString("fr-FR")} Ar`}
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1">
                           <div data-cy="roadmap-observation-field" className="min-h-10 print:min-h-8 border-b border-dotted border-slate-400" />
