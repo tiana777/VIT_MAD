@@ -72,6 +72,26 @@ def charger_registre(db) -> None:
                 _REGISTRE["GARE_NOM"].append((axis, nom))
 
 
+def _zone_du_referentiel(norm_addr: str, db):
+    """Zone active (axe actif) citée dans l'adresse, même règle que trouverZonePersonnalisee côté
+    écran : la plus tôt dans l'adresse, puis la plus longue. Une seule règle pour l'axe et le tarif."""
+    try:
+        from backend.app.infrastructure.persistence.models import ZoneORM, AxisORM
+
+        meilleure, cle = None, None
+        for z in db.query(ZoneORM).join(AxisORM).filter(AxisORM.actif == 1).all():
+            norm_z = normalize_text(z.nom)
+            pos = norm_addr.find(norm_z) if len(norm_z) >= 3 else -1
+            if pos < 0:
+                continue
+            candidat = (pos, -len(norm_z))
+            if cle is None or candidat < cle:
+                meilleure, cle = z, candidat
+        return meilleure
+    except Exception:
+        return None
+
+
 @dataclass(frozen=True)
 class AxisDetectionResult:
     axis: LogisticAxis
@@ -139,6 +159,13 @@ class AxisAutoDetector:
             if normalize_text(cz["name"]) in norm_addr:
                 return cz["fee"]
 
+        # 0.B Quartiers / destinations du référentiel avec leur tarif (même règle que l'écran de
+        # réception) : sans cela, un colis créé sans tarif saisi prenait 3 000 Ar au lieu du tarif de la zone.
+        if db is not None:
+            zone = _zone_du_referentiel(norm_addr, db)
+            if zone is not None and zone.tarif_livraison:
+                return int(zone.tarif_livraison)
+
         # 1. Spécifique 3 000 Ar (ex. Ambatobe Ambany vs Ambatobe Ambony)
         for kw in _REGISTRE["TARIF_3000"]:
             if normalize_text(kw) in norm_addr:
@@ -188,25 +215,17 @@ class AxisAutoDetector:
                     delivery_fee=cz["fee"],
                 )
 
-        # 0.B Zones du référentiel (apprentissage dynamique)
+        # 0.B Zones du référentiel (apprentissage dynamique) : la plus précise citée dans l'adresse
         if db is not None:
-            try:
-                from backend.app.infrastructure.persistence.models import ZoneORM, AxisORM
-                zones = db.query(ZoneORM).join(AxisORM).filter(AxisORM.actif == 1).all()
-                code_vers_axe = {ax.value: ax for ax in LogisticAxis}
-                for z in zones:
-                    norm_z = normalize_text(z.nom)
-                    if len(norm_z) >= 3 and norm_z in norm_addr:
-                        axis_enum = code_vers_axe.get(z.axe.code)
-                        if axis_enum:
-                            return AxisDetectionResult(
-                                axis=axis_enum,
-                                matched_keyword=z.nom,
-                                is_fallback=False,
-                                delivery_fee=z.tarif_livraison or fee,
-                            )
-            except Exception:
-                pass
+            z = _zone_du_referentiel(norm_addr, db)
+            axis_enum = {ax.value: ax for ax in LogisticAxis}.get(z.axe.code) if z is not None and z.axe else None
+            if axis_enum:
+                return AxisDetectionResult(
+                    axis=axis_enum,
+                    matched_keyword=z.nom,
+                    is_fallback=False,
+                    delivery_fee=z.tarif_livraison or fee,
+                )
 
         # 1. Gares routières et stations (provinces), rattachées aux axes urbains
         for axis, kw in _REGISTRE["GARE"]:
