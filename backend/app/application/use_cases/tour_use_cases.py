@@ -68,6 +68,46 @@ class TourUseCases:
             closed_at=t.closed_at.isoformat() if t.closed_at else None,
         )
 
+    def _historiser(
+        self,
+        colis_id: int,
+        statut_precedent: str,
+        statut_nouveau: str,
+        motif: str,
+        action: str,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> None:
+        """Ligne d'historique signée par l'agent + « Dernier intervenant » du colis (sans commit).
+
+        Avant : affectation, départ, retrait et clôture étaient enregistrés sans utilisateur,
+        on ne savait pas qui avait assigné ou démarré une tournée.
+        """
+        now = datetime.now(timezone.utc)
+        self.db.add(
+            ParcelStatusHistoryORM(
+                colis_id=colis_id,
+                utilisateur_id=user_id,
+                action=action,
+                agent_nom=user_nom,
+                agent_role=user_role,
+                statut_precedent=statut_precedent,
+                statut_nouveau=statut_nouveau,
+                motif=motif,
+                horodatage=now,
+            )
+        )
+        if user_id or user_nom:
+            orm = self.db.query(ParcelORM).filter(ParcelORM.id == colis_id).first()
+            if orm:
+                if user_id:
+                    orm.dernier_agent_id = user_id
+                if user_nom:
+                    orm.dernier_agent_nom = user_nom
+                orm.derniere_action = motif
+                orm.derniere_action_at = now
+
     def create_or_assign_tour(
         self,
         courier_id: int,
@@ -75,6 +115,8 @@ class TourUseCases:
         parcel_ids: List[int],
         user_role: str = "SUPER_ADMIN",
         reason: Optional[str] = None,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
     ) -> TourResponseDTO:
         # Check courier existence and capacity limit
         courier = self.courier_repo.get_by_id(courier_id)
@@ -153,14 +195,10 @@ class TourUseCases:
             self.parcel_repo.save(p)
 
             # Audit trail
-            history = ParcelStatusHistoryORM(
-                colis_id=p.id,
-                statut_precedent=old_status.value,
-                statut_nouveau=ParcelStatus.ASSIGNE.value,
-                motif=assignment_motif,
-                horodatage=datetime.now(timezone.utc),
+            self._historiser(
+                p.id, old_status.value, ParcelStatus.ASSIGNE.value, assignment_motif,
+                action="ASSIGNATION_TOURNEE", user_id=user_id, user_nom=user_nom, user_role=user_role,
             )
-            self.db.add(history)
 
         self.db.commit()
 
@@ -228,7 +266,14 @@ class TourUseCases:
             parcels=parcel_dtos,
         )
 
-    def unassign_parcel(self, tour_id: int, parcel_id: int) -> TourDetailResponseDTO:
+    def unassign_parcel(
+        self,
+        tour_id: int,
+        parcel_id: int,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> TourDetailResponseDTO:
         tour = self.tour_repo.get_by_id(tour_id)
         if not tour:
             raise BusinessRuleViolationException(f"Tournée introuvable (ID: {tour_id})")
@@ -244,14 +289,11 @@ class TourUseCases:
         p.unassign()
         self.parcel_repo.save(p)
 
-        history = ParcelStatusHistoryORM(
-            colis_id=p.id,
-            statut_precedent=old_status.value,
-            statut_nouveau=ParcelStatus.EN_DEPOT.value,
-            motif=f"Désassigné de la tournée #{tour_id} et réintégré au stock",
-            horodatage=datetime.now(timezone.utc),
+        self._historiser(
+            p.id, old_status.value, ParcelStatus.EN_DEPOT.value,
+            f"Désassigné de la tournée #{tour_id} et réintégré au stock",
+            action="RETRAIT_TOURNEE", user_id=user_id, user_nom=user_nom, user_role=user_role,
         )
-        self.db.add(history)
         self.db.commit()
 
         # Refresh tour parcels
@@ -262,7 +304,13 @@ class TourUseCases:
 
         return self.get_tour_detail(tour_id)
 
-    def start_tour(self, tour_id: int) -> TourDetailResponseDTO:
+    def start_tour(
+        self,
+        tour_id: int,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> TourDetailResponseDTO:
         tour = self.tour_repo.get_by_id(tour_id)
         if not tour:
             raise BusinessRuleViolationException(f"Tournée introuvable (ID: {tour_id})")
@@ -278,19 +326,23 @@ class TourUseCases:
         ).all()
         for po in parcel_orms:
             po.statut = ParcelStatus.EN_COURS.value
-            history = ParcelStatusHistoryORM(
-                colis_id=po.id,
-                statut_precedent=ParcelStatus.ASSIGNE.value,
-                statut_nouveau=ParcelStatus.EN_COURS.value,
-                motif="Départ en tournée de distribution",
-                horodatage=datetime.now(timezone.utc),
+            self._historiser(
+                po.id, ParcelStatus.ASSIGNE.value, ParcelStatus.EN_COURS.value,
+                "Départ en tournée de distribution",
+                action="DEPART_TOURNEE", user_id=user_id, user_nom=user_nom, user_role=user_role,
             )
-            self.db.add(history)
         self.db.commit()
 
         return self.get_tour_detail(tour_id)
 
-    def close_tour(self, tour_id: int, dto: CloseTourDTO) -> TourResponseDTO:
+    def close_tour(
+        self,
+        tour_id: int,
+        dto: CloseTourDTO,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> TourResponseDTO:
         tour = self.tour_repo.get_by_id(tour_id)
         if not tour:
             raise BusinessRuleViolationException(f"Tournée introuvable (ID: {tour_id})")
@@ -368,14 +420,10 @@ class TourUseCases:
         for po in delivered_orms:
             old_statut = po.statut
             po.statut = ParcelStatus.CLOTURE_CAISSE.value
-            self.db.add(
-                ParcelStatusHistoryORM(
-                    colis_id=po.id,
-                    statut_precedent=old_statut,
-                    statut_nouveau=ParcelStatus.CLOTURE_CAISSE.value,
-                    motif=f"Décharge caisse et clôture comptable de la tournée #{tour.id}",
-                    horodatage=datetime.now(timezone.utc),
-                )
+            self._historiser(
+                po.id, old_statut, ParcelStatus.CLOTURE_CAISSE.value,
+                f"Décharge caisse et clôture comptable de la tournée #{tour.id}",
+                action="CLOTURE_CAISSE", user_id=user_id, user_nom=user_nom, user_role=user_role,
             )
 
         # Reintegrate REPORTE parcels to Hub stock (EN_DEPOT) (CDC section 8.1)
@@ -387,14 +435,10 @@ class TourUseCases:
         for po in reported_orms:
             old_statut = po.statut
             po.statut = ParcelStatus.EN_DEPOT.value
-            self.db.add(
-                ParcelStatusHistoryORM(
-                    colis_id=po.id,
-                    statut_precedent=old_statut,
-                    statut_nouveau=ParcelStatus.EN_DEPOT.value,
-                    motif=f"Retour au Hub Central et réintégration en stock (Clôture tournée #{tour.id})",
-                    horodatage=datetime.now(timezone.utc),
-                )
+            self._historiser(
+                po.id, old_statut, ParcelStatus.EN_DEPOT.value,
+                f"Retour au Hub Central et réintégration en stock (Clôture tournée #{tour.id})",
+                action="RETOUR_DEPOT", user_id=user_id, user_nom=user_nom, user_role=user_role,
             )
 
         self.db.commit()

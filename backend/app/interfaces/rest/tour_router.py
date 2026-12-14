@@ -27,7 +27,8 @@ def create_tour(
     try:
         use_cases = TourUseCases(db)
         return use_cases.create_or_assign_tour(
-            dto.courier_id, dto.tour_date, dto.parcel_ids, user_role=current_user.role
+            dto.courier_id, dto.tour_date, dto.parcel_ids, user_role=current_user.role,
+            user_id=current_user.id, user_nom=current_user.nom_complet,
         )
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -54,7 +55,9 @@ def start_tour(
 ):
     try:
         use_cases = TourUseCases(db)
-        return use_cases.start_tour(tour_id)
+        return use_cases.start_tour(
+            tour_id, user_id=current_user.id, user_nom=current_user.nom_complet, user_role=current_user.role
+        )
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -68,7 +71,9 @@ def unassign_parcel_from_tour(
 ):
     try:
         use_cases = TourUseCases(db)
-        return use_cases.unassign_parcel(tour_id, parcel_id)
+        return use_cases.unassign_parcel(
+            tour_id, parcel_id, user_id=current_user.id, user_nom=current_user.nom_complet, user_role=current_user.role
+        )
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
@@ -82,7 +87,9 @@ def close_tour(
 ):
     try:
         use_cases = TourUseCases(db)
-        return use_cases.close_tour(tour_id, dto)
+        return use_cases.close_tour(
+            tour_id, dto, user_id=current_user.id, user_nom=current_user.nom_complet, user_role=current_user.role
+        )
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
