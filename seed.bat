@@ -24,6 +24,15 @@ set "PYTHON_EXE=python"
 REM Definition du PYTHONPATH pour la resolution des modules backend
 set "PYTHONPATH=%CD%"
 
+REM 1.B Garde-fou : jamais sur une base de production ; confirmation si la base contient des colis
+"%PYTHON_EXE%" "backend/app/infrastructure/database/garde_seed.py"
+if errorlevel 1 (
+    echo.
+    echo [ARRET] seed.bat annule : aucune donnee n'a ete touchee.
+    pause
+    exit /b 1
+)
+
 REM 2. Execution directe si un argument est fourni
 if /i "%~1"=="prod" goto seed_prod
 if /i "%~1"=="production" goto seed_prod
@@ -40,7 +49,7 @@ echo =======================================================================
 echo.
 echo  Choisissez l'action a executer :
 echo.
-echo  [P] MODE PRODUCTION (RECOMMANDE EN PRODUCTION)
+echo  [P] Base propre - INSTALLATION NEUVE UNIQUEMENT (efface colis et tournees)
 echo      - Initialise et synchronise les 16 VRAIS LIVREURS dans la table livreurs
 echo      - Base propre : 0 colis, 0 tournee, 0 dette de test
 echo      - 9 axes urbains et gares province, personnel Hub operationnel
@@ -63,9 +72,9 @@ echo  [5] Quitter
 echo.
 echo =======================================================================
 set "CHOIX="
-set /p "CHOIX=Votre choix [P, 1, 2, 3, 4 ou 5] (par defaut: P) : "
+set /p "CHOIX=Votre choix [P, 1, 2, 3, 4 ou 5] (aucun choix par defaut) : "
 
-if "%CHOIX%"=="" set "CHOIX=P"
+if "%CHOIX%"=="" goto menu
 if /i "%CHOIX%"=="P" goto seed_prod
 if "%CHOIX%"=="1" goto seed_all
 if "%CHOIX%"=="2" goto seed_base

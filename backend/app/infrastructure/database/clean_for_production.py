@@ -316,7 +316,7 @@ def clean_database_for_production():
                 user.email = u_data["email"]
                 user.role = u_data["role"]
                 user.nom_complet = u_data["nom_complet"]
-                user.mot_de_passe_hash = hash_password(u_data["password"])
+                # Compte existant : son mot de passe n'est JAMAIS remplacé par un mot de passe fixe
                 user.actif = 1
         db.commit()
 
