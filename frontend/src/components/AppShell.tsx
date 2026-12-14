@@ -35,6 +35,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
 
+  // Molette sur un champ numérique sélectionné : Chrome modifie la valeur (ex. COD 50 000 -> 50 044)
+  // sans que l'agent s'en aperçoive. On désélectionne le champ : la page défile, le montant reste intact.
+  useEffect(() => {
+    const protegerMontants = (e: WheelEvent) => {
+      const cible = e.target;
+      if (cible instanceof HTMLInputElement && cible.type === "number" && cible === document.activeElement) {
+        cible.blur();
+      }
+    };
+    document.addEventListener("wheel", protegerMontants, { capture: true, passive: true });
+    return () => document.removeEventListener("wheel", protegerMontants, { capture: true });
+  }, []);
+
   useEffect(() => {
     const checkAuth = () => {
       const authed = isUserAuthenticated();
