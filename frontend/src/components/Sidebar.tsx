@@ -18,7 +18,12 @@ import {
   MapPin,
   Bike,
   Sparkles,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react";
+
+// Barre réduite (icônes seules) : choix gardé au rechargement
+const CLE_REDUITE = "tms_sidebar_reduite";
 
 const navigation = [
   { name: "Tableau de Bord", href: "/", icon: LayoutDashboard },
@@ -44,11 +49,21 @@ export const Sidebar: React.FC = () => {
     setRole(localStorage.getItem("tms_user_role"));
   }, []);
   const { company } = useCompany();
+  const [reduite, setReduite] = useState<boolean>(false);
+  useEffect(() => {
+    setReduite(localStorage.getItem(CLE_REDUITE) === "1");
+  }, []);
+  const basculer = () => {
+    setReduite((r) => {
+      localStorage.setItem(CLE_REDUITE, r ? "0" : "1");
+      return !r;
+    });
+  };
 
   return (
-    <aside className="w-64 bg-white text-slate-800 flex flex-col h-screen sticky top-0 border-r border-slate-200/90 shadow-xs z-20">
-      <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-        <div className="min-w-0 pr-1 flex items-center gap-2">
+    <aside className={`${reduite ? "w-16" : "w-64"} transition-[width] duration-200 flex-shrink-0 bg-white text-slate-800 flex flex-col h-screen sticky top-0 border-r border-slate-200/90 shadow-xs z-20`}>
+      <div className={`border-b border-slate-100 flex items-center ${reduite ? "flex-col gap-2 p-2" : "justify-between p-4"}`}>
+        <div className={`min-w-0 flex items-center gap-2 ${reduite ? "justify-center" : "pr-1"}`}>
           {company.logo_url ? (
             <img
               src={company.logo_url}
@@ -58,7 +73,7 @@ export const Sidebar: React.FC = () => {
           ) : (
             <span className="text-blue-600 flex-shrink-0 text-base">⚡</span>
           )}
-          <div className="min-w-0">
+          <div className={`min-w-0 ${reduite ? "hidden" : ""}`}>
             <h1 className="text-sm font-black tracking-tight text-slate-900 truncate">
               {company.app_name || "TMS EXPRESS"}
             </h1>
@@ -67,13 +82,27 @@ export const Sidebar: React.FC = () => {
             </p>
           </div>
         </div>
-        <span className="px-1.5 py-0.5 text-[10px] bg-blue-50 text-blue-700 font-bold rounded border border-blue-200 flex-shrink-0">
-          {company.currency}
-        </span>
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {!reduite && (
+            <span className="px-1.5 py-0.5 text-[10px] bg-blue-50 text-blue-700 font-bold rounded border border-blue-200">
+              {company.currency}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={basculer}
+            title={reduite ? "Agrandir le menu" : "Réduire le menu (icônes seules)"}
+            aria-label={reduite ? "Agrandir le menu" : "Réduire le menu"}
+            className="p-1 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            data-cy="sidebar-toggle"
+          >
+            {reduite ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
+          </button>
+        </div>
       </div>
 
       <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto">
-        <p className="px-2.5 text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+        <p className={`${reduite ? "hidden" : ""} px-2.5 text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5`}>
           Modules d&apos;Exploitation
         </p>
         {navigation.filter((item) => item.href !== "/ai-settings" || role === "SUPER_ADMIN").map((item) => {
@@ -83,20 +112,22 @@ export const Sidebar: React.FC = () => {
             <Link
               key={item.name}
               href={item.href}
-              className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
+              title={reduite ? item.name : undefined}
+              aria-label={item.name}
+              className={`flex items-center ${reduite ? "justify-center px-0 py-2.5" : "gap-2.5 px-2.5 py-2"} rounded-lg text-xs font-medium transition-colors ${
                 isActive
                   ? "bg-blue-600 text-white shadow-xs font-semibold"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-slate-400"}`} />
-              <span>{item.name}</span>
+              <Icon className={`${reduite ? "w-4 h-4" : "w-3.5 h-3.5"} flex-shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+              {!reduite && <span>{item.name}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-3 border-t border-slate-100 bg-slate-50/60">
+      <div className={`${reduite ? "hidden" : ""} p-3 border-t border-slate-100 bg-slate-50/60`}>
         <div className="flex items-center gap-2 text-[11px] text-slate-500 font-medium">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
           <span>Fuseau : GMT+3 (Indian/Antananarivo)</span>
