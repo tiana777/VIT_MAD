@@ -196,9 +196,12 @@ class ParcelUseCases:
         details: Optional[str] = None,
         parcel_domain: Optional[Parcel] = None,
     ):
-        # Compte fantôme (sysadmin) : aucune trace. Ni ligne d'historique, ni mise à jour du
-        # « dernier agent » : le colis garde le dernier vrai intervenant.
+        # Compte fantôme (sysadmin) : aucune trace. On enregistre quand même la modification
+        # déjà portée sur le colis par l'appelant (le fantôme peut tout modifier), mais sans
+        # ligne d'historique ni mise à jour du « dernier agent » : le colis garde le dernier
+        # vrai intervenant. record_history étant le seul point de commit, on committe ici.
         if acteur_fantome(self.db, user_id, user_role):
+            self.db.commit()
             return
 
         if not user_nom and user_id:

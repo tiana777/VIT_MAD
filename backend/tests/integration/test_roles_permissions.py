@@ -252,6 +252,15 @@ def test_compte_fantome_tout_puissant_sans_trace():
     # Aucune ligne d'historique ajoutée, dernier agent inchangé (le vrai agent demeure)
     assert apres == avant, f"le fantôme a laissé une trace : avant={avant} après={apres}"
 
+    # ... mais la modification du fantôme est bien enregistrée (il peut tout modifier)
+    db = SessionLocal()
+    try:
+        from backend.app.infrastructure.persistence.models import ParcelORM
+        note = db.query(ParcelORM).filter(ParcelORM.id == pid).first().note_pointage
+    finally:
+        db.close()
+    assert note == "modifié par sysadmin", f"la modification du fantôme devrait être enregistrée, note={note!r}"
+
     # 4) Un agent NORMAL, lui, laisse bien une trace (la traçabilité des autres est intacte)
     _, recep = _compte("RECEPTIONNISTE")
     assert client.patch(f"{API}/parcels/{pid}/pointage-note", headers=recep,
