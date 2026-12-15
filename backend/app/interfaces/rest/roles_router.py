@@ -64,6 +64,14 @@ def _journal(db: Session, user: UserORM, action: str, details: dict) -> None:
                        details=json.dumps(details, ensure_ascii=False)))
 
 
+def exiger_sysadmin(current_user: UserORM = Depends(get_current_user)) -> UserORM:
+    """Réservé au compte fantôme : la gestion des rôles n'est accessible qu'au sysadmin."""
+    if not est_role_fantome(current_user.role):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Gestion des rôles réservée à l'administrateur système.")
+    return current_user
+
+
 def _role_ou_404(db: Session, code: str) -> RoleORM:
     role = db.query(RoleORM).filter(RoleORM.code == code.upper()).first()
     if not role:
@@ -94,7 +102,7 @@ def lister_roles(
 def creer_role(
     dto: CreerRoleDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_permission("roles.gerer")),
+    current_user: UserORM = Depends(exiger_sysadmin),
 ):
     code = re.sub(r"[^A-Z0-9_]", "_", dto.code.strip().upper()).strip("_")
     libelle = dto.libelle.strip()
@@ -122,7 +130,7 @@ def modifier_role(
     code: str,
     dto: ModifierRoleDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_permission("roles.gerer")),
+    current_user: UserORM = Depends(exiger_sysadmin),
 ):
     role = _role_ou_404(db, code)
     if role.code == SUPER_ADMIN:
@@ -153,7 +161,7 @@ def modifier_role(
 def supprimer_role(
     code: str,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_permission("roles.gerer")),
+    current_user: UserORM = Depends(exiger_sysadmin),
 ):
     role = _role_ou_404(db, code)
     if role.systeme:

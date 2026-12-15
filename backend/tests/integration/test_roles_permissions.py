@@ -47,6 +47,17 @@ def _compte(role):
     return _login(nom, "motdepasse-test")
 
 
+_SYSADMIN_H = {}
+
+
+def _sysadmin():
+    """En-têtes d'un compte fantôme (seul habilité à gérer les rôles), créé une fois."""
+    if not _SYSADMIN_H:
+        _, h = _creer_sysadmin()
+        _SYSADMIN_H["h"] = h
+    return _SYSADMIN_H["h"]
+
+
 def _codes(dep):
     out = []
     nom = getattr(dep.call, "__name__", "") if dep.call else ""
@@ -103,12 +114,12 @@ def test_permission_retiree_bloque_puis_rendue_debloque():
     origine = role["permissions"]
     try:
         sans = [p for p in origine if p != "colis.voir"]
-        assert client.patch(f"{API}/roles/RECEPTIONNISTE", headers=admin, json={"permissions": sans}).status_code == 200
+        assert client.patch(f"{API}/roles/RECEPTIONNISTE", headers=_sysadmin(), json={"permissions": sans}).status_code == 200
         res = client.get(f"{API}/parcels", headers=recep)
         assert res.status_code == 403 and "Voir les colis" in res.json()["detail"]
         assert "colis.voir" not in client.get(f"{API}/auth/me", headers=recep).json()["permissions"]
     finally:
-        assert client.patch(f"{API}/roles/RECEPTIONNISTE", headers=admin, json={"permissions": origine}).status_code == 200
+        assert client.patch(f"{API}/roles/RECEPTIONNISTE", headers=_sysadmin(), json={"permissions": origine}).status_code == 200
     assert client.get(f"{API}/parcels", headers=recep).status_code == 200
 
 
@@ -117,7 +128,7 @@ def test_droit_retire_jamais_remis_par_l_initialisation():
     role = next(r for r in client.get(f"{API}/roles", headers=admin).json() if r["code"] == "SUPERVISEUR")
     origine = role["permissions"]
     try:
-        client.patch(f"{API}/roles/SUPERVISEUR", headers=admin,
+        client.patch(f"{API}/roles/SUPERVISEUR", headers=_sysadmin(),
                      json={"permissions": [p for p in origine if p != "axes.gerer"]})
         db = SessionLocal()
         try:
@@ -126,14 +137,14 @@ def test_droit_retire_jamais_remis_par_l_initialisation():
         finally:
             db.close()
     finally:
-        client.patch(f"{API}/roles/SUPERVISEUR", headers=admin, json={"permissions": origine})
+        client.patch(f"{API}/roles/SUPERVISEUR", headers=_sysadmin(), json={"permissions": origine})
 
 
 def test_super_admin_protege_et_role_systeme_non_supprimable():
     admin = _admin()
-    res = client.patch(f"{API}/roles/SUPER_ADMIN", headers=admin, json={"permissions": []})
+    res = client.patch(f"{API}/roles/SUPER_ADMIN", headers=_sysadmin(), json={"permissions": []})
     assert res.status_code == 400
-    assert client.delete(f"{API}/roles/RECEPTIONNISTE", headers=admin).status_code == 400
+    assert client.delete(f"{API}/roles/RECEPTIONNISTE", headers=_sysadmin()).status_code == 400
 
 
 def test_gestion_des_roles_reservee():
@@ -146,7 +157,7 @@ def test_gestion_des_roles_reservee():
 def test_role_personnalise_cree_attribue_puis_supprime():
     admin = _admin()
     code = f"CAISSIER_{uuid.uuid4().hex[:4].upper()}"
-    res = client.post(f"{API}/roles", headers=admin, json={"code": code, "libelle": "Caissier", "copier_de": "RECEPTIONNISTE"})
+    res = client.post(f"{API}/roles", headers=_sysadmin(), json={"code": code, "libelle": "Caissier", "copier_de": "RECEPTIONNISTE"})
     assert res.status_code == 201, res.text
     assert "colis.voir" in res.json()["permissions"] and not res.json()["systeme"]
 
@@ -156,9 +167,9 @@ def test_role_personnalise_cree_attribue_puis_supprime():
     assert client.get(f"{API}/payouts", headers=headers).status_code == 403
 
     # rôle utilisé (même par un compte désactivé) : suppression refusée ; plus utilisé : acceptée
-    assert client.delete(f"{API}/roles/{code}", headers=admin).status_code == 400
+    assert client.delete(f"{API}/roles/{code}", headers=_sysadmin()).status_code == 400
     assert client.patch(f"{API}/auth/users/{data['id']}", headers=admin, json={"role": "RECEPTIONNISTE"}).status_code == 200
-    assert client.delete(f"{API}/roles/{code}", headers=admin).status_code == 200
+    assert client.delete(f"{API}/roles/{code}", headers=_sysadmin()).status_code == 200
 
 
 def test_suppression_hors_depot_suit_la_permission():
@@ -177,11 +188,11 @@ def test_suppression_hors_depot_suit_la_permission():
     role = next(r for r in client.get(f"{API}/roles", headers=admin).json() if r["code"] == "RECEPTIONNISTE")
     origine = role["permissions"]
     try:
-        client.patch(f"{API}/roles/RECEPTIONNISTE", headers=admin,
+        client.patch(f"{API}/roles/RECEPTIONNISTE", headers=_sysadmin(),
                      json={"permissions": origine + ["colis.supprimer_hors_depot"]})
         assert client.delete(f"{API}/parcels/{pid}", headers=recep).status_code == 200
     finally:
-        client.patch(f"{API}/roles/RECEPTIONNISTE", headers=admin, json={"permissions": origine})
+        client.patch(f"{API}/roles/RECEPTIONNISTE", headers=_sysadmin(), json={"permissions": origine})
 
 
 def _creer_sysadmin():

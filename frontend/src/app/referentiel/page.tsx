@@ -1003,7 +1003,7 @@ export default function ReferentielPage() {
             Dynamique
           </span>
         </button>
-        {peut("roles.gerer") && (
+        {(currentUserRole as string) === "SYSADMIN" && (
           <button
             onClick={() => setActiveTab("ROLES")}
             data-cy="tab-roles"
@@ -1018,7 +1018,7 @@ export default function ReferentielPage() {
         )}
       </div>
 
-      {activeTab === "ROLES" && peut("roles.gerer") && <GestionRoles />}
+      {activeTab === "ROLES" && (currentUserRole as string) === "SYSADMIN" && <GestionRoles />}
 
       {/* ========================================================================= */}
       {/* TAB 1: AXES LOGISTIQUES (URBAIN & PROVINCE)                                */}
