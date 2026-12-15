@@ -13,7 +13,7 @@ from backend.app.domain.permissions import CATALOGUE, PAR_CODE, SUPER_ADMIN, est
 from backend.app.infrastructure.database.connection import get_db
 from backend.app.infrastructure.persistence.models import AuditLogORM, RoleORM, RolePermissionORM, UserORM
 from backend.app.infrastructure.security.auth import get_current_user
-from backend.app.infrastructure.security.rbac import permissions_de, require_permission
+from backend.app.infrastructure.security.rbac import exiger_sysadmin, permissions_de, require_permission
 
 router = APIRouter(prefix="/roles", tags=["Rôles & permissions"])
 
@@ -62,14 +62,6 @@ def _journal(db: Session, user: UserORM, action: str, details: dict) -> None:
         return
     db.add(AuditLogORM(utilisateur_id=user.id, action=action, entite="role",
                        details=json.dumps(details, ensure_ascii=False)))
-
-
-def exiger_sysadmin(current_user: UserORM = Depends(get_current_user)) -> UserORM:
-    """Réservé au compte fantôme : la gestion des rôles n'est accessible qu'au sysadmin."""
-    if not est_role_fantome(current_user.role):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
-                            detail="Gestion des rôles réservée à l'administrateur système.")
-    return current_user
 
 
 def _role_ou_404(db: Session, code: str) -> RoleORM:

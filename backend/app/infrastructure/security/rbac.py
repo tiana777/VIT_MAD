@@ -105,6 +105,14 @@ def roles_existants(db: Session) -> list:
     return sorted(r for (r,) in db.query(RoleORM.code).all() if not est_role_fantome(r))
 
 
+def exiger_sysadmin(current_user: UserORM = Depends(get_current_user)) -> UserORM:
+    """Dépendance : l'accès est réservé au compte fantôme (administrateur système)."""
+    if not est_role_fantome(current_user.role):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Accès réservé à l'administrateur système.")
+    return current_user
+
+
 def acteur_fantome(db: Session, user_id: Optional[int] = None, user_role: Optional[str] = None) -> bool:
     """Vrai si l'acteur d'une action est le compte fantôme : ses actions ne sont pas tracées.
 

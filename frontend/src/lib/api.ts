@@ -1707,3 +1707,46 @@ export async function supprimerRole(code: string): Promise<void> {
   });
   await lireReponseRole(res, "Erreur lors de la suppression du rôle.");
 }
+
+// ── Sauvegardes de la base (réservé au sysadmin) ─────────────────────────────
+
+export interface SauvegardeItem {
+  nom: string;
+  taille_ko: number;
+  cree_le: string;
+}
+
+export async function fetchSauvegardes(): Promise<SauvegardeItem[]> {
+  const res = await fetch(`${getApiBaseUrl()}/sysadmin/backups`, { headers: getAuthHeaders() });
+  return lireReponseRole(res, "Impossible de charger les sauvegardes.");
+}
+
+export async function creerSauvegarde(): Promise<SauvegardeItem> {
+  const res = await fetch(`${getApiBaseUrl()}/sysadmin/backups`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+  return lireReponseRole(res, "Erreur lors de la création de la sauvegarde.");
+}
+
+export async function supprimerSauvegarde(nom: string): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/sysadmin/backups/${encodeURIComponent(nom)}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  await lireReponseRole(res, "Erreur lors de la suppression de la sauvegarde.");
+}
+
+export async function telechargerSauvegarde(nom: string): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/sysadmin/backups/${encodeURIComponent(nom)}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) throw new Error("Téléchargement impossible.");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nom;
+  a.click();
+  URL.revokeObjectURL(url);
+}

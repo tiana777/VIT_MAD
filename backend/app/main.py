@@ -15,6 +15,7 @@ from backend.app.interfaces.rest.payout_router import router as payout_router
 from backend.app.interfaces.rest.tour_router import router as tour_router
 from backend.app.interfaces.rest.ai_vision_router import router as ai_vision_router
 from backend.app.interfaces.rest.roles_router import router as roles_router
+from backend.app.interfaces.rest.sysadmin_router import router as sysadmin_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -126,6 +127,7 @@ app.include_router(master_router, prefix=settings.API_V1_STR)
 app.include_router(payout_router, prefix=settings.API_V1_STR)
 app.include_router(ai_vision_router, prefix=settings.API_V1_STR)
 app.include_router(roles_router, prefix=settings.API_V1_STR)
+app.include_router(sysadmin_router, prefix=settings.API_V1_STR)
 
 # Mount Strawberry GraphQL
 async def get_graphql_context(user=Depends(get_current_user)):

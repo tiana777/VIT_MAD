@@ -21,6 +21,7 @@ import {
   Sparkles,
   ChevronsLeft,
   ChevronsRight,
+  DatabaseBackup,
 } from "lucide-react";
 
 // Barre réduite (icônes seules) : choix gardé au rechargement
@@ -48,8 +49,10 @@ export const Sidebar: React.FC = () => {
   const { peut } = usePermissions();
   const { company } = useCompany();
   const [reduite, setReduite] = useState<boolean>(false);
+  const [isSysadmin, setIsSysadmin] = useState<boolean>(false);
   useEffect(() => {
     setReduite(localStorage.getItem(CLE_REDUITE) === "1");
+    setIsSysadmin(localStorage.getItem("tms_user_role") === "SYSADMIN");
   }, []);
   const basculer = () => {
     setReduite((r) => {
@@ -123,6 +126,21 @@ export const Sidebar: React.FC = () => {
             </Link>
           );
         })}
+        {isSysadmin && (
+          <Link
+            href="/sysadmin/sauvegardes"
+            title={reduite ? "Sauvegardes" : undefined}
+            aria-label="Sauvegardes"
+            className={`flex items-center ${reduite ? "justify-center px-0 py-2.5" : "gap-2.5 px-2.5 py-2"} rounded-lg text-xs font-medium transition-colors ${
+              pathname === "/sysadmin/sauvegardes"
+                ? "bg-blue-600 text-white shadow-xs font-semibold"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            <DatabaseBackup className={`${reduite ? "w-4 h-4" : "w-3.5 h-3.5"} flex-shrink-0 ${pathname === "/sysadmin/sauvegardes" ? "text-white" : "text-slate-400"}`} />
+            {!reduite && <span>Sauvegardes</span>}
+          </Link>
+        )}
       </nav>
 
       <div className={`${reduite ? "hidden" : ""} p-3 border-t border-slate-100 bg-slate-50/60`}>
