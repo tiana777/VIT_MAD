@@ -14,6 +14,7 @@ export type ParcelStatus =
   | "LIVRE_ENCAISSE"
   | "REPORTE"
   | "ANNULE_RETOUR"
+  | "ANNULE"
   | "RETOUR_BOUTIQUE"
   | "CLOTURE_CAISSE";
 

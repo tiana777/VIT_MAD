@@ -348,6 +348,17 @@ class Parcel:
         self.incident_reason = reason
         self.status = ParcelStatus.ANNULE_RETOUR
 
+    def cancel_to_dock(self, reason: str) -> None:
+        """Commande annulée : le colis est remis au quai et n'entre plus dans aucun calcul.
+
+        Le livreur et la tournée restent mémorisés pour que le colis figure, pour information,
+        sur le relevé de la tournée (comme un refus). Rien n'est encaissé ni réclamé.
+        """
+        ctx = TransitionContext(incident_reason=reason)
+        ParcelStateMachine.validate_transition(self.status, ParcelStatus.ANNULE, ctx)
+        self.incident_reason = reason
+        self.status = ParcelStatus.ANNULE
+
     def outsource_to_province(
         self,
         partner_name: str,

@@ -42,6 +42,10 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({ tour, onClose }) =
           : `🚚 *Frais de livraison :* ${Number(p.delivery_fee || 0).toLocaleString("fr-FR")} Ar`,
         `💰 *Total Dû :* *${montantARecouvrer(p).toLocaleString("fr-FR")} Ar*`,
       ];
+      if (p.status === "ANNULE") {
+        // Colis annulé : montants ci-dessus pour information seulement
+        parcelLines.push(`🚫 *ANNULÉ — colis au quai : ne pas livrer, rien à encaisser*`);
+      }
       if (p.observation || p.incident_reason) {
         parcelLines.push(`💬 *Retour d'appel livreur :* ${p.incident_reason || p.observation}`);
       }

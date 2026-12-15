@@ -6,6 +6,7 @@ from backend.app.domain.exceptions import (
     MissingRequiredDataException,
 )
 from backend.app.domain.state_machine.parcel_fsm import (
+    ALLOWED_TRANSITIONS,
     ParcelStateMachine,
     ParcelStatus,
     PaymentMethod,
@@ -192,3 +193,47 @@ class TestRefusReportRules:
 
     def test_reported_parcel_can_change_date(self):
         assert ParcelStateMachine.can_transition(ParcelStatus.REPORTE, ParcelStatus.REPORTE)
+
+
+class TestAnnulationRules:
+    """ANNULE : commande annulée, colis remis au quai. Statut final, motif obligatoire."""
+
+    @pytest.mark.parametrize(
+        "from_s",
+        [
+            ParcelStatus.EN_DEPOT,
+            ParcelStatus.ASSIGNE,
+            ParcelStatus.EN_COURS,
+            ParcelStatus.REPORTE,
+            ParcelStatus.SOUS_TRAITE,
+        ],
+    )
+    def test_non_final_parcel_can_be_cancelled(self, from_s):
+        ctx = TransitionContext(incident_reason="Commande annulée par l'expéditeur")
+        ParcelStateMachine.validate_transition(from_s, ParcelStatus.ANNULE, ctx)
+
+    @pytest.mark.parametrize(
+        "from_s",
+        [
+            ParcelStatus.LIVRE,
+            ParcelStatus.ENCAISSE,
+            ParcelStatus.LIVRE_ENCAISSE,
+            ParcelStatus.CLOTURE_CAISSE,
+            ParcelStatus.RETOUR_BOUTIQUE,
+            ParcelStatus.ANNULE_RETOUR,
+        ],
+    )
+    def test_delivered_cashed_or_refused_parcel_cannot_be_cancelled(self, from_s):
+        assert not ParcelStateMachine.can_transition(from_s, ParcelStatus.ANNULE)
+
+    def test_cancellation_requires_reason(self):
+        with pytest.raises(MissingRequiredDataException):
+            ParcelStateMachine.validate_transition(ParcelStatus.EN_COURS, ParcelStatus.ANNULE)
+        with pytest.raises(MissingRequiredDataException):
+            ParcelStateMachine.validate_transition(
+                ParcelStatus.EN_COURS, ParcelStatus.ANNULE, TransitionContext(incident_reason="   ")
+            )
+
+    def test_cancelled_parcel_is_final(self):
+        # Pas de RETOUR_BOUTIQUE : le reversement facturerait ses frais comme un refus
+        assert ALLOWED_TRANSITIONS[ParcelStatus.ANNULE] == set()

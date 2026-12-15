@@ -155,6 +155,7 @@ export default function CockpitDashboardPage() {
       EN_DEPOT: 0,
       REPORTE: 0,
       ANNULE_RETOUR: 0,
+      ANNULE: 0,
       SOUS_TRAITE: 0,
       CLOTURE_CAISSE: 0,
     };
@@ -164,6 +165,8 @@ export default function CockpitDashboardPage() {
     let totalDeliveryFeesCollected = 0;
     let totalDeliveryFeesExpected = 0;
     let totalReturns = 0;
+    let totalAnnulledCod = 0;
+    let totalAnnulledFees = 0;
     let totalFluxCOD = 0;
     let totalFluxSimple = 0;
     let totalFluxProvince = 0;
@@ -172,7 +175,16 @@ export default function CockpitDashboardPage() {
       if (countByStatus[p.status] !== undefined) {
         countByStatus[p.status]++;
       }
+      if (p.flux_type === "COD") totalFluxCOD++;
+      else if (p.flux_type === "SIMPLE") totalFluxSimple++;
+      else if (p.flux_type === "PROVINCE") totalFluxProvince++;
       const refuse = p.status === "ANNULE_RETOUR" || p.status === "RETOUR_BOUTIQUE";
+      // Annulé : remis au quai, ni attendu ni perçu (affiché pour information seulement)
+      if (p.status === "ANNULE") {
+        totalAnnulledCod += p.merchandise_amount || 0;
+        totalAnnulledFees += p.delivery_fee || 0;
+        return;
+      }
       // Refus : le client ne doit plus que les frais réellement perçus par le livreur (même règle
       // que la caisse) ; avant, le colis refusé restait attendu pour son montant entier.
       const percuAuRefus = refuse ? getRecordedParcelCollections(p).total : 0;
@@ -196,9 +208,6 @@ export default function CockpitDashboardPage() {
         totalReturns++;
       }
 
-      if (p.flux_type === "COD") totalFluxCOD++;
-      else if (p.flux_type === "SIMPLE") totalFluxSimple++;
-      else if (p.flux_type === "PROVINCE") totalFluxProvince++;
     });
 
     const totalDelivered =
@@ -207,11 +216,13 @@ export default function CockpitDashboardPage() {
       (countByStatus.LIVRE_ENCAISSE || 0) +
       (countByStatus.CLOTURE_CAISSE || 0);
     const activeDelivering = countByStatus.EN_COURS + countByStatus.ASSIGNE;
-    const resolvedCount = totalDelivered + countByStatus.ANNULE_RETOUR + countByStatus.SOUS_TRAITE;
+    const resolvedCount = totalDelivered + countByStatus.ANNULE_RETOUR + countByStatus.ANNULE + countByStatus.SOUS_TRAITE;
     const successRate = total > 0 ? Math.round((totalDelivered / total) * 100) : 0;
     const globalProgress = total > 0 ? Math.round(((totalDelivered + countByStatus.SOUS_TRAITE) / total) * 100) : 0;
 
     return {
+      totalAnnulledCod,
+      totalAnnulledFees,
       total,
       countByStatus,
       totalDelivered,
@@ -281,11 +292,19 @@ export default function CockpitDashboardPage() {
     },
     {
       status: "ANNULE_RETOUR",
-      label: "Annulé / Refus",
+      label: "Refus",
       bg: "#ffe4e6",
       text: "#991b1b",
       border: "#fecdd3",
       count: metrics.countByStatus.ANNULE_RETOUR,
+    },
+    {
+      status: "ANNULE",
+      label: "Annulé (au quai)",
+      bg: "#f4f4f5",
+      text: "#3f3f46",
+      border: "#a1a1aa",
+      count: metrics.countByStatus.ANNULE,
     },
     {
       status: "SOUS_TRAITE",
@@ -398,6 +417,14 @@ export default function CockpitDashboardPage() {
             <span>Annulés ou retour boutique</span>
             <span className="font-semibold text-rose-700">{metrics.countByStatus.ANNULE_RETOUR || 0} refus</span>
           </p>
+          {(metrics.countByStatus.ANNULE || 0) > 0 && (
+            <p data-cy="dashboard-annulled-info" className="text-[11px] text-slate-500 flex items-center justify-between gap-2">
+              <span>{metrics.countByStatus.ANNULE} annulé(s) au quai — non comptés</span>
+              <span className="font-mono font-semibold text-zinc-600">
+                COD {metrics.totalAnnulledCod.toLocaleString("fr-FR")} Ar • Frais {metrics.totalAnnulledFees.toLocaleString("fr-FR")} Ar
+              </span>
+            </p>
+          )}
         </div>
 
         {/* 3. Total des frais de livraison encaissés aujourd'hui (Chiffre d'Affaires TMS - Visible UNIQUEMENT Direction & Superviseur) */}

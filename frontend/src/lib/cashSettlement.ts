@@ -108,6 +108,12 @@ function plafonnerAuTotal(parcel: CashCollectionParcel, montant: number): number
  * ses frais (et le fret gare) sont récupérés chez l'expéditeur.
  */
 export function calculateActualCollectionSplit(parcel: CashCollectionParcel): ParcelCollectionSplit {
+  if (estAnnule(parcel)) {
+    // Annulé : aucune répartition, ni prévue ni encaissée
+    return {
+      courierMerchandise: 0, courierFee: 0, vendorMerchandise: 0, vendorFee: 0, siegeMerchandise: 0, siegeFee: 0,
+    } as ParcelCollectionSplit;
+  }
   const split = calculateParcelCollectionSplit(parcel);
   const total = parcel.total_to_collect;
   if (typeof total !== "number" || Number.isNaN(total)) return split;
@@ -126,6 +132,7 @@ export function calculateActualCollectionSplit(parcel: CashCollectionParcel): Pa
 }
 
 export function getCourierDueAmount(parcel: CashCollectionParcel): number {
+  if (estAnnule(parcel)) return 0;
   if ((parcel.encaissement_lieu || "LIVREUR") === "SIEGE") return 0;
   if (parcel.montant_encaisse_livreur != null) return parcel.montant_encaisse_livreur;
 
@@ -133,9 +140,30 @@ export function getCourierDueAmount(parcel: CashCollectionParcel): number {
   return plafonnerAuTotal(parcel, split.courierMerchandise + split.courierFee);
 }
 
+/**
+ * Colis annulé (statut ANNULE) : remis au quai, n'entre dans AUCUN calcul (caisse, tournée,
+ * reversement). Son COD et ses frais restent affichés pour information, pour le rapprochement.
+ */
+export function estAnnule(parcel: { status?: string | null }): boolean {
+  return parcel.status === "ANNULE";
+}
+
+/** Refus client (le colis revient au quai) : frais non perçus réclamés à l'expéditeur. */
+export function estRefuse(parcel: { status?: string | null }): boolean {
+  return parcel.status === "ANNULE_RETOUR" || parcel.status === "RETOUR_BOUTIQUE";
+}
+
+/** Libellé « pour information » d'un colis annulé ou refusé : COD et frais d'origine. */
+export function montantsPourInfo(parcel: { merchandise_amount?: number | null; delivery_fee?: number | null }): string {
+  const ar = (n?: number | null) => `${Math.round(Number(n) || 0).toLocaleString("fr-FR")} Ar`;
+  return `COD ${ar(parcel.merchandise_amount)} • Frais ${ar(parcel.delivery_fee)}`;
+}
+
 export function getRecordedParcelCollections(
   parcel: CashCollectionParcel,
 ): RecordedParcelCollections {
+  // Annulé : rien n'a été encaissé, quel que soit ce qui a pu être noté avant
+  if (estAnnule(parcel)) return { total: 0, courier: 0, vendor: 0, siege: 0 };
   const location = parcel.encaissement_lieu || "LIVREUR";
   const confirmed = collectedStatuses.has(parcel.status);
   const hasRecordedSplit =
@@ -189,6 +217,8 @@ function lireMontant(brut: string): number {
 
 /** Montants payés par le client directement à la boutique, relus dans la note du « Déjà réglé ». */
 function reglementsDirectsBoutique(parcel: CashCollectionParcel): { total: number; cod: number } {
+  // Colis annulé : aucun règlement compté, même payé d'avance à la boutique
+  if (estAnnule(parcel)) return { total: 0, cod: 0 };
   const obs = parcel.observation || "";
   // « Tout payé au cybermarchand » : COD initial (marchandise + frais) entièrement chez la boutique
   const tout = obs.match(/Paiement intégral au cybermarchand[^|]*?\(COD initial ([\d\s  ,.]+) Ar neutralisé/i);
@@ -230,6 +260,20 @@ export function calculateVendorPayoutBreakdown(
   parcel: CashCollectionParcel,
   merchandiseAmount = parcel.merchandise_amount,
 ): VendorPayoutBreakdown {
+  if (estAnnule(parcel)) {
+    // Annulé : ni reversé, ni frais réclamés (affiché pour information seulement)
+    return {
+      merchandiseToReverse: 0,
+      feeToRecover: 0,
+      netToVendor: 0,
+      vendorMerchandiseReceived: 0,
+      vendorFeeReceived: 0,
+      courierMerchandiseReceived: 0,
+      courierFeeReceived: 0,
+      siegeMerchandiseReceived: 0,
+      siegeFeeReceived: 0,
+    };
+  }
   const isCanceledReturn = parcel.status === "ANNULE_RETOUR";
   if (isCanceledReturn) {
     // La note de frais du refus est enregistrée dans le motif (incident_reason) ; l'observation est lue aussi

@@ -237,7 +237,9 @@ class ParcelUseCases:
         self.db.commit()
 
     # Statuts où l'attente n'est plus affichée (colis livré, encaissé, clôturé ou retourné)
-    _STATUTS_SANS_ATTENTE = ("LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "RETOUR_BOUTIQUE", "ANNULE_RETOUR")
+    _STATUTS_SANS_ATTENTE = (
+        "LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "RETOUR_BOUTIQUE", "ANNULE_RETOUR", "ANNULE",
+    )
 
     def _pointage_fields(self, p: Parcel):
         """Retourne (note_pointage, en_attente) lus en base pour un colis."""
@@ -517,6 +519,7 @@ class ParcelUseCases:
             ParcelStatus.LIVRE_ENCAISSE,
             ParcelStatus.ENCAISSE,
             ParcelStatus.ANNULE_RETOUR,
+            ParcelStatus.ANNULE,
             ParcelStatus.REPORTE,
             ParcelStatus.SOUS_TRAITE,
             ParcelStatus.RETOUR_BOUTIQUE,
@@ -584,6 +587,11 @@ class ParcelUseCases:
             if not dto.incident_reason:
                 raise BusinessRuleViolationException("Motif d'annulation ou refus obligatoire.")
             parcel.cancel_and_return(dto.incident_reason)
+
+        elif target_status == ParcelStatus.ANNULE:
+            if not dto.incident_reason or not dto.incident_reason.strip():
+                raise BusinessRuleViolationException("Motif d'annulation obligatoire.")
+            parcel.cancel_to_dock(dto.incident_reason.strip())
 
         elif target_status == ParcelStatus.SOUS_TRAITE:
             if not dto.partner_name or not dto.partner_reference:
@@ -656,12 +664,25 @@ class ParcelUseCases:
             parcel.montant_encaisse_livreur = Money(self._frais_percus_au_refus(parcel, dto))
             parcel.montant_encaisse_vendeur = Money.zero()
 
+        if target_status == ParcelStatus.ANNULE:
+            # Annulé : rien n'est encaissé, ni par le livreur ni par l'expéditeur ; rien n'est réclamé.
+            parcel.montant_encaisse_livreur = Money.zero()
+            parcel.montant_encaisse_vendeur = Money.zero()
+
         # Persist updated parcel
         saved = self.repo.save(parcel)
 
         action_desc = f"Statut modifié de {old_status.value} vers {saved.status.value}"
         if dto.incident_reason:
             action_desc += f" (Motif: {dto.incident_reason})"
+        if saved.status in (ParcelStatus.ANNULE, ParcelStatus.ANNULE_RETOUR):
+            # Montants gardés dans l'historique pour le rapprochement (affichés, jamais comptés)
+            action_desc += (
+                f" — pour information : COD {int(saved.merchandise_amount.amount)} Ar, "
+                f"frais {int(saved.delivery_fee.amount)} Ar"
+            )
+            if saved.status == ParcelStatus.ANNULE:
+                action_desc += " (non comptés : colis annulé, remis au quai)"
 
         self.record_history(
             colis_id=saved.id,

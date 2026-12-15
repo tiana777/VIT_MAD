@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Ban,
   Archive,
   ShieldCheck,
   HelpCircle,
@@ -94,9 +95,16 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       break;
 
     case "ANNULE_RETOUR":
-      label = "Annulé / Retour";
+      label = "Refusé / Retour";
       colorClasses = "bg-rose-50 text-rose-800 border-rose-200";
       IconComponent = XCircle;
+      break;
+
+    case "ANNULE":
+      // Commande annulée : colis remis au quai, montants affichés pour information seulement
+      label = "Annulé (au quai)";
+      colorClasses = "bg-zinc-100 text-zinc-700 border-zinc-400";
+      IconComponent = Ban;
       break;
 
     case "RETOUR_BOUTIQUE":

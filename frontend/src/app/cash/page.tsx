@@ -58,6 +58,8 @@ import {
   getVendorCodCollectedAmount,
   getVendorPrepaidAmount,
   getVendorPrepaidCodAmount,
+  estAnnule,
+  montantsPourInfo,
 } from "@/lib/cashSettlement";
 import { useDateTravail } from "@/context/DateTravailContext";
 
@@ -394,7 +396,8 @@ export default function CashAndClosurePage() {
       const label = getSenderLabel(parcel);
       const current = summaries.get(label) || { label, count: 0, total: 0, codCollected: 0 };
       const prepaidToVendor = getVendorPrepaidAmount(parcel);
-      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status);
+      // Refus et annulé : seul l'argent réellement perçu compte (0 pour un colis annulé)
+      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE", "ANNULE"].includes(parcel.status);
       current.count += 1;
       // Même règle que la carte « Total client » : un refus ne compte que les frais réellement perçus,
       // et ce que le client a payé directement à la boutique s'ajoute (avant : refus comptés en entier).
@@ -448,7 +451,8 @@ export default function CashAndClosurePage() {
 
     codParcels.forEach((p) => {
       const collections = getRecordedParcelCollections(p);
-      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status);
+      // Refus et annulé : seul l'argent réellement perçu compte (0 pour un colis annulé)
+      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE", "ANNULE"].includes(p.status);
       // Colis refusé : le client ne doit plus rien, seuls les frais réellement perçus comptent.
       totalCOD += refuse ? collections.total : p.total_to_collect;
       if (refuse && collections.courier > 0) {
@@ -1278,7 +1282,8 @@ return (
                 <option value="EN_COURS">🛵 En Cours de Tournée ({cashMetrics.inTourCount})</option>
                 <option value="SOUS_TRAITE">🚌 Sous-traités Gare (Province)</option>
                 <option value="REPORTE">⏳ Reportés</option>
-                <option value="ANNULE_RETOUR">❌ Annulés / Refus</option>
+                <option value="ANNULE_RETOUR">❌ Refus</option>
+                <option value="ANNULE">🚫 Annulés (au quai, non comptés)</option>
               </select>
 
               {/* Sender Filter */}
@@ -1646,15 +1651,23 @@ return (
                       <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 bg-slate-50/60 -mx-2.5 -mb-2.5 px-2.5 py-1.5 rounded-b-xl">
                         <div>
                           <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
-                            {isClosed
+                            {estAnnule(parcel)
+                              ? "Annulé : non compté (pour information)"
+                              : isClosed
                               ? "Montant encaissé et validé"
                               : isCollectionConfirmed
                                 ? "Montant encaissé (à valider en caisse)"
                                 : "Montant client à percevoir (COD + frais)"}
                           </span>
+                          {estAnnule(parcel) ? (
+                            <span data-cy={`cash-annulled-info-${parcel.id}`} className="font-mono font-bold text-xs text-zinc-500">
+                              {montantsPourInfo(parcel)}
+                            </span>
+                          ) : (
                           <span className="font-mono font-black text-sm text-emerald-800">
                             {formatMGA(parcel.total_to_collect)}
                           </span>
+                          )}
                         </div>
 
                         <div>
@@ -1687,7 +1700,7 @@ return (
                             </span>
                           ) : (
                             <span className="text-[11px] text-rose-600 font-medium flex items-center gap-1">
-                              <XCircle className="w-3.5 h-3.5" /> Annulé
+                              <XCircle className="w-3.5 h-3.5" /> {estAnnule(parcel) ? "Annulé (au quai)" : "Refusé"}
                             </span>
                           )}
                         </div>
@@ -1820,9 +1833,12 @@ return (
 
                           {/* Montants & COD */}
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <div className="font-mono font-black text-slate-900 text-xs">
+                            <div className={`font-mono font-black text-xs ${estAnnule(parcel) ? "text-zinc-400 line-through" : "text-slate-900"}`}>
                               {formatMGA(parcel.total_to_collect)}
                             </div>
+                            {estAnnule(parcel) && (
+                              <div className="text-[10px] text-zinc-500 font-semibold">Annulé : non compté (pour information)</div>
+                            )}
                             <div className="text-[10px] text-slate-400 font-mono">
                               March: {formatNumber(parcel.merchandise_amount || 0)}
                             </div>
@@ -1877,7 +1893,7 @@ return (
                               </span>
                             ) : (
                               <span className="text-[11px] text-rose-600 font-medium flex items-center justify-center gap-1">
-                                <XCircle className="w-3.5 h-3.5" /> Annulé
+                                <XCircle className="w-3.5 h-3.5" /> {estAnnule(parcel) ? "Annulé (au quai)" : "Refusé"}
                               </span>
                             )}
                           </td>
@@ -2761,7 +2777,7 @@ return (
                         }`}
                     >
                       <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-rose-800">
-                        <span>Échecs / Retours</span>
+                        <span>Refus / Annulés</span>
                         <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-mono">
                           {tourFinancials.failedParcels.length}
                         </span>
@@ -2770,7 +2786,7 @@ return (
                         {formatMGA(tourFinancials.failedTotal)}
                       </div>
                       <div className="text-[10px] text-rose-700 mt-1">
-                        Hors dû quai (colis à retourner)
+                        Pour information : hors dû quai (colis au quai)
                       </div>
                     </div>
                   </div>
@@ -2800,7 +2816,7 @@ return (
                       },
                       {
                         key: "FAILED" as const,
-                        label: `Échecs / Retours (${tourFinancials.failedParcels.length})`,
+                        label: `Refus / Annulés (${tourFinancials.failedParcels.length})`,
                       },
                     ].map((f) => (
                       <button
@@ -2899,6 +2915,15 @@ return (
                                         encaissement_lieu={p.encaissement_lieu}
                                         size="xs"
                                       />
+                                      {(estAnnule(p) || p.status === "ANNULE_RETOUR") && (
+                                        <span
+                                          data-cy={`tour-parcel-info-only-${p.id}`}
+                                          className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-zinc-50 text-zinc-600 border-zinc-300"
+                                          title="Montants affichés pour le rapprochement : rien n'est dû au quai pour ce colis (sauf frais perçus au refus)"
+                                        >
+                                          Pour information
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
 

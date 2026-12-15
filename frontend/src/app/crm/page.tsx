@@ -27,7 +27,7 @@ import {
 import { Parcel, Vendor, Payout, Courier } from "@/types";
 import { sanitizePhoneInput } from "@/lib/phone";
 import { getTodayDateString } from "@/lib/date";
-import { calculateVendorPayoutBreakdown, getVendorPrepaidCodAmount } from "@/lib/cashSettlement";
+import { calculateVendorPayoutBreakdown, getVendorPrepaidCodAmount, estAnnule } from "@/lib/cashSettlement";
 import { useCompany } from "@/context/CompanyContext";
 import {
   createPayout,
@@ -292,6 +292,16 @@ export default function CRMVendorsPage() {
     return sum + split.courierFeeReceived + split.siegeFeeReceived;
   }, 0);
   const netDueToVendor = totalCodCollected - totalDeliveryFees;
+  // Pour information (rapprochement) : COD et frais des colis annulés et refusés, jamais comptés ci-dessus
+  // (les frais non perçus d'un refus restent, eux, dans « Frais TMS à récupérer »).
+  const annulledParcels = vendorParcels.filter((p) => estAnnule(p));
+  const refusedParcels = vendorParcels.filter((p) => ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status));
+  const sommeInfo = (list: typeof vendorParcels) => ({
+    cod: list.reduce((sum, p) => sum + (p.merchandise_amount || 0), 0),
+    frais: list.reduce((sum, p) => sum + (p.delivery_fee || 0), 0),
+  });
+  const annulledInfo = sommeInfo(annulledParcels);
+  const refusedInfo = sommeInfo(refusedParcels);
 
   const getCourierName = (parcel: Parcel) => {
     if (!parcel.courier_id) return "Non assigné";
@@ -1080,7 +1090,8 @@ export default function CRMVendorsPage() {
                         const parcelNetDue = payoutBreakdown.netToVendor;
                         // Non livré et non refusé (en dépôt, en tournée, reporté) : aucun argent perçu
                         // (avant : « À reverser : 60 000 Ar, reçu par : Livreur » sur un colis en dépôt).
-                        const isEnAttente = !isDelivered && !["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status);
+                        const isAnnule = estAnnule(p);
+                        const isEnAttente = !isDelivered && !isAnnule && !["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status);
                         const codRegleBoutique = getVendorPrepaidCodAmount(p);
                         const isAlreadyRemitted = Boolean(p.remittance_id) || p.remittance_status === "REVERSE";
                         const isDirectSenderPaid = p.payment_method === "MVOLA" && (
@@ -1133,6 +1144,8 @@ export default function CRMVendorsPage() {
                                       ? "bg-amber-100 text-amber-800 border-amber-200 print:bg-transparent print:border-slate-300 print:text-black"
                                       : p.status === "ANNULE_RETOUR"
                                       ? "bg-rose-100 text-rose-800 border-rose-200 print:bg-transparent print:border-slate-300 print:text-black"
+                                      : p.status === "ANNULE"
+                                      ? "bg-zinc-100 text-zinc-700 border-zinc-300 print:bg-transparent print:border-slate-300 print:text-black"
                                       : "bg-slate-100 text-slate-700 border-slate-200 print:bg-transparent print:border-slate-300 print:text-black"
                                   }`}>
                                     {p.status_label || p.status}
@@ -1151,7 +1164,9 @@ export default function CRMVendorsPage() {
                                 À reverser : {(isEnAttente ? 0 : payoutBreakdown.merchandiseToReverse).toLocaleString("fr-FR")} Ar
                               </span>
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
-                                {isEnAttente
+                                {isAnnule
+                                  ? "Annulé : pour information, non compté"
+                                  : isEnAttente
                                   ? "Non livré : rien de perçu"
                                   : codRegleBoutique > 0
                                   ? `Réglée directement à la boutique (${codRegleBoutique.toLocaleString("fr-FR")} Ar)`
@@ -1167,10 +1182,12 @@ export default function CRMVendorsPage() {
                             <td className="px-2.5 py-2 print:py-1 print:px-1.5 text-right text-slate-600 text-xs print:text-[8.5px] font-mono">
                               <span className="whitespace-nowrap">{p.delivery_fee.toLocaleString("fr-FR")} Ar</span>
                               <span className="block text-[9px] font-sans font-semibold text-rose-700 print:text-black">
-                                {p.status === "ANNULE_RETOUR" ? "Frais à réclamer chez l'expéditeur :" : "À récupérer :"} {(isEnAttente ? 0 : payoutBreakdown.feeToRecover).toLocaleString("fr-FR")} Ar
+                                {isAnnule ? "Non réclamé (annulé) :" : p.status === "ANNULE_RETOUR" ? "Frais à réclamer chez l'expéditeur :" : "À récupérer :"} {(isEnAttente || isAnnule ? 0 : payoutBreakdown.feeToRecover).toLocaleString("fr-FR")} Ar
                               </span>
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
-                                {isEnAttente
+                                {isAnnule
+                                  ? "Annulé : pour information, non compté"
+                                  : isEnAttente
                                   ? "Non livré : rien de perçu"
                                   : payoutBreakdown.vendorFeeReceived > 0
                                   ? "Reçu par : Expéditeur"
@@ -1206,7 +1223,7 @@ export default function CRMVendorsPage() {
                                 )
                               ) : (
                                 <span className="text-slate-400 print:text-slate-500 text-[10px] print:text-[7.5px] italic">
-                                  0 Ar (Non livré)
+                                  {isAnnule ? "0 Ar (Annulé, non compté)" : "0 Ar (Non livré)"}
                                 </span>
                               )}
                             </td>
@@ -1245,6 +1262,22 @@ export default function CRMVendorsPage() {
                   <span>COD déjà reçu directement par l&apos;expéditeur (non reversé) :</span>
                   <span className="shrink-0 font-mono font-bold">{totalCodAlreadyReceivedByVendor.toLocaleString("fr-FR")} Ar</span>
                 </div>
+                {refusedParcels.length > 0 && (
+                  <div data-cy="vendor-refused-info" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500">
+                    <span>Pour information — {refusedParcels.length} refus (COD non perçu ; frais non perçus déjà comptés ci-dessus) :</span>
+                    <span className="shrink-0 font-mono font-bold">
+                      COD {refusedInfo.cod.toLocaleString("fr-FR")} Ar • Frais {refusedInfo.frais.toLocaleString("fr-FR")} Ar
+                    </span>
+                  </div>
+                )}
+                {annulledParcels.length > 0 && (
+                  <div data-cy="vendor-annulled-info" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500">
+                    <span>Pour information — {annulledParcels.length} annulé(s), remis au quai (non comptés) :</span>
+                    <span className="shrink-0 font-mono font-bold">
+                      COD {annulledInfo.cod.toLocaleString("fr-FR")} Ar • Frais {annulledInfo.frais.toLocaleString("fr-FR")} Ar
+                    </span>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500">
                   <span>Frais déjà reçus par livreur / quai (référencés dans le relevé) :</span>
                   <span className="shrink-0 font-mono font-bold">{totalFeesAlreadyReceivedByOperations.toLocaleString("fr-FR")} Ar</span>

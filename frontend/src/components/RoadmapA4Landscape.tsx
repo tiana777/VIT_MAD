@@ -215,6 +215,14 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                             </p>
                           )}
                           {parcel.en_attente && (<p className="mt-1 font-black text-orange-700">⏸ EN ATTENTE</p>)}
+                          {parcel.status === "ANNULE" && (
+                            <p data-cy="roadmap-annulled" className="mt-1 font-black text-zinc-700">
+                              🚫 ANNULÉ — colis au quai, ne pas livrer ni encaisser
+                              <span className="block font-semibold text-slate-600">
+                                Pour information : COD {Number(parcel.merchandise_amount || 0).toLocaleString("fr-FR")} Ar • Frais {Number(parcel.delivery_fee || 0).toLocaleString("fr-FR")} Ar
+                              </span>
+                            </p>
+                          )}
                           {parcel.note_pointage && (<p className="mt-1 font-semibold whitespace-pre-line"><span className="font-bold">Mémo : </span>{couperA30(parcel.note_pointage)}</p>)}
                           {parcel.encaissement_lieu === "SIEGE" && (
                             <p className="mt-1 font-bold text-slate-600">COD récupéré au siège — ne pas encaisser</p>
@@ -225,10 +233,10 @@ export const RoadmapA4Landscape: React.FC<RoadmapA4LandscapeProps> = ({ tour, on
                           {parcel.flux_type}
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 text-right font-black whitespace-nowrap">
-                          {parcel.encaissement_lieu === "SIEGE" ? "0 Ar" : `${Number(parcel.merchandise_amount || 0).toLocaleString("fr-FR")} Ar`}
+                          {parcel.status === "ANNULE" || parcel.encaissement_lieu === "SIEGE" ? "0 Ar" : `${Number(parcel.merchandise_amount || 0).toLocaleString("fr-FR")} Ar`}
                         </td>
                         <td className="border border-slate-300 px-2 py-2 print:px-1 print:py-1 text-right font-black whitespace-nowrap">
-                          {parcel.encaissement_lieu !== "SIEGE" && fraisPayesParClient(parcel) === 0 && Number(parcel.delivery_fee || 0) > 0
+                          {parcel.status !== "ANNULE" && parcel.encaissement_lieu !== "SIEGE" && fraisPayesParClient(parcel) === 0 && Number(parcel.delivery_fee || 0) > 0
                             ? "Prépayé"
                             : `${fraisARecouvrer(parcel).toLocaleString("fr-FR")} Ar`}
                         </td>

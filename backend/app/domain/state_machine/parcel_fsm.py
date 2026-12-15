@@ -20,6 +20,9 @@ class ParcelStatus(str, Enum):
     LIVRE_ENCAISSE = "LIVRE_ENCAISSE"
     REPORTE = "REPORTE"
     ANNULE_RETOUR = "ANNULE_RETOUR"
+    # Annulé (commande annulée, distinct du refus client) : colis remis au quai, statut final.
+    # COD et frais restent affichés pour information mais n'entrent dans aucun calcul.
+    ANNULE = "ANNULE"
     RETOUR_BOUTIQUE = "RETOUR_BOUTIQUE"
     CLOTURE_CAISSE = "CLOTURE_CAISSE"
 
@@ -34,7 +37,8 @@ class ParcelStatus(str, Enum):
             ParcelStatus.ENCAISSE: "Encaissé",
             ParcelStatus.LIVRE_ENCAISSE: "Livré & Encaissé",
             ParcelStatus.REPORTE: "Reporté",
-            ParcelStatus.ANNULE_RETOUR: "Annulé / Retour",
+            ParcelStatus.ANNULE_RETOUR: "Refusé / Retour",
+            ParcelStatus.ANNULE: "Annulé (remis au quai)",
             ParcelStatus.RETOUR_BOUTIQUE: "Retourné à la Boutique",
             ParcelStatus.CLOTURE_CAISSE: "Clôturé en Caisse",
         }
@@ -52,6 +56,7 @@ class ParcelStatus(str, Enum):
             ParcelStatus.EN_DEPOT: {"bg": "#fef3c7", "text": "#78350f", "border": "#fde68a"},
             ParcelStatus.REPORTE: {"bg": "#ffedd5", "text": "#92400e", "border": "#fed7aa"},
             ParcelStatus.ANNULE_RETOUR: {"bg": "#ffe4e6", "text": "#991b1b", "border": "#fecdd3"},
+            ParcelStatus.ANNULE: {"bg": "#f4f4f5", "text": "#3f3f46", "border": "#a1a1aa"},
             ParcelStatus.SOUS_TRAITE: {"bg": "#f3e8ff", "text": "#6b21a8", "border": "#d8b4fe"},
             ParcelStatus.RETOUR_BOUTIQUE: {"bg": "#f1f5f9", "text": "#334155", "border": "#cbd5e1"},
             ParcelStatus.CLOTURE_CAISSE: {"bg": "#ecfdf5", "text": "#047857", "border": "#a7f3d0"},
@@ -70,12 +75,13 @@ class PaymentMethod(str, Enum):
 # Strict Legal Transition Matrix (CDC section 8.1)
 ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
     None: {ParcelStatus.EN_DEPOT},
-    ParcelStatus.EN_DEPOT: {ParcelStatus.ASSIGNE, ParcelStatus.SOUS_TRAITE},
+    ParcelStatus.EN_DEPOT: {ParcelStatus.ASSIGNE, ParcelStatus.SOUS_TRAITE, ParcelStatus.ANNULE},
     ParcelStatus.ASSIGNE: {
         ParcelStatus.EN_COURS,
         ParcelStatus.SOUS_TRAITE,
         ParcelStatus.EN_DEPOT,
         ParcelStatus.ASSIGNE,
+        ParcelStatus.ANNULE,
     },
     ParcelStatus.EN_COURS: {
         ParcelStatus.LIVRE,
@@ -85,6 +91,7 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
         ParcelStatus.ANNULE_RETOUR,
         ParcelStatus.ASSIGNE,
         ParcelStatus.SOUS_TRAITE,
+        ParcelStatus.ANNULE,
     },
     ParcelStatus.SOUS_TRAITE: {
         ParcelStatus.LIVRE,
@@ -94,6 +101,7 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
         ParcelStatus.REPORTE,
         ParcelStatus.EN_DEPOT,
         ParcelStatus.CLOTURE_CAISSE,
+        ParcelStatus.ANNULE,
     },
     ParcelStatus.LIVRE: {
         ParcelStatus.ENCAISSE,
@@ -107,6 +115,7 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
         ParcelStatus.EN_DEPOT,
         ParcelStatus.ASSIGNE,
         ParcelStatus.REPORTE,  # changement de date uniquement (le motif initial est conservé)
+        ParcelStatus.ANNULE,
     },
     # Un colis reporté ne peut plus être refusé (pas de REPORTE -> ANNULE_RETOUR).
     # Un colis refusé peut encore être reporté, mais jamais refusé une seconde fois.
@@ -117,6 +126,9 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
     },
     ParcelStatus.LIVRE_ENCAISSE: {ParcelStatus.CLOTURE_CAISSE},
     ParcelStatus.RETOUR_BOUTIQUE: set(),
+    # Statut final : un colis annulé reste au quai. Pas de RETOUR_BOUTIQUE ensuite, car le
+    # reversement facture les frais de tout RETOUR_BOUTIQUE à l'expéditeur (règle du refus).
+    ParcelStatus.ANNULE: set(),
     ParcelStatus.CLOTURE_CAISSE: set(),
 }
 
@@ -176,6 +188,12 @@ class ParcelStateMachine:
             if ctx.partner_fee is None or ctx.partner_fee < 0:
                 raise MissingRequiredDataException(
                     "La sous-traitance en gare requiert obligatoirement le montant des frais de fret (>= 0 Ar)."
+                )
+
+        elif to_status == ParcelStatus.ANNULE:
+            if not ctx.incident_reason or not ctx.incident_reason.strip():
+                raise MissingRequiredDataException(
+                    "L'annulation d'un colis requiert obligatoirement un motif."
                 )
 
         elif to_status == ParcelStatus.LIVRE:

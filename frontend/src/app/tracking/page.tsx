@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  Ban,
   Truck,
   RotateCcw,
   Search,
@@ -57,7 +58,7 @@ import {
   MotifType,
 } from "../../lib/api";
 import { UserItem } from "../../types";
-import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown, getVendorPrepaidAmount } from "@/lib/cashSettlement";
+import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown, getVendorPrepaidAmount, montantsPourInfo } from "@/lib/cashSettlement";
 import {
   appliquerConfigDetection,
   detectAxisClient,
@@ -171,7 +172,9 @@ export default function TrackingPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<"DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY" | "PHONE" | null>(null);
+  const [activeModal, setActiveModal] = useState<"DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "ANNULER" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY" | "PHONE" | null>(null);
+  // Annulation (statut ANNULE) : motif obligatoire, colis remis au quai, montants non comptés
+  const [annulReason, setAnnulReason] = useState<string>("");
   const [targetParcel, setTargetParcel] = useState<Parcel | null>(null);
   const [historyModalParcel, setHistoryModalParcel] = useState<any | null>(null);
   // Mémo « pour mémoire » et mise en attente au pointage
@@ -190,7 +193,7 @@ export default function TrackingPage() {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
     return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
   };
-  const STATUTS_RECAP = ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "ANNULE_RETOUR", "REPORTE", "SOUS_TRAITE"];
+  const STATUTS_RECAP = ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "ANNULE_RETOUR", "ANNULE", "REPORTE", "SOUS_TRAITE"];
   const closedIdsOf = (sender: string): number[] =>
     scopedParcels
       .filter((p) => (p.sender_name || "") === sender && STATUTS_RECAP.includes(p.status))
@@ -217,6 +220,9 @@ export default function TrackingPage() {
         } else if (p.status === "ANNULE_RETOUR") {
           icone = "❌";
           libelle = "Refusé";
+        } else if (p.status === "ANNULE") {
+          icone = "🚫";
+          libelle = "Annulé (colis au quai)";
         } else if (p.status === "REPORTE") {
           icone = "⏳";
           libelle = p.reschedule_date ? `Reporté au ${dateReportFr(p.reschedule_date)}` : "Reporté";
@@ -228,8 +234,14 @@ export default function TrackingPage() {
         }
         const ar = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString('fr-FR')} Ar`;
         let ligne = `${icone} BDR-${p.tracking_number} • ${p.recipient_name} (${p.recipient_phone}) — ${libelle}`;
-        ligne += `
+        if (p.status === "ANNULE" || p.status === "ANNULE_RETOUR") {
+          // Rien à encaisser : montants rappelés pour information (rapprochement)
+          ligne += `
+     Pour information : COD ${ar(p.merchandise_amount)} • Frais ${ar(p.delivery_fee)} • rien encaissé`;
+        } else {
+          ligne += `
      COD : ${ar(p.merchandise_amount)} • Frais : ${ar(p.delivery_fee)} • Total à encaisser : ${ar(p.total_to_collect)}`;
+        }
         const details = [p.incident_reason ? `Motif : ${p.incident_reason}` : null, p.note_pointage ? `Note : ${p.note_pointage}` : null].filter(Boolean);
         if (details.length) ligne += `\n     ↳ ${details.join(" | ")}`;
         lignes.push(ligne);
@@ -575,6 +587,7 @@ export default function TrackingPage() {
       ENCAISSE: scopedParcels.filter((p) => matchesStatusFilter(p.status, "ENCAISSE")).length,
       REPORTE: scopedParcels.filter((p) => matchesStatusFilter(p.status, "REPORTE")).length,
       ANNULE_RETOUR: scopedParcels.filter((p) => matchesStatusFilter(p.status, "ANNULE_RETOUR")).length,
+      ANNULE: scopedParcels.filter((p) => matchesStatusFilter(p.status, "ANNULE")).length,
       SOUS_TRAITE: scopedParcels.filter((p) => matchesStatusFilter(p.status, "SOUS_TRAITE")).length,
       EN_ATTENTE: scopedParcels.filter((p) => p.en_attente).length,
     };
@@ -626,15 +639,19 @@ export default function TrackingPage() {
     const inProgress = list.filter((p) => ["ASSIGNE", "EN_COURS"].includes(p.status)).length;
     const rescheduled = list.filter((p) => p.status === "REPORTE").length;
     const canceled = list.filter((p) => p.status === "ANNULE_RETOUR").length;
+    const annulled = list.filter((p) => p.status === "ANNULE").length;
     const outsourced = list.filter((p) => p.status === "SOUS_TRAITE").length;
 
     const collectedCash = list
       .filter((p) => ["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status))
       .reduce((sum, p) => sum + (p.total_to_collect || 0), 0);
 
-    const theoreticalCash = list.reduce((sum, p) => sum + (p.total_to_collect || 0), 0);
+    // Colis annulé : affiché pour information, jamais compté dans l'argent attendu
+    const theoreticalCash = list
+      .filter((p) => p.status !== "ANNULE")
+      .reduce((sum, p) => sum + (p.total_to_collect || 0), 0);
 
-    const completionRate = total > 0 ? Math.round(((delivered + canceled + outsourced) / total) * 100) : 0;
+    const completionRate = total > 0 ? Math.round(((delivered + canceled + annulled + outsourced) / total) * 100) : 0;
 
     return {
       total,
@@ -643,6 +660,7 @@ export default function TrackingPage() {
       inProgress,
       rescheduled,
       canceled,
+      annulled,
       outsourced,
       collectedCash,
       theoreticalCash,
@@ -936,7 +954,7 @@ export default function TrackingPage() {
   };
 
   const openModal = (
-    modalType: "DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY",
+    modalType: "DELIVER" | "MARK_DELIVERED" | "PREPAID" | "RESCHEDULE" | "CANCEL" | "ANNULER" | "OUTSOURCE" | "REASSIGN" | "EDIT_DELIVERY",
     parcel: Parcel
   ) => {
     setTargetParcel(parcel);
@@ -958,6 +976,7 @@ export default function TrackingPage() {
     setIsCreatingRescheduleReason(false);
     setNewCancelReasonInput("");
     setNewRescheduleReasonInput("");
+    setAnnulReason("");
     setIsPartialDelivery(false);
     setPartialMerchandiseAmount(parcel.merchandise_amount || 0);
     setPartialReturnNotes("");
@@ -1244,6 +1263,13 @@ export default function TrackingPage() {
         // Montant chiffré : c'est lui que la décharge du soir réclame au livreur.
         payload.montant_encaisse_livreur =
           cancelFeeOption === "FRAIS_ENCAISSES" ? Math.min(Number(cancelCollectedFee) || 0, expectedFee) : 0;
+      } else if (activeModal === "ANNULER") {
+        // Commande annulée : colis remis au quai ; rien encaissé, rien réclamé (affiché pour information)
+        payload.status = "ANNULE";
+        payload.incident_reason = annulReason.trim();
+        if (!payload.incident_reason) {
+          throw new Error("Veuillez préciser le motif de l'annulation.");
+        }
       } else if (activeModal === "OUTSOURCE") {
         if (!partnerName.trim()) throw new Error("Choisissez la coopérative de transport.");
         payload.status = "SOUS_TRAITE";
@@ -1538,7 +1564,8 @@ L'encaissement reste à faire colis par colis.`)) return;
       ENCAISSE: { bg: "bg-[#dcfce7]", text: "text-[#065f46]", label: "Encaissé" },
       LIVRE_ENCAISSE: { bg: "bg-[#dcfce7]", text: "text-[#065f46]", label: "Livré & Encaissé" },
       REPORTE: { bg: "bg-[#ffedd5]", text: "text-[#92400e]", label: "Reporté" },
-      ANNULE_RETOUR: { bg: "bg-[#ffe4e6]", text: "text-[#991b1b]", label: "Annulé / Retour" },
+      ANNULE_RETOUR: { bg: "bg-[#ffe4e6]", text: "text-[#991b1b]", label: "Refusé / Retour" },
+      ANNULE: { bg: "bg-[#f4f4f5]", text: "text-[#3f3f46]", label: "Annulé (au quai)" },
       SOUS_TRAITE: { bg: "bg-[#f3e8ff]", text: "text-[#6b21a8]", label: "Sous-traité Gare" },
       RETOUR_BOUTIQUE: { bg: "bg-[#f1f5f9]", text: "text-[#334155]", label: "Retour Boutique" },
       CLOTURE_CAISSE: { bg: "bg-[#ecfdf5]", text: "text-[#047857]", label: "Clôturé Caisse" },
@@ -1860,7 +1887,8 @@ L'encaissement reste à faire colis par colis.`)) return;
               <span className="text-teal-700" title="Colis Livrés">📦 {stats.delivered}</span>
               <span className="text-emerald-700" title="Colis Encaissés">💰 {stats.cashed}</span>
               <span className="text-amber-700" title="Reportés">⏳ {stats.rescheduled}</span>
-              <span className="text-rose-700" title="Refus / Annulés">✕ {stats.canceled}</span>
+              <span className="text-rose-700" title="Refus">✕ {stats.canceled}</span>
+              <span className="text-zinc-600" title="Annulés (au quai, non comptés)">🚫 {stats.annulled}</span>
               <span className="text-purple-700" title="Sous-traités">🚚 {stats.outsourced}</span>
             </div>
           </div>
@@ -1998,7 +2026,8 @@ L'encaissement reste à faire colis par colis.`)) return;
             { id: "LIVRE", label: "Livrés" },
             { id: "ENCAISSE", label: "Encaissés" },
             { id: "REPORTE", label: "Reportés" },
-            { id: "ANNULE_RETOUR", label: "Refus / Annulés" },
+            { id: "ANNULE_RETOUR", label: "Refus" },
+            { id: "ANNULE", label: "Annulés (au quai)" },
             { id: "SOUS_TRAITE", label: "Sous-traités Gare" },
             { id: "EN_ATTENTE", label: "⏸ En attente" },
           ].map((tab) => {
@@ -2186,7 +2215,9 @@ L'encaissement reste à faire colis par colis.`)) return;
               const canDeliver = parcel.status === "ASSIGNE" || parcel.status === "EN_COURS";
               const canReschedule = canDeliver || parcel.status === "REPORTE";
               const canOutsource = canDeliver || parcel.status === "EN_DEPOT";
-              const isCompleted = ["LIVRE_ENCAISSE", "CLOTURE_CAISSE", "SOUS_TRAITE", "ANNULE_RETOUR"].includes(parcel.status);
+              const isCompleted = ["LIVRE_ENCAISSE", "CLOTURE_CAISSE", "SOUS_TRAITE", "ANNULE_RETOUR", "ANNULE"].includes(parcel.status);
+              // Annulation possible tant que le colis n'est ni livré, ni encaissé, ni refusé (FSM backend)
+              const canAnnuler = ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE", "SOUS_TRAITE"].includes(parcel.status);
 
               return (
                 <div
@@ -2319,12 +2350,26 @@ L'encaissement reste à faire colis par colis.`)) return;
 
                     {/* Financial Block (COD) */}
                     <div className="pc-amount">
-                      {parcel.status === "ANNULE_RETOUR" || parcel.status === "RETOUR_BOUTIQUE" ? (
+                      {parcel.status === "ANNULE" ? (
+                        // Colis annulé : remis au quai, rien à percevoir ; montants rappelés pour le rapprochement
+                        <div data-cy={`annulled-amount-${parcel.id}`} className="flex flex-col items-end">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 border border-zinc-300 text-xs font-bold">
+                            <Ban className="w-3.5 h-3.5 text-zinc-500" />
+                            Annulé : colis au quai, rien à percevoir
+                          </span>
+                          <span className="text-[10px] text-zinc-500 font-semibold mt-0.5">
+                            Pour information (non compté) : {montantsPourInfo(parcel)}
+                          </span>
+                        </div>
+                      ) : parcel.status === "ANNULE_RETOUR" || parcel.status === "RETOUR_BOUTIQUE" ? (
                         // Colis refusé : rien n'a été perçu ; seuls des frais éventuels restent dus par l'expéditeur
                         <div data-cy={`refused-amount-${parcel.id}`} className="flex flex-col items-end">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 text-xs font-bold">
                             <XCircle className="w-3.5 h-3.5 text-rose-600" />
                             Refusé : marchandise non perçue
+                          </span>
+                          <span className="text-[10px] text-slate-500 font-semibold mt-0.5">
+                            Pour information : {montantsPourInfo(parcel)}
                           </span>
                           {calculateVendorPayoutBreakdown(parcel).feeToRecover > 0 && (
                             <span className="text-[10px] text-rose-700 font-semibold mt-0.5">
@@ -2398,7 +2443,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               ⏸ En attente
                             </span>
                           )}
-                          {!["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status) && (
+                          {!["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE"].includes(parcel.status) && (
                             <button
                               type="button"
                               data-cy={`btn-phone-colis-${parcel.id}`}
@@ -2426,7 +2471,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               📋 Récap
                             </button>
                           )}
-                          {(parcel.en_attente || !["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(parcel.status)) && (
+                          {(parcel.en_attente || !["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE"].includes(parcel.status)) && (
                             <button
                               type="button"
                               data-cy={`btn-pointage-note-${parcel.id}`}
@@ -2685,6 +2730,20 @@ L'encaissement reste à faire colis par colis.`)) return;
                             </button>
                           )}
 
+                          {/* Commande annulée : colis remis au quai, plus compté nulle part */}
+                          {canAnnuler && (
+                            <button
+                              data-cy={`btn-annuler-${parcel.id}`}
+                              disabled={!!parcel.en_attente}
+                              onClick={() => openModal("ANNULER", parcel)}
+                              className="pc-btn pc-btn-danger-outline"
+                              title="Commande annulée : le colis est remis au quai, son COD et ses frais ne sont plus comptés"
+                            >
+                              <Ban className="w-3.5 h-3.5 text-zinc-600" />
+                              Annuler
+                            </button>
+                          )}
+
                           {parcel.flux_type === "PROVINCE" && canOutsource && (
                             <button
                               data-cy={`btn-outsource-${parcel.id}`}
@@ -2769,6 +2828,11 @@ L'encaissement reste à faire colis par colis.`)) return;
                             Encaisser COD ({parcel.total_to_collect?.toLocaleString()} Ar)
                           </button>
                         )
+                      ) : parcel.status === "ANNULE" ? (
+                        <span data-cy={`annulled-final-${parcel.id}`} className="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2.5 py-1 rounded-lg border border-zinc-300 flex items-center gap-1">
+                          <Ban className="w-3.5 h-3.5 text-zinc-500" />
+                          Annulé — colis au quai (statut final)
+                        </span>
                       ) : parcel.status === "ANNULE_RETOUR" ? (
                         <>
                         {/* Un colis refusé peut encore être reporté (mais jamais refusé une 2e fois) */}
@@ -2796,6 +2860,19 @@ L'encaissement reste à faire colis par colis.`)) return;
                         <span className="text-xs font-semibold text-slate-400 italic px-2 py-1">
                           Pointage clôturé
                         </span>
+                      )}
+
+                      {parcel.status === "SOUS_TRAITE" && canAnnuler && (
+                        <button
+                          data-cy={`btn-annuler-${parcel.id}`}
+                          disabled={!!parcel.en_attente}
+                          onClick={() => openModal("ANNULER", parcel)}
+                          className="pc-btn pc-btn-danger-outline"
+                          title="Commande annulée : le colis est remis au quai, son COD et ses frais ne sont plus comptés"
+                        >
+                          <Ban className="w-3.5 h-3.5 text-zinc-600" />
+                          Annuler
+                        </button>
                       )}
 
                       {currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
@@ -3078,6 +3155,8 @@ L'encaissement reste à faire colis par colis.`)) return;
                         ? { txt: "Livré", cls: "text-emerald-700" }
                         : p.status === "ANNULE_RETOUR"
                         ? { txt: "Refusé", cls: "text-rose-700" }
+                        : p.status === "ANNULE"
+                        ? { txt: "Annulé (au quai)", cls: "text-zinc-600" }
                         : p.status === "REPORTE"
                         ? { txt: p.reschedule_date ? `Reporté au ${dateReportFr(p.reschedule_date)}` : "Reporté", cls: "text-amber-700" }
                         : { txt: "Sous-traité", cls: "text-indigo-700" };
@@ -4029,7 +4108,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                 <XCircle className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-black text-lg text-slate-800">Signaler un Refus ou Annulation</h3>
+                <h3 className="font-black text-lg text-slate-800">Signaler un Refus</h3>
                 <p className="text-xs text-slate-500">
                   Colis BDR-{targetParcel.tracking_number} • {targetParcel.recipient_name}
                 </p>
@@ -4329,6 +4408,74 @@ L'encaissement reste à faire colis par colis.`)) return;
               >
                 <XCircle className="w-4 h-4" />
                 Confirmer le Refus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL : ANNULATION (colis remis au quai) ================= */}
+      {activeModal === "ANNULER" && targetParcel && (
+        <div
+          data-cy="modal-annuler"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-zinc-100 text-zinc-700 rounded-xl">
+                <Ban className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg text-slate-800">Annuler le colis</h3>
+                <p className="text-xs text-slate-500">
+                  Colis BDR-{targetParcel.tracking_number} • {targetParcel.recipient_name}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs text-zinc-700 space-y-1">
+              <p className="font-bold">Pour information (ne sera compté nulle part) :</p>
+              <p className="font-mono">{montantsPourInfo(targetParcel)}</p>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block uppercase tracking-wider mb-1">
+                Motif de l&apos;annulation (obligatoire)
+              </label>
+              <textarea
+                data-cy="input-annul-reason"
+                value={annulReason}
+                onChange={(e) => setAnnulReason(e.target.value)}
+                rows={3}
+                placeholder="Ex. : commande annulée par l'expéditeur, doublon…"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-zinc-400"
+              />
+            </div>
+
+            <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              Le colis passera au statut <strong>Annulé</strong> et sera <strong>remis au quai</strong>. Il reste
+              visible dans l&apos;historique, le relevé de la tournée et le relevé de l&apos;expéditeur, mais
+              n&apos;entre ni dans la caisse, ni dans la décharge du livreur, ni dans le reversement.
+              <strong> Statut final</strong> : il ne pourra plus être réaffecté.
+            </p>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="px-4 py-2 font-bold text-xs text-slate-600 hover:bg-slate-100 rounded-xl transition"
+              >
+                Fermer
+              </button>
+              <button
+                data-cy="btn-confirm-annuler"
+                type="button"
+                onClick={submitPointage}
+                disabled={isSubmitting || !annulReason.trim()}
+                className="px-5 py-2.5 bg-zinc-700 hover:bg-zinc-800 disabled:opacity-50 text-white font-black text-xs rounded-xl shadow-lg transition flex items-center gap-1.5"
+              >
+                <Ban className="w-4 h-4" />
+                Confirmer l&apos;annulation
               </button>
             </div>
           </div>

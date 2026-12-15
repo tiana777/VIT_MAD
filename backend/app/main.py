@@ -57,6 +57,37 @@ def assurer_colonne_frais_chez_vendeur() -> None:
         ))
 
 
+STATUTS_COLIS = (
+    "EN_DEPOT", "ASSIGNE", "EN_COURS", "SOUS_TRAITE", "LIVRE", "ENCAISSE", "LIVRE_ENCAISSE",
+    "REPORTE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE", "CLOTURE_CAISSE",
+)
+
+
+@app.on_event("startup")
+def assurer_statut_annule() -> None:
+    """Autorise le statut ANNULE dans la contrainte colis_statut_check d'une base existante.
+
+    L'installateur n'altère jamais une contrainte : sans cela, annuler un colis échouait en base.
+    La liste est seulement élargie (tous les statuts déjà présents restent valides) : aucune
+    donnée n'est modifiée. Sans effet si le statut est déjà autorisé.
+    """
+    from sqlalchemy import text as sql
+    from backend.app.infrastructure.database.connection import engine
+
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as conn:
+        definition = conn.execute(sql(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conname = 'colis_statut_check' AND conrelid = 'colis'::regclass"
+        )).scalar()
+        if definition is None or "'ANNULE'::" in definition:
+            return
+        liste = ", ".join(f"'{s}'" for s in STATUTS_COLIS)
+        conn.execute(sql("ALTER TABLE colis DROP CONSTRAINT colis_statut_check"))
+        conn.execute(sql(f"ALTER TABLE colis ADD CONSTRAINT colis_statut_check CHECK (statut IN ({liste}))"))
+
+
 # Mount REST Routers
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(parcel_router, prefix=settings.API_V1_STR)

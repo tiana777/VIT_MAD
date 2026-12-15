@@ -13,7 +13,11 @@ interface ColisMontants {
   frais_prepayes_vendeur?: boolean | null;
   flux_type?: string | null;
   encaissement_lieu?: string | null;
+  status?: string | null;
 }
+
+/** Colis annulé (remis au quai) : plus rien à recouvrer, montants affichés pour information. */
+const annule = (p: ColisMontants) => p.status === "ANNULE";
 
 export function fraisPayesParClient(p: ColisMontants): number {
   if (p.frais_prepayes_vendeur || p.flux_type === "PROVINCE") return 0;
@@ -21,10 +25,12 @@ export function fraisPayesParClient(p: ColisMontants): number {
 }
 
 export function marchandiseARecouvrer(p: ColisMontants): number {
+  if (annule(p)) return 0;
   return p.encaissement_lieu === "SIEGE" ? 0 : Number(p.merchandise_amount || 0);
 }
 
 export function fraisARecouvrer(p: ColisMontants): number {
+  if (annule(p)) return 0;
   return p.encaissement_lieu === "SIEGE" ? 0 : fraisPayesParClient(p);
 }
 
