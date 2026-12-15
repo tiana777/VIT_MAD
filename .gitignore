@@ -30,6 +30,7 @@ htmlcov/
 # Node & Next.js
 node_modules/
 .next/
+.next-*/
 out/
 .vercel
 *.tsbuildinfo
@@ -52,6 +53,10 @@ backend/.env
 backend/tms.db
 
 # Installation production : identifiants générés (à supprimer après usage)
-installation_production/identifiants_initiaux.txt
+installation/identifiants_initiaux.txt
 _sauvegardes_bdd/
-installation_production/sauvegardes/
+sauvegardes/
+logs/
+log/
+backend/.env.dev
+.tms_mode

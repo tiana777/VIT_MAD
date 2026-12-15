@@ -29,7 +29,7 @@ def main() -> int:
 
     if "prod" in nom.lower():
         print(f"\n[REFUS] '{nom}' est une base de PRODUCTION : seed.bat ne s'exécute jamais dessus.")
-        print("        Aucune donnée n'a été touchée. Pour une mise à jour : installation_production\\installer.bat")
+        print("        Aucune donnée n'a été touchée. Pour une mise à jour : installation\\installer.bat")
         return 2
 
     try:

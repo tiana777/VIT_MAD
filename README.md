@@ -60,27 +60,30 @@ Assurez-vous que les outils suivants sont installés sur votre machine :
 
 ---
 
-## 🚀 Lancement Rapide en 1 Clic (Windows)
+## 🚀 Lancement : un seul fichier, `TMS.bat` (Windows)
 
-Un script batch automatisé est fourni à la racine pour démarrer la plateforme complète et ouvrir le navigateur dès que les services sont opérationnels :
+Double-cliquez sur **`TMS.bat`** à la racine (droits administrateur demandés) :
 
-1. **Démarrer les serveurs et ouvrir le navigateur** :
-   Double-cliquez sur :
-   ```cmd
-   start.bat
-   ```
-   Ce script :
-   - Vérifie la présence du backend et des dépendances frontend.
-   - Lance le backend FastAPI (port 8000) et le frontend Next.js (port 3000) dans deux fenêtres distinctes.
-   - Attend la disponibilité effective des deux serveurs.
-   - Ouvre automatiquement **`http://localhost:3000`** dans votre navigateur par défaut.
+| Option | Commande directe | Effet |
+|---|---|---|
+| 1 | `TMS.bat prod` | Démarre / redémarre la **production** (services Windows, base de `backend\.env`) |
+| 2 | `TMS.bat stop` | Arrête la production et le mode dev |
+| 3 | `TMS.bat maj` | Mise à jour : **sauvegarde vérifiée**, dépendances, compilation, redémarrage, contrôle du nombre de colis |
+| 4 | `TMS.bat statut` | Mode actuel, services, ports, bases et nombre de colis, dernière sauvegarde |
+| 5 | `TMS.bat dev` | **Mode développement** : arrête la prod, lance `uvicorn --reload` + `next dev` sur la base **`tms_express_dev`** (`backend\.env.dev`) |
+| 6 | `TMS.bat copie-dev` | Remplace la base dev par une copie de la prod (la prod n'est que lue) |
+| 7 | `TMS.bat test` | Données de test, **base dev uniquement** |
+| 8 | `TMS.bat sauvegarde` | Sauvegarde de la prod dans `sauvegardes\` (30 dernières gardées) |
 
-2. **Arrêter tous les serveurs proprement** :
-   Double-cliquez sur :
-   ```cmd
-   stop.bat
-   ```
-   Ce script libère instantanément les ports 8000 et 3000.
+`start.bat` et `stop.bat` restent comme raccourcis de `TMS.bat prod` et `TMS.bat stop`.
+
+**Protection des données de production**
+- La prod ne tourne qu'en services Windows : une seule base possible, celle de `backend\.env`.
+- Une variable Windows `DATABASE_URL` qui contredirait `backend\.env` bloque le démarrage.
+- Démarrage bloqué si la base de prod est vide alors que sa dernière sauvegarde contient des colis.
+- En mode dev, le backend refuse toute base dont le nom contient « prod ».
+
+Installation d'un nouveau poste ou mise à jour du schéma : `installation\installer.bat` (voir `installation\README.md`).
 
 ---
 

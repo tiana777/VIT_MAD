@@ -4,12 +4,20 @@ import os
 from pathlib import Path
 from pydantic import BaseModel
 
-# Chargement automatique des variables d'environnement depuis backend/.env ou racine
-for env_candidate in [
-    Path(__file__).resolve().parent.parent.parent / ".env",
+# Mode développement (TMS_MODE=dev, posé par TMS.bat) : backend/.env.dev, jamais la base de production.
+# Sinon : backend/.env (production). Une variable d'environnement déjà définie reste prioritaire
+# (les tests y posent leur base SQLite) ; TMS.bat signale tout DATABASE_URL Windows en conflit.
+_MODE_DEV = os.getenv("TMS_MODE", "").strip().lower() == "dev"
+_BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+_candidats = [
+    _BACKEND_DIR / ".env",
     Path.cwd() / "backend" / ".env",
     Path.cwd() / ".env",
-]:
+]
+if _MODE_DEV:
+    _candidats = [_BACKEND_DIR / ".env.dev"]
+
+for env_candidate in _candidats:
     if env_candidate.exists():
         try:
             with open(env_candidate, "r", encoding="utf-8") as f:
@@ -74,6 +82,11 @@ def _check_required_secrets(s: Settings) -> None:
     problems = []
     if not s.DATABASE_URL.strip():
         problems.append("DATABASE_URL")
+    if _MODE_DEV and "prod" in s.DATABASE_URL.rsplit("/", 1)[-1].split("?")[0].lower():
+        raise RuntimeError(
+            "Mode développement refusé : la base configurée est une base de PRODUCTION. "
+            "Corrigez DATABASE_URL dans backend/.env.dev (base tms_express_dev)."
+        )
     if len(s.SECRET_KEY) < _MIN_SECRET_LENGTH:
         problems.append(f"SECRET_KEY (au moins {_MIN_SECRET_LENGTH} caractères)")
     if problems:

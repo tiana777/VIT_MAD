@@ -3,7 +3,7 @@ setlocal EnableExtensions
 chcp 65001 >nul
 title TMS EXPRESS - Installation propre (production)
 
-:: Se placer à la racine du projet (dossier parent de installation_production)
+:: Se placer à la racine du projet (dossier parent de installation)
 cd /d "%~dp0\.."
 
 set "PY_CMD="
@@ -20,7 +20,7 @@ if not defined PY_CMD (
 
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
-%PY_CMD% installation_production\installer.py %*
+%PY_CMD% installation\installer.py %*
 if errorlevel 1 (
     echo.
     echo [ERREUR] L'installation s'est arretee. Lisez le message ci-dessus, corrigez, puis relancez.

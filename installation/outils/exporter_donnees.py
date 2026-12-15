@@ -1,7 +1,7 @@
-"""Exporte les données de référence (lecture seule) vers installation_production/donnees/*.json.
+"""Exporte les données de référence (lecture seule) vers installation/donnees/*.json.
 
 Usage (depuis la racine du projet) :
-    backend\\.venv\\Scripts\\python.exe installation_production\\outils\\exporter_donnees.py
+    backend\\.venv\\Scripts\\python.exe installation\\outils\\exporter_donnees.py
 
 Ce qui est exporté : axes, zones, destinations, livreurs, partenaires, expéditeurs,
 paramètres entreprise / système, comptes du personnel.
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from sqlalchemy import text  # noqa: E402
 from backend.app.infrastructure.database.connection import engine  # noqa: E402
 
-OUT = ROOT / "installation_production" / "donnees"
+OUT = ROOT / "installation" / "donnees"
 
 # table -> (fichier, colonnes exclues)
 TABLES = {

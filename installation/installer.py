@@ -5,15 +5,15 @@ Ce qui est fait, dans l'ordre :
   2. Environnement Python backend\\.venv + dépendances (requirements.txt).
   3. backend\\.env : DATABASE_URL, SECRET_KEY générée (conservée si elle existe), CORS_ORIGINS
      (localhost + IP locales détectées + --host + origines déjà présentes).
-  4. Base PostgreSQL neuve + schéma + données de départ (installation_production\\donnees).
+  4. Base PostgreSQL neuve + schéma + données de départ (installation\\donnees).
      Une base déjà remplie n'est JAMAIS effacée : elle est sauvegardée (pg_dump, dossier
-     installation_production\\sauvegardes), puis mise à jour (tables et colonnes manquantes ajoutées),
+     sauvegardes), puis mise à jour (tables et colonnes manquantes ajoutées),
      sans modifier les données enregistrées.
   5. Frontend : frontend\\.env.local (sans URL d'API figée, sauf --api-url), npm ci, npm run build (sauf --sans-frontend).
   6. Pare-feu Windows : ports 3000 et 8000 ouverts en réseau privé/domaine (sauf --sans-pare-feu).
 
 Usage (depuis la racine du projet) :
-    python installation_production\\installer.py --db-name tms_express_prod
+    python installation\\installer.py --db-name tms_express_prod
 Le mot de passe PostgreSQL est demandé en saisie masquée (ou variable TMS_PG_PASSWORD).
 """
 
@@ -34,7 +34,7 @@ FRONTEND = ROOT / "frontend"
 VENV = BACKEND / ".venv"
 IS_WINDOWS = os.name == "nt"
 VENV_PY = VENV / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
-IDENTIFIANTS = ROOT / "installation_production" / "identifiants_initiaux.txt"
+IDENTIFIANTS = ROOT / "installation" / "identifiants_initiaux.txt"
 
 
 def etape(titre: str) -> None:
@@ -133,7 +133,7 @@ def ecrire_env_backend(db_url: str, hotes: list[str]) -> None:
     for o in liste:
         print(f"       {o}")
     contenu = [
-        "# Généré par installation_production/installer.py — ne pas versionner",
+        "# Généré par installation/installer.py — ne pas versionner",
         f"DATABASE_URL={db_url}",
         f"SECRET_KEY={cle}",
         f"CORS_ORIGINS={origines}",
@@ -150,7 +150,7 @@ def charger_base(db_url: str) -> None:
     env["DATABASE_URL"] = db_url
     env["PYTHONPATH"] = str(ROOT)
     env["PYTHONIOENCODING"] = "utf-8"
-    cmd = [str(VENV_PY), "-W", "ignore", str(ROOT / "installation_production" / "outils" / "charger_donnees.py"),
+    cmd = [str(VENV_PY), "-W", "ignore", str(ROOT / "installation" / "outils" / "charger_donnees.py"),
            "--identifiants", str(IDENTIFIANTS)]
     lancer(cmd, cwd=str(ROOT), env=env)
 
@@ -240,7 +240,7 @@ def configurer_frontend(api_url: str | None) -> None:
         print(f"   [OK] frontend\\.env.local : API forcée = {api_url}")
     else:
         contenu = (
-            "# Généré par installation_production/installer.py\n"
+            "# Généré par installation/installer.py\n"
             "# NEXT_PUBLIC_API_URL absent : l'API est jointe à l'adresse du serveur vue par chaque poste (port 8000).\n"
             "# Pour forcer une URL : relancer l'installation avec --api-url http://serveur:8000/api/v1\n"
         )
@@ -349,7 +349,7 @@ def main() -> None:
         print(f"    http://{h}:3000")
     print(f"  Identifiants initiaux : {IDENTIFIANTS}")
     print("  -> Notez-les, changez les mots de passe, puis SUPPRIMEZ ce fichier.")
-    print("  Démarrage : start.bat à la racine du projet.")
+    print("  Démarrage : TMS.bat à la racine du projet (option 1).")
 
 
 if __name__ == "__main__":
