@@ -251,3 +251,11 @@ def test_compte_fantome_tout_puissant_sans_trace():
     apres = etat()
     # Aucune ligne d'historique ajoutée, dernier agent inchangé (le vrai agent demeure)
     assert apres == avant, f"le fantôme a laissé une trace : avant={avant} après={apres}"
+
+    # 4) Un agent NORMAL, lui, laisse bien une trace (la traçabilité des autres est intacte)
+    _, recep = _compte("RECEPTIONNISTE")
+    assert client.patch(f"{API}/parcels/{pid}/pointage-note", headers=recep,
+                        json={"note_pointage": "vu par réceptionniste"}).status_code == 200
+    apres_agent = etat()
+    assert apres_agent[0] == avant[0] + 1, "l'action d'un agent normal devrait ajouter une ligne d'historique"
+    assert apres_agent[1] == "Test RECEPTIONNISTE", "le dernier agent devrait être l'agent normal"
