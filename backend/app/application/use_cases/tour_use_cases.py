@@ -33,6 +33,7 @@ from backend.app.infrastructure.persistence.models import (
     PerformanceEvaluationORM,
     TourORM,
 )
+from backend.app.infrastructure.security.rbac import acteur_fantome
 from backend.app.infrastructure.persistence.repositories import (
     PostgresCourierRepository,
     PostgresDisputeRepository,
@@ -84,6 +85,10 @@ class TourUseCases:
         Avant : affectation, départ, retrait et clôture étaient enregistrés sans utilisateur,
         on ne savait pas qui avait assigné ou démarré une tournée.
         """
+        # Compte fantôme (sysadmin) : aucune trace pour les actions de tournée.
+        if acteur_fantome(self.db, user_id, user_role):
+            return
+
         now = datetime.now(timezone.utc)
         self.db.add(
             ParcelStatusHistoryORM(

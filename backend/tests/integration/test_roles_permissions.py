@@ -182,3 +182,72 @@ def test_suppression_hors_depot_suit_la_permission():
         assert client.delete(f"{API}/parcels/{pid}", headers=recep).status_code == 200
     finally:
         client.patch(f"{API}/roles/RECEPTIONNISTE", headers=admin, json={"permissions": origine})
+
+
+def _creer_sysadmin():
+    """Crée le compte fantôme directement en base (impossible via l'API : rôle caché)."""
+    from backend.app.infrastructure.persistence.models import UserORM
+    from backend.app.infrastructure.security.auth import hash_password
+    from backend.app.domain.permissions import SYSADMIN
+
+    nom = f"ghost{uuid.uuid4().hex[:8]}"
+    db = SessionLocal()
+    try:
+        db.add(UserORM(username=nom, email=f"{nom}@sys.mg", role=SYSADMIN,
+                       nom_complet="Admin Système", mot_de_passe_hash=hash_password("ghost-pass"), actif=1))
+        db.commit()
+    finally:
+        db.close()
+    return _login(nom, "ghost-pass")
+
+
+def test_compte_fantome_tout_puissant_sans_trace():
+    from backend.app.domain.permissions import SYSADMIN, TOUTES
+    from backend.app.infrastructure.persistence.models import ParcelStatusHistoryORM
+
+    admin = _admin()
+    moi, ghost = _creer_sysadmin()
+
+    # 1) Toutes les permissions, et invisible dans les listes de comptes
+    db = SessionLocal()
+    try:
+        assert permissions_de(db, SYSADMIN) == set(TOUTES)
+    finally:
+        db.close()
+    assert moi["permissions"] == sorted(TOUTES)
+    listes = client.get(f"{API}/auth/users", headers=admin).json()
+    assert all(u["role"] != SYSADMIN for u in listes)
+    # Jamais dans la matrice des rôles
+    assert all(r["code"] != SYSADMIN for r in client.get(f"{API}/roles", headers=admin).json())
+
+    # 2) Un colis avec une trace réelle d'un agent
+    res = client.post(f"{API}/parcels", headers=admin, json={
+        "tracking_number": f"GH-{uuid.uuid4().hex[:8]}", "reception_date": "2026-11-10", "vendor_id": 1,
+        "recipient_name": "Client Fantome", "recipient_phone": "0341122334", "delivery_address": "Analakely",
+        "axis": "AXE_CENTRE", "flux_type": "COD", "merchandise_amount": 10000, "delivery_fee": 2000,
+    })
+    pid = res.json()["id"]
+    assert client.patch(f"{API}/parcels/{pid}/pointage-note", headers=admin,
+                        json={"note_pointage": "vu par agent"}).status_code == 200
+
+    def etat():
+        db = SessionLocal()
+        try:
+            n = db.query(ParcelStatusHistoryORM).filter(ParcelStatusHistoryORM.colis_id == pid).count()
+            from backend.app.infrastructure.persistence.models import ParcelORM
+            p = db.query(ParcelORM).filter(ParcelORM.id == pid).first()
+            return n, p.dernier_agent_nom
+        finally:
+            db.close()
+
+    avant = etat()
+
+    # 3) Le fantôme agit (tout-puissant) : changer la note, puis modifier le contact/adresse
+    assert client.patch(f"{API}/parcels/{pid}/pointage-note", headers=ghost,
+                        json={"note_pointage": "modifié par sysadmin"}).status_code == 200
+    assert client.patch(f"{API}/parcels/{pid}/contact", headers=ghost,
+                        json={"delivery_address": "Adresse changée par sysadmin"}).status_code == 200
+
+    apres = etat()
+    # Aucune ligne d'historique ajoutée, dernier agent inchangé (le vrai agent demeure)
+    assert apres == avant, f"le fantôme a laissé une trace : avant={avant} après={apres}"

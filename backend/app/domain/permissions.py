@@ -13,11 +13,21 @@ bloquer l'administration de l'application.
 """
 
 from dataclasses import dataclass
-from typing import Dict, FrozenSet, List
+from typing import Dict, FrozenSet, List, Optional
 
 SUPER_ADMIN = "SUPER_ADMIN"
 
+# Rôle « fantôme » : tout-puissant comme le Super Admin, mais ses actions ne sont JAMAIS
+# historisées ni journalisées, et le compte reste caché des listes et de la matrice des rôles.
+# Il n'est ni dans ROLES_SYSTEME ni dans le catalogue : il n'apparaît nulle part dans l'interface.
+SYSADMIN = "SYSADMIN"
+
 R, S, A, D, L = "RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "DIRECTEUR", "LIVREUR"
+
+
+def est_role_fantome(role: Optional[str]) -> bool:
+    """Vrai si ce rôle agit sans laisser de trace (compte sysadmin caché)."""
+    return role == SYSADMIN
 
 # Rôles livrés avec l'application (non supprimables)
 ROLES_SYSTEME: Dict[str, str] = {

@@ -195,6 +195,10 @@ export function HeaderUserRole() {
     displayBadgeBg = "bg-indigo-50 text-indigo-700 border border-indigo-200";
     displayIcon = "👔";
     displayTitle = userNom || "Superviseur";
+  } else if (roleCode === "SYSADMIN") {
+    displayBadge = "Admin système";
+    displayBadgeBg = "bg-slate-900 text-white border border-slate-900";
+    displayIcon = "🛠️";
   } else if (roleCode === "DIRECTEUR") {
     displayBadge = "Directeur";
     displayBadgeBg = "bg-violet-50 text-violet-700 border border-violet-200";

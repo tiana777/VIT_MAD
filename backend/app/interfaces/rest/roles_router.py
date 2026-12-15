@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from backend.app.domain.permissions import CATALOGUE, PAR_CODE, SUPER_ADMIN
+from backend.app.domain.permissions import CATALOGUE, PAR_CODE, SUPER_ADMIN, est_role_fantome
 from backend.app.infrastructure.database.connection import get_db
 from backend.app.infrastructure.persistence.models import AuditLogORM, RoleORM, RolePermissionORM, UserORM
 from backend.app.infrastructure.security.auth import get_current_user
@@ -57,6 +57,9 @@ def _role_dto(db: Session, role: RoleORM) -> RoleDTO:
 
 
 def _journal(db: Session, user: UserORM, action: str, details: dict) -> None:
+    # Compte fantôme (sysadmin) : aucune trace, même pour les changements de rôles.
+    if est_role_fantome(user.role):
+        return
     db.add(AuditLogORM(utilisateur_id=user.id, action=action, entite="role",
                        details=json.dumps(details, ensure_ascii=False)))
 
@@ -80,7 +83,8 @@ def lister_roles(
     current_user: UserORM = Depends(require_permission("roles.gerer", "utilisateurs.gerer", "utilisateurs.voir_tous")),
 ):
     permissions_de(db, current_user.role)  # initialise les rôles si besoin
-    roles = db.query(RoleORM).all()
+    # Le rôle fantôme (sysadmin) n'apparaît jamais dans la matrice des rôles.
+    roles = [r for r in db.query(RoleORM).all() if not est_role_fantome(r.code)]
     ordre = {SUPER_ADMIN: 0, "SUPERVISEUR": 1, "DIRECTEUR": 2, "RECEPTIONNISTE": 3, "LIVREUR": 4}
     roles.sort(key=lambda r: (ordre.get(r.code, 9), r.libelle))
     return [_role_dto(db, r) for r in roles]

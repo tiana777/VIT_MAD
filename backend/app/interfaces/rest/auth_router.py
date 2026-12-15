@@ -20,6 +20,7 @@ from backend.app.infrastructure.security.auth import (
     needs_rehash,
     verify_password,
 )
+from backend.app.domain.permissions import SYSADMIN
 from backend.app.infrastructure.security.rbac import (
     a_permission,
     permissions_de,
@@ -113,6 +114,8 @@ def list_users(
             detail="Accès restreint : vous ne pouvez consulter que la liste du personnel de réception.",
         )
     query = db.query(UserORM)
+    # Le compte fantôme (sysadmin) n'apparaît dans aucune liste de comptes.
+    query = query.filter(UserORM.role != SYSADMIN)
     if roles:
         query = query.filter(UserORM.role.in_(roles))
     if not include_inactive:

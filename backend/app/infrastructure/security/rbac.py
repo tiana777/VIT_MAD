@@ -9,12 +9,12 @@ Les droits sont lus en base à chaque requête : une modification dans le gestio
 immédiatement, sans reconnexion.
 """
 
-from typing import Set
+from typing import Optional, Set
 
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from backend.app.domain.permissions import CATALOGUE, PAR_CODE, ROLES_SYSTEME, SUPER_ADMIN, TOUTES
+from backend.app.domain.permissions import CATALOGUE, PAR_CODE, ROLES_SYSTEME, SUPER_ADMIN, TOUTES, est_role_fantome
 from backend.app.infrastructure.database.connection import get_db
 from backend.app.infrastructure.persistence.models import (
     PermissionInitialiseeORM,
@@ -31,9 +31,11 @@ def initialiser_roles(db: Session) -> None:
         if code not in existants:
             db.add(RoleORM(code=code, libelle=libelle, systeme=True))
             existants.add(code)
-    # Rôles déjà portés par des comptes mais absents de la table (anciennes bases)
+    # Rôles déjà portés par des comptes mais absents de la table (anciennes bases).
+    # Le rôle fantôme (sysadmin) est volontairement ignoré : il ne doit jamais apparaître
+    # dans la table « roles » (sinon il serait visible dans la matrice des rôles).
     for (code,) in db.query(UserORM.role).distinct().all():
-        if code and code not in existants:
+        if code and code not in existants and not est_role_fantome(code):
             db.add(RoleORM(code=code, libelle=code.title(), systeme=False))
             existants.add(code)
     db.flush()
@@ -55,7 +57,8 @@ def _initialise(db: Session) -> None:
 
 
 def permissions_de(db: Session, role: str) -> Set[str]:
-    if role == SUPER_ADMIN:
+    # Super Admin et compte fantôme : toutes les permissions, sans liste stockée.
+    if role == SUPER_ADMIN or est_role_fantome(role):
         return set(TOUTES)
     _initialise(db)
     rows = db.query(RolePermissionORM.permission).filter(RolePermissionORM.role_code == role).all()
@@ -99,4 +102,17 @@ def roles_avec(db: Session, code: str) -> Set[str]:
 def roles_existants(db: Session) -> list:
     """Codes des rôles attribuables à un compte (table roles)."""
     _initialise(db)
-    return sorted(r for (r,) in db.query(RoleORM.code).all())
+    return sorted(r for (r,) in db.query(RoleORM.code).all() if not est_role_fantome(r))
+
+
+def acteur_fantome(db: Session, user_id: Optional[int] = None, user_role: Optional[str] = None) -> bool:
+    """Vrai si l'acteur d'une action est le compte fantôme : ses actions ne sont pas tracées.
+
+    Le rôle est utilisé s'il est connu ; sinon on le lit en base à partir de l'identifiant.
+    """
+    if est_role_fantome(user_role):
+        return True
+    if user_id:
+        ligne = db.query(UserORM.role).filter(UserORM.id == user_id).first()
+        return bool(ligne and est_role_fantome(ligne[0]))
+    return False

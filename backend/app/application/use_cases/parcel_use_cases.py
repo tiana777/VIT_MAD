@@ -30,6 +30,7 @@ from backend.app.domain.value_objects.axis import LogisticAxis
 from backend.app.domain.value_objects.money import Money
 from backend.app.domain.value_objects.phone_number import PhoneNumber
 from backend.app.infrastructure.persistence.models import ParcelORM, ParcelStatusHistoryORM, AxisORM, TourORM, UserORM
+from backend.app.infrastructure.security.rbac import acteur_fantome
 from backend.app.infrastructure.persistence.repositories import PostgresParcelRepository
 
 
@@ -195,6 +196,11 @@ class ParcelUseCases:
         details: Optional[str] = None,
         parcel_domain: Optional[Parcel] = None,
     ):
+        # Compte fantôme (sysadmin) : aucune trace. Ni ligne d'historique, ni mise à jour du
+        # « dernier agent » : le colis garde le dernier vrai intervenant.
+        if acteur_fantome(self.db, user_id, user_role):
+            return
+
         if not user_nom and user_id:
             u = self.db.query(UserORM).filter(UserORM.id == user_id).first()
             if u:
@@ -1415,17 +1421,18 @@ class ParcelUseCases:
             parcel_domain=saved,
         )
 
-        # Also write to audit_log
-        from backend.app.infrastructure.persistence.models import AuditLogORM
-        audit = AuditLogORM(
-            utilisateur_id=user_id,
-            action="EDIT_DATE_RECEPTION",
-            entite="COLIS",
-            entite_id=saved.id,
-            details=f"old={old_date}, new={new_date.isoformat()}",
-        )
-        self.db.add(audit)
-        self.db.commit()
+        # Also write to audit_log (sauf compte fantôme : aucune trace)
+        if not acteur_fantome(self.db, user_id, user_role):
+            from backend.app.infrastructure.persistence.models import AuditLogORM
+            audit = AuditLogORM(
+                utilisateur_id=user_id,
+                action="EDIT_DATE_RECEPTION",
+                entite="COLIS",
+                entite_id=saved.id,
+                details=f"old={old_date}, new={new_date.isoformat()}",
+            )
+            self.db.add(audit)
+            self.db.commit()
 
         return self._to_response_dto(saved, include_history=True)
 
