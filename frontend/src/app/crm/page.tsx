@@ -39,6 +39,7 @@ import {
 } from "@/lib/api";
 import { useDateTravail } from "@/context/DateTravailContext";
 
+import { usePermissions } from "@/context/PermissionsContext";
 export default function CRMVendorsPage() {
   const { company } = useCompany();
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -48,6 +49,7 @@ export default function CRMVendorsPage() {
   const [loading, setLoading] = useState<boolean>(true);
   // Date de travail commune (barre du haut) : la même sur toutes les pages
   const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
+  const { peut } = usePermissions();  // boutons affichés selon les permissions du rôle
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);
@@ -349,7 +351,7 @@ export default function CRMVendorsPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Actualiser</span>
           </button>
-          <button
+          {peut("expediteurs.gerer") && (<button
             onClick={() => {
               resetForm();
               setIsNewVendorModalOpen(true);
@@ -358,7 +360,7 @@ export default function CRMVendorsPage() {
           >
             <PlusCircle className="w-4 h-4" />
             <span>Nouveau Donneur d'Ordre</span>
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -491,14 +493,14 @@ export default function CRMVendorsPage() {
                     </p>
                   </div>
                   <div className="flex xl:flex-col 2xl:flex-row gap-1.5 shrink-0">
-                    <button
+                    {peut("expediteurs.gerer") && (<button
                       onClick={() => openEditModal(selectedVendor)}
                       className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition border border-slate-200 text-[10px] font-semibold flex items-center gap-1"
                       title="Modifier les coordonnées"
                     >
                       <Edit2 className="w-3 h-3" />
                       <span>Modifier</span>
-                    </button>
+                    </button>)}
                     <button
                       data-cy="open-vendor-statement"
                       onClick={() => setIsStatementModalOpen(true)}
@@ -1361,7 +1363,7 @@ export default function CRMVendorsPage() {
                       </div>
                     </div>
                     <div className="flex justify-end pt-1">
-                      <button
+                      {peut("reversements.gerer") && (<button
                         type="button"
                         data-cy="vendor-payout-submit"
                         disabled={
@@ -1374,7 +1376,7 @@ export default function CRMVendorsPage() {
                       >
                         <Wallet className="w-3.5 h-3.5" />
                         <span>{payoutSubmitting ? "Validation..." : "Valider & Émettre le Reversement"}</span>
-                      </button>
+                      </button>)}
                     </div>
                   </div>
                 )}

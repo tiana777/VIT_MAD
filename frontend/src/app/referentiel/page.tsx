@@ -38,6 +38,8 @@ import { AxisInfo, Courier, Partner, UserItem, ZoneDetail } from "@/types";
 import { useCompany } from "@/context/CompanyContext";
 import { isValidMalagasyPhone } from "@/lib/phone";
 import { VehicleTypeSelect } from "@/components/VehicleTypeSelect";
+import { GestionRoles } from "@/components/GestionRoles";
+import { usePermissions } from "@/context/PermissionsContext";
 import {
   addZoneToAxis,
   createAxis,
@@ -57,6 +59,7 @@ import {
   updateMasterZone,
   deleteMasterZone,
   fetchUsers,
+  fetchRoles,
   removeZoneFromAxis,
   toggleUserStatus,
   updateAxis,
@@ -72,8 +75,15 @@ export default function ReferentielPage() {
   const [gareZones, setGareZones] = useState<any[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [users, setUsers] = useState<UserItem[]>([]);
+  // Rôles attribuables (système + personnalisés), lus dans le gestionnaire de rôles
+  const [rolesDispo, setRolesDispo] = useState<{ code: string; libelle: string }[]>([
+    { code: "RECEPTIONNISTE", libelle: "Réceptionniste" },
+    { code: "SUPERVISEUR", libelle: "Superviseur" },
+    { code: "SUPER_ADMIN", libelle: "Super Admin" },
+    { code: "LIVREUR", libelle: "Livreur" },
+  ]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<"AXES" | "PARTNERS" | "COURIERS" | "USERS" | "COMPANY">("AXES");
+  const [activeTab, setActiveTab] = useState<"AXES" | "PARTNERS" | "COURIERS" | "USERS" | "COMPANY" | "ROLES">("AXES");
   const [axisFilter, setAxisFilter] = useState<"ALL" | "URBAIN" | "PROVINCE">("ALL");
 
   // User tab filtering and state
@@ -224,7 +234,15 @@ export default function ReferentielPage() {
     };
   }, []);
 
-  const canManage = currentUserRole === "SUPERVISEUR" || currentUserRole === "SUPER_ADMIN";
+  // Droits du gestionnaire de rôles : chaque onglet vérifie sa propre permission
+  const { peut } = usePermissions();
+  const canManage = peut(["axes.gerer", "zones.modifier", "partenaires.gerer", "livreurs.gerer", "utilisateurs.gerer", "parametres.modifier", "roles.gerer"]);
+  // Liste rechargée à chaque changement d'onglet (un rôle créé apparaît dans les formulaires)
+  useEffect(() => {
+    fetchRoles()
+      .then((liste) => setRolesDispo(liste.map((r) => ({ code: r.code, libelle: r.libelle }))))
+      .catch(() => {});
+  }, [activeTab]);
 
   // Modals for Axis management
   const [isAddAxisModalOpen, setIsAddAxisModalOpen] = useState<boolean>(false);
@@ -822,11 +840,7 @@ export default function ReferentielPage() {
                   : "bg-slate-100 text-slate-600 border-slate-200"
                 }`}
             >
-              {canManage
-                ? currentUserRole === "SUPER_ADMIN"
-                  ? "👑 Super Admin (Tous droits)"
-                  : "👔 Superviseur (Création / Modif / Suppr)"
-                : "📋 Réceptionniste (Lecture seule)"}
+              {canManage ? "✏️ Modification autorisée" : "📋 Lecture seule"}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -845,7 +859,7 @@ export default function ReferentielPage() {
             <span>Actualiser</span>
           </button>
 
-          {activeTab === "AXES" && canManage && (
+          {activeTab === "AXES" && peut("axes.gerer") && (
             <button
               onClick={() => setIsAddAxisModalOpen(true)}
               data-cy="btn-create-axis"
@@ -856,7 +870,7 @@ export default function ReferentielPage() {
             </button>
           )}
 
-          {activeTab === "PARTNERS" && canManage && (
+          {activeTab === "PARTNERS" && peut("partenaires.gerer") && (
             <button
               onClick={handleOpenAddPartner}
               data-cy="btn-create-partner"
@@ -867,7 +881,7 @@ export default function ReferentielPage() {
             </button>
           )}
 
-          {activeTab === "COURIERS" && canManage && (
+          {activeTab === "COURIERS" && peut("livreurs.gerer") && (
             <button
               onClick={() => setIsAddCourierModalOpen(true)}
               data-cy="btn-create-courier-top"
@@ -878,7 +892,7 @@ export default function ReferentielPage() {
             </button>
           )}
 
-          {activeTab === "USERS" && canManage && (
+          {activeTab === "USERS" && peut("utilisateurs.gerer") && (
             <button
               onClick={() => setIsAddUserModalOpen(true)}
               data-cy="btn-create-user-top"
@@ -989,7 +1003,22 @@ export default function ReferentielPage() {
             Dynamique
           </span>
         </button>
+        {peut("roles.gerer") && (
+          <button
+            onClick={() => setActiveTab("ROLES")}
+            data-cy="tab-roles"
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${activeTab === "ROLES"
+                ? "bg-white text-violet-700 shadow-xs border border-slate-200/60"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
+              }`}
+          >
+            <span>🔑</span>
+            <span>Rôles & permissions</span>
+          </button>
+        )}
       </div>
+
+      {activeTab === "ROLES" && peut("roles.gerer") && <GestionRoles />}
 
       {/* ========================================================================= */}
       {/* TAB 1: AXES LOGISTIQUES (URBAIN & PROVINCE)                                */}
@@ -1142,10 +1171,10 @@ export default function ReferentielPage() {
                       title="Gérer ou ajouter des quartiers pour cet axe"
                     >
                       <MapPin className="w-3 h-3 text-blue-600" />
-                      <span>{canManage ? "Gérer Quartiers" : "Voir Quartiers"}</span>
+                      <span>{peut("zones.modifier") ? "Gérer Quartiers" : "Voir Quartiers"}</span>
                     </button>
 
-                    {canManage && (
+                    {peut("axes.gerer") && (
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => handleOpenEditAxis(axe)}
@@ -1193,7 +1222,7 @@ export default function ReferentielPage() {
               <Bus className="w-4 h-4 text-purple-600" />
               Gares Routières d'Antananarivo & Coopératives Nationales ({gareZones.length})
             </h2>
-            {canManage && (
+            {peut("partenaires.gerer") && (
               <button
                 type="button"
                 onClick={handleOpenAddPartner}
@@ -1315,7 +1344,7 @@ export default function ReferentielPage() {
                 </p>
               </div>
             </div>
-            {canManage && (
+            {peut("livreurs.gerer") && (
               <button
                 onClick={() => setIsAddCourierModalOpen(true)}
                 data-cy="btn-open-add-courier-modal"
@@ -1354,7 +1383,7 @@ export default function ReferentielPage() {
                     <td className="py-2.5 px-3">
                       <select
                         value={c.assigned_axis || "NONE"}
-                        disabled={!canManage}
+                        disabled={!peut("livreurs.capacite_axe")}
                         onChange={(e) => handleCourierAxisChange(c.id, e.target.value)}
                         className={`text-xs font-semibold px-2.5 py-1 rounded-lg border outline-none ${c.assigned_axis
                             ? "bg-blue-50 border-blue-200 text-blue-800"
@@ -1481,13 +1510,12 @@ export default function ReferentielPage() {
                   className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 font-medium outline-none focus:border-indigo-500"
                 >
                   <option value="ALL">Tous les rôles</option>
-                  <option value="SUPER_ADMIN">👑 Super Admin</option>
-                  <option value="SUPERVISEUR">👮 Superviseur</option>
-                  <option value="RECEPTIONNISTE">📋 Réceptionniste</option>
-                  <option value="LIVREUR">🛵 Livreur</option>
+                  {rolesDispo.map((ro) => (
+                    <option key={ro.code} value={ro.code}>{ro.libelle}</option>
+                  ))}
                 </select>
 
-                {canManage && (
+                {peut("utilisateurs.gerer") && (
                   <button
                     onClick={() => setIsAddUserModalOpen(true)}
                     data-cy="btn-open-add-user-modal"
@@ -1579,7 +1607,7 @@ export default function ReferentielPage() {
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            {canManage && (
+                            {peut("utilisateurs.gerer") && (
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
@@ -1603,7 +1631,7 @@ export default function ReferentielPage() {
                                 >
                                   {u.actif ? "Désactiver" : "Activer"}
                                 </button>
-                                {currentUserRole === "SUPER_ADMIN" && (
+                                {peut("utilisateurs.supprimer") && (
                                   <button
                                     type="button"
                                     onClick={() => setArchivingUser(u)}
@@ -1714,7 +1742,7 @@ export default function ReferentielPage() {
                     </div>
 
                     {/* Actions : Upload ou Supprimer */}
-                    {canManage && (
+                    {peut("parametres.modifier") && (
                       <div className="flex items-center gap-2">
                         <label className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer flex items-center gap-1.5">
                           <Upload className="w-3.5 h-3.5" />
@@ -1929,7 +1957,7 @@ export default function ReferentielPage() {
               </div>
 
               {/* Bouton d'action */}
-              {canManage && (
+              {peut("parametres.modifier") && (
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                   <button
                     type="submit"
@@ -2358,7 +2386,7 @@ export default function ReferentielPage() {
                         {detail?.type === "gare" && <span>🚌</span>}
                         {detail?.type === "cooperative" && <span>🤝</span>}
                         <span>{zoneName}</span>
-                        {canManage && detail && (
+                        {peut("zones.modifier") && detail && (
                           <input
                             key={`tarif-${detail.id}-${detail.tarif_livraison}`}
                             type="number"
@@ -2371,7 +2399,7 @@ export default function ReferentielPage() {
                             className="w-20 text-[11px] font-semibold border border-slate-300 rounded px-1 py-0 bg-white text-right"
                           />
                         )}
-                        {canManage && detail && (
+                        {peut("zones.supprimer") && detail && (
                           <button
                             type="button"
                             onClick={() => handleRemoveZone(detail)}
@@ -2391,7 +2419,7 @@ export default function ReferentielPage() {
             </div>
 
             {/* Form to add a new zone if canManage */}
-            {canManage ? (
+            {peut("zones.modifier") ? (
               <form onSubmit={handleAddZoneSubmit} className="space-y-2 pt-2 border-t border-slate-100">
                 <label className="block text-[11px] font-semibold text-slate-700 uppercase tracking-wider">
                   Ajouter un Nouveau Quartier / Localité :
@@ -2833,10 +2861,9 @@ export default function ReferentielPage() {
                     onChange={(e) => setNewUserForm({ ...newUserForm, role: e.target.value })}
                     className="w-full text-xs font-semibold border border-slate-300 rounded-lg px-3 py-2 outline-none bg-white"
                   >
-                    <option value="RECEPTIONNISTE">📋 Réceptionniste de Quai</option>
-                    <option value="SUPERVISEUR">👮 Superviseur Dispatcher</option>
-                    <option value="SUPER_ADMIN">👑 Super Administrateur</option>
-                    <option value="LIVREUR">🛵 Livreur (Compte Terrain)</option>
+                    {rolesDispo.map((ro) => (
+                      <option key={ro.code} value={ro.code}>{ro.libelle}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -2993,10 +3020,9 @@ export default function ReferentielPage() {
                   data-cy="select-edit-user-role"
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 outline-none bg-white"
                 >
-                  <option value="RECEPTIONNISTE">Réceptionniste de Quai</option>
-                  <option value="SUPERVISEUR">Superviseur Dispatcher</option>
-                  <option value="SUPER_ADMIN">Super Administrateur</option>
-                  <option value="LIVREUR">Livreur (Compte Terrain)</option>
+                  {rolesDispo.map((ro) => (
+                    <option key={ro.code} value={ro.code}>{ro.libelle}</option>
+                  ))}
                 </select>
               </div>
 

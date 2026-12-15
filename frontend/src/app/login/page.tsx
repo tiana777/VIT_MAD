@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { loginApi } from "@/lib/api";
 import { useCompany } from "@/context/CompanyContext";
+import { enregistrerPermissions, PERMISSION_PAGE } from "@/context/PermissionsContext";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -52,6 +53,7 @@ export default function LoginPage() {
       // Enregistrement des données de session
       localStorage.setItem("tms_token", res.access_token);
       localStorage.setItem("tms_user_role", res.role);
+      enregistrerPermissions(res.permissions ?? null);
       localStorage.setItem("tms_username", res.username);
       localStorage.setItem("tms_user_nom", res.nom_complet);
       localStorage.setItem("tms_user_id", res.id.toString());
@@ -64,8 +66,11 @@ export default function LoginPage() {
       window.dispatchEvent(new Event("tms_role_change"));
       setSuccessUser(res.nom_complet);
 
+      // Première page que le rôle peut ouvrir (un rôle personnalisé peut ne pas avoir le tableau de bord)
+      const accordees = new Set(res.permissions ?? []);
+      const accueil = Object.entries(PERMISSION_PAGE).find(([, perm]) => accordees.has(perm))?.[0] ?? "/";
       setTimeout(() => {
-        router.push("/");
+        router.push(accueil);
       }, 400);
     } catch (err: any) {
       setError(

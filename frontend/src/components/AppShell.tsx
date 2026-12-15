@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { HeaderUserRole } from "./HeaderUserRole";
 import { useDateTravail } from "../context/DateTravailContext";
+import { permissionDePage, usePermissions } from "../context/PermissionsContext";
 import { getTodayDateString } from "../lib/date";
 
 export function isUserAuthenticated(): boolean {
@@ -34,6 +35,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { dateTravail, setDateTravail } = useDateTravail();
+  const { peut, charge: permissionsChargees } = usePermissions();
+  const permissionPage = permissionDePage(pathname);
+  const pageInterdite = permissionsChargees && !!permissionPage && !peut(permissionPage);
   const isLoginPage = pathname === "/login";
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
@@ -124,7 +128,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </label>
           <HeaderUserRole />
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 max-w-full overflow-x-hidden">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 max-w-full overflow-x-hidden">
+          {pageInterdite ? (
+            <div className="max-w-lg mx-auto mt-16 bg-white border border-rose-200 rounded-2xl p-6 text-center shadow-sm" data-cy="page-interdite">
+              <p className="text-3xl mb-2">🔒</p>
+              <h2 className="text-base font-black text-slate-900">Accès non autorisé</h2>
+              <p className="text-xs text-slate-600 mt-2">
+                Votre rôle n&apos;a pas la permission d&apos;ouvrir cette page. Demandez-la à un administrateur
+                (Référentiel → Rôles &amp; permissions).
+              </p>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
     </div>
   );

@@ -178,6 +178,7 @@ export interface UserItem {
   nom_complet: string;
   assigned_flux?: string | null;
   actif: boolean;
+  permissions?: string[]; // renseigné par /auth/me (utilisateur connecté)
 }
 
 

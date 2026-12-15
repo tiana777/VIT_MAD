@@ -40,6 +40,7 @@ import { AXIS_METADATA } from "@/lib/axis";
 import { isValidMalagasyPhone } from "@/lib/phone";
 import { VehicleTypeSelect } from "@/components/VehicleTypeSelect";
 
+import { usePermissions } from "@/context/PermissionsContext";
 type UserRole = "RECEPTIONNISTE" | "SUPERVISEUR" | "SUPER_ADMIN";
 
 
@@ -110,10 +111,12 @@ export default function CouriersManagementPage() {
   // Form state for Capacity quick change
   const [targetCapacity, setTargetCapacity] = useState<number>(30);
 
-  const isDirection = currentUserRole === "SUPER_ADMIN" || (currentUserRole as any) === "DIRECTEUR";
+  // Droits lus dans le gestionnaire de rôles (mêmes permissions que le serveur)
+  const { peut } = usePermissions();
+  const isDirection = peut("livreurs.gerer_avance");  // créer, contrat, caution
   const isAdmin = isDirection;
-  const isSuperviseur = currentUserRole === "SUPERVISEUR";
-  const canManageCourier = isDirection || isSuperviseur;
+  const isSuperviseur = currentUserRole === "SUPERVISEUR";  // libellé du profil uniquement
+  const canManageCourier = peut("livreurs.gerer");  // activer / désactiver
 
   // Sync role from localStorage / HeaderUserRole events
   useEffect(() => {
@@ -373,7 +376,7 @@ export default function CouriersManagementPage() {
   };
 
   const handleDeleteCourier = async (courier: Courier) => {
-    if (!isAdmin) {
+    if (!peut("livreurs.supprimer")) {
       showNotification(
         "error",
         "Action refusée : Seule la Direction (Admin ou Directeur) est autorisée à archiver un livreur."
@@ -760,7 +763,7 @@ export default function CouriersManagementPage() {
                 <div className="p-3 border-t border-slate-100 bg-white rounded-b-2xl flex items-center justify-between gap-1.5">
                   {/* Operational actions: Available to Superviseur AND Super Admin */}
                   <div className="flex items-center gap-1.5 flex-1">
-                    <button
+                    {peut("livreurs.capacite_axe") && (<button
                       data-cy={`btn-reassign-axis-${courier.id}`}
                       onClick={() => handleOpenReassignAxis(courier)}
                       className="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1"
@@ -768,9 +771,9 @@ export default function CouriersManagementPage() {
                     >
                       <Compass className="w-3 h-3 text-slate-500" />
                       <span>Axe</span>
-                    </button>
+                    </button>)}
 
-                    <button
+                    {peut("livreurs.capacite_axe") && (<button
                       data-cy={`btn-adjust-cap-${courier.id}`}
                       onClick={() => handleOpenAdjustCapacity(courier)}
                       className="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-1"
@@ -778,7 +781,7 @@ export default function CouriersManagementPage() {
                     >
                       <TrendingUp className="w-3 h-3 text-slate-500" />
                       <span>Capacité ({maxCap})</span>
-                    </button>
+                    </button>)}
                   </div>
 
                   {/* Statut : Superviseur et Super Admin. Contrat/archivage : Super Admin. */}
@@ -807,7 +810,7 @@ export default function CouriersManagementPage() {
                           {courier.active ? <XCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                         </button>
                     )}
-                    {isAdmin && (
+                    {peut("livreurs.supprimer") && (
                         <button
                           data-cy={`btn-delete-courier-${courier.id}`}
                           onClick={() => handleDeleteCourier(courier)}

@@ -31,6 +31,7 @@ import { totalARecouvrer } from "../lib/tourTotals";
 import { useCompany } from "../context/CompanyContext";
 import { useDateTravail } from "@/context/DateTravailContext";
 
+import { usePermissions } from "@/context/PermissionsContext";
 interface Parcel {
   id: number;
   tracking_number: string;
@@ -94,6 +95,7 @@ export default function CockpitDashboardPage() {
   const { company } = useCompany();
   // Date de travail commune (barre du haut) : la même sur toutes les pages
   const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
+  const { peut } = usePermissions();
   const [currentUserRole, setCurrentUserRole] = useState<string>("SUPERVISEUR");
   const [userNom, setUserNom] = useState<string>("Direction");
   const [parcels, setParcels] = useState<Parcel[]>([]);
@@ -315,7 +317,7 @@ export default function CockpitDashboardPage() {
     },
   ];
 
-  const isManager = currentUserRole === "SUPER_ADMIN" || currentUserRole === "SUPERVISEUR";
+  const isManager = peut("tableau_de_bord.finances");  // montants encaissés (gestionnaire de rôles)
 
   return (
     <div className="max-w-7xl mx-auto space-y-5">

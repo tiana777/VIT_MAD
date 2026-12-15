@@ -59,6 +59,7 @@ import { useDateTravail } from "@/context/DateTravailContext";
 
 
 
+import { usePermissions } from "@/context/PermissionsContext";
 export default function DispatchPage() {
   // Gares lues dans le référentiel (zones type=gare) : aucune liste codée en dur
   const [gareZones, setGareZones] = useState<ZoneGare[]>([]);
@@ -72,6 +73,7 @@ export default function DispatchPage() {
   const [roadmapStatusFilter, setRoadmapStatusFilter] = useState<"ALL" | "ACTIVE" | "ARCHIVED">("ALL");
   // Date de travail commune (barre du haut) : la même sur toutes les pages
   const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
+  const { peut } = usePermissions();  // boutons affichés selon les permissions du rôle
 
   // Master data
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -160,7 +162,7 @@ export default function DispatchPage() {
   const [axisFeedback, setAxisFeedback] = useState<string | null>(null);
 
   // Privilege flag: Superviseur & Super Admin can delete parcels
-  const isPrivileged = currentUserRole === "SUPERVISEUR" || currentUserRole === "SUPER_ADMIN";
+  const isPrivileged = peut("colis.supprimer_hors_depot");  // suppression à tout statut
 
   // Deletion modal & handler states
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
@@ -272,7 +274,7 @@ export default function DispatchPage() {
   }, [selectedDate]);
 
   const handleOpenReassignModal = (parcel: Parcel) => {
-    if (parcel.status === "EN_COURS" && currentUserRole !== "SUPER_ADMIN") {
+    if (parcel.status === "EN_COURS" && !peut("colis.reassigner_en_cours")) {
       alert("🔒 Action restreinte : Seul le Super Admin est habilité à réassigner d'urgence un colis déjà en cours de livraison.");
       return;
     }
@@ -1035,7 +1037,7 @@ export default function DispatchPage() {
                         onChange={(e) => setCourierCapacityInput(Number(e.target.value))}
                         className="w-10 px-1 py-0.5 text-center font-mono font-semibold text-xs bg-white border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-blue-500"
                       />
-                      <button
+                      {peut("livreurs.capacite_axe") && (<button
                         type="button"
                         data-cy="btn-update-capacity"
                         onClick={handleSaveCapacity}
@@ -1043,12 +1045,12 @@ export default function DispatchPage() {
                         className="px-1.5 py-0.5 bg-blue-600 hover:bg-blue-500 text-white rounded text-[10px] font-bold"
                       >
                         {isUpdatingCapacity ? "..." : "OK"}
-                      </button>
+                      </button>)}
                     </div>
                   </div>
                 )}
 
-                <button
+                {peut("tournees.creer") && (<button
                   onClick={handleAssignToTour}
                   disabled={selectedParcelIds.length === 0 || !assignedCourierId || isAssigning || isSurcharge}
                   data-cy="assign-tour-btn"
@@ -1066,7 +1068,7 @@ export default function DispatchPage() {
                       ? `Capacité dépassée (${totalProjectedLoad}/${courierCapacity})`
                       : `Assigner (${selectedParcelIds.length} colis)`}
                   </span>
-                </button>
+                </button>)}
               </div>
             </div>
 
@@ -1622,14 +1624,14 @@ export default function DispatchPage() {
                     </button>
 
                     {selectedTour.status === "ASSIGNE" && (
-                      <button
+                      peut("tournees.demarrer") ? (<button
                         onClick={handleStartTour}
                         data-cy="start-tour-btn"
                         className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Démarrer la Tournée (En Cours)</span>
-                      </button>
+                      </button>) : null
                     )}
                   </div>
                 </div>
@@ -1737,37 +1739,37 @@ export default function DispatchPage() {
                           <td className="py-2.5 px-3 text-center">
                             <div className="flex items-center justify-center gap-1.5">
                               {!["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status) && (
-                                <button
+                                peut("colis.reassigner") ? (<button
                                   onClick={() => handleOpenReassignModal(p)}
                                   data-cy={`reassign-btn-${p.id}`}
                                   className={`px-2 py-1 text-[10px] font-semibold rounded transition-colors flex items-center gap-1 ${
                                     p.status === "EN_COURS"
-                                      ? currentUserRole === "SUPER_ADMIN"
+                                      ? peut("colis.reassigner_en_cours")
                                         ? "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
                                         : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-60"
                                       : "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
                                   }`}
                                   title={
                                     p.status === "EN_COURS"
-                                      ? currentUserRole === "SUPER_ADMIN"
+                                      ? peut("colis.reassigner_en_cours")
                                         ? "👑 Réassignation d'urgence (Super Admin)"
                                         : "🔒 Réservé au Super Admin pour les colis en cours"
                                       : "Réassigner à un autre coursier"
                                   }
                                 >
-                                  {p.status === "EN_COURS" && currentUserRole === "SUPER_ADMIN" ? "👑 Urgence" : "Réassigner"}
-                                </button>
+                                  {p.status === "EN_COURS" && peut("colis.reassigner_en_cours") ? "👑 Urgence" : "Réassigner"}
+                                </button>) : null
                               )}
 
                               {selectedTour.status === "ASSIGNE" && (
-                                <button
+                                peut("tournees.retirer_colis") ? (<button
                                   onClick={() => handleUnassignParcel(p.id)}
                                   data-cy={`unassign-btn-${p.id}`}
                                   className="px-2 py-1 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded transition-colors"
                                   title="Retirer de la tournée et remettre en dépôt"
                                 >
                                   Retirer
-                                </button>
+                                </button>) : null
                               )}
 
                               <button

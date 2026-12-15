@@ -56,10 +56,12 @@ import { construireFiltresAgents, ROLES_FILTRE_AGENTS } from "@/lib/agentFilters
 import { useDateTravail } from "@/context/DateTravailContext";
 
 
+import { usePermissions } from "@/context/PermissionsContext";
 export default function DispatchProvincePage() {
   const [activeTab, setActiveTab] = useState<"dispatch" | "roadmaps">("dispatch");
   // Date de travail commune (barre du haut) : la même sur toutes les pages
   const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
+  const { peut } = usePermissions();  // boutons affichés selon les permissions du rôle
 
   // Master data
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -877,7 +879,7 @@ export default function DispatchProvincePage() {
                         onChange={(e) => setCourierCapacityInput(Number(e.target.value))}
                         className="w-12 px-1 py-0.5 text-center font-mono font-semibold text-xs bg-white border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-purple-500"
                       />
-                      <button
+                      {peut("livreurs.capacite_axe") && (<button
                         type="button"
                         data-cy="btn-update-capacity"
                         onClick={handleSaveCapacity}
@@ -885,13 +887,13 @@ export default function DispatchProvincePage() {
                         className="px-2 py-0.5 bg-purple-600 hover:bg-purple-500 text-white rounded text-[10px] font-bold"
                       >
                         {isUpdatingCapacity ? "..." : "OK"}
-                      </button>
+                      </button>)}
                     </div>
                   </div>
                 )}
 
                 {/* Assign button */}
-                <button
+                {peut("tournees.creer") && (<button
                   onClick={handleAssignToTour}
                   disabled={selectedParcelIds.length === 0 || !assignedCourierId || isAssigning || isSurcharge}
                   data-cy="assign-tour-btn"
@@ -909,7 +911,7 @@ export default function DispatchProvincePage() {
                       ? `Capacité dépassée (${totalProjectedLoad}/${courierCapacity})`
                       : `Assigner (${selectedParcelIds.length} colis)`}
                   </span>
-                </button>
+                </button>)}
               </div>
             </div>
 
@@ -1064,7 +1066,7 @@ export default function DispatchProvincePage() {
                             {p.total_to_collect_formatted || `${p.total_to_collect.toLocaleString("fr-FR")} Ar`}
                           </td>
                           <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                            <button
+                            {peut("colis.modifier_contact") && (<button
                               type="button"
                               data-cy={`toggle-encaissement-lieu-${p.id}`}
                               onClick={() => handleToggleEncaissementLieu(p)}
@@ -1076,7 +1078,7 @@ export default function DispatchProvincePage() {
                               }`}
                             >
                               {p.encaissement_lieu === "SIEGE" ? "🏢 Au Siège" : "🛵 Par Livreur"}
-                            </button>
+                            </button>)}
                           </td>
                           <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-center gap-1">
@@ -1353,14 +1355,14 @@ export default function DispatchProvincePage() {
                       <span>WhatsApp</span>
                     </button>
                     {selectedTour.status === "ASSIGNE" && (
-                      <button
+                      peut("tournees.demarrer") ? (<button
                         onClick={() => handleStartTour(selectedTour.id)}
                         data-cy="start-tour-btn"
                         className="flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-semibold transition-colors shadow-xs"
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Démarrer</span>
-                      </button>
+                      </button>) : null
                     )}
                   </div>
                 </div>
@@ -1399,13 +1401,13 @@ export default function DispatchProvincePage() {
                         </span>
                       )}
                       {selectedTour.status === "ASSIGNE" && (
-                        <button
+                        peut("tournees.retirer_colis") ? (<button
                           onClick={() => handleUnassign(selectedTour.id, p.id)}
                           data-cy={`unassign-btn-${p.id}`}
                           className="px-2 py-1 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-semibold rounded transition-colors"
                         >
                           Désassigner
-                        </button>
+                        </button>) : null
                       )}
                     </div>
                   </div>

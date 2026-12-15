@@ -30,6 +30,7 @@ import {
   repayDebt,
 } from "@/lib/api";
 
+import { usePermissions } from "@/context/PermissionsContext";
 const INCIDENT_TYPES = [
   { code: "DEFICIT_COD", label: "Déficit d'Encaissement COD (Clôture Soir)", icon: "💸" },
   { code: "CASSE_MARCHANDISE", label: "Marchandise Détériorée / Casse en Tournée", icon: "📦" },
@@ -41,6 +42,7 @@ const INCIDENT_TYPES = [
 
 export default function DisputesPage() {
   const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const { peut } = usePermissions();  // boutons affichés selon les permissions du rôle
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -243,13 +245,13 @@ export default function DisputesPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Actualiser</span>
           </button>
-          <button
+          {peut("litiges.gerer") && (<button
             onClick={() => setIsNewDisputeModalOpen(true)}
             className="flex items-center gap-2 px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition shadow-md shadow-rose-600/20"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Ouvrir un Dossier de Litige</span>
-          </button>
+          </button>)}
         </div>
       </div>
 
@@ -389,7 +391,7 @@ export default function DisputesPage() {
                   statusBadge = "bg-indigo-100 text-indigo-800 border-indigo-300 font-bold";
                 }
 
-                const canRepay = d.status === "OUVERTE" || d.status === "EN_COURS";
+                const canRepay = peut("litiges.gerer") && (d.status === "OUVERTE" || d.status === "EN_COURS");
 
                 return (
                   <tr key={d.id} className="hover:bg-slate-50/80 transition">

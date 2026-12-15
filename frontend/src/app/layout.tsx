@@ -3,6 +3,7 @@ import "./globals.css";
 import { AppShell } from "../components/AppShell";
 import { CompanyProvider } from "../context/CompanyContext";
 import { DateTravailProvider } from "../context/DateTravailContext";
+import { PermissionsProvider } from "../context/PermissionsContext";
 
 export const metadata = {
   title: process.env.NEXT_PUBLIC_COMPANY_NAME || "VIT MAD",
@@ -19,7 +20,9 @@ export default function RootLayout({
       <body>
         <CompanyProvider>
           <DateTravailProvider>
-            <AppShell>{children}</AppShell>
+            <PermissionsProvider>
+              <AppShell>{children}</AppShell>
+            </PermissionsProvider>
           </DateTravailProvider>
         </CompanyProvider>
       </body>

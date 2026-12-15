@@ -81,6 +81,7 @@ CATALOGUE: List[Permission] = [
     _p("tournees.cloturer", "Tournées", "Clôturer une tournée (décharge)", S),
     # --- Caisse ---
     _p("caisse.cloture_groupee", "Caisse", "Clôture de caisse groupée"),
+    _p("tableau_de_bord.finances", "Caisse", "Voir les montants encaissés au tableau de bord", S),
     # --- Livreurs ---
     _p("livreurs.voir", "Livreurs", "Voir les livreurs", R, S),
     _p("livreurs.gerer", "Livreurs", "Créer, modifier, activer un livreur", D, S),

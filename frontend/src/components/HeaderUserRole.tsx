@@ -18,7 +18,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import type { FluxType } from "@/types";
-import { fetchCurrentUser } from "@/lib/api";
+import { fetchCataloguePermissions, fetchCurrentUser, type PermissionCatalogue } from "@/lib/api";
+import { usePermissions } from "@/context/PermissionsContext";
 
 export type UserRole = "RECEPTIONNISTE" | "SUPERVISEUR" | "SUPER_ADMIN";
 
@@ -168,6 +169,7 @@ export function HeaderUserRole() {
   const handleLogout = () => {
     localStorage.removeItem("tms_token");
     localStorage.removeItem("tms_user_role");
+    localStorage.removeItem("tms_permissions");
     localStorage.removeItem("tms_username");
     localStorage.removeItem("tms_user_nom");
     localStorage.removeItem("tms_user_id");
@@ -187,12 +189,26 @@ export function HeaderUserRole() {
   let displayBadgeBg = "bg-emerald-50 text-emerald-700 border border-emerald-200";
   let displayIcon = "👑";
 
-  if (currentRole === "SUPERVISEUR") {
-    displayBadge = "Directeur Opérations";
+  const roleCode = currentRole as string;
+  if (roleCode === "SUPERVISEUR") {
+    displayBadge = "Superviseur";
     displayBadgeBg = "bg-indigo-50 text-indigo-700 border border-indigo-200";
     displayIcon = "👔";
-    displayTitle = userNom || "Directeur des Opérations";
-  } else if (currentRole === "RECEPTIONNISTE") {
+    displayTitle = userNom || "Superviseur";
+  } else if (roleCode === "DIRECTEUR") {
+    displayBadge = "Directeur";
+    displayBadgeBg = "bg-violet-50 text-violet-700 border border-violet-200";
+    displayIcon = "🏢";
+  } else if (roleCode === "LIVREUR") {
+    displayBadge = "Livreur";
+    displayBadgeBg = "bg-amber-50 text-amber-700 border border-amber-200";
+    displayIcon = "🛵";
+  } else if (roleCode && roleCode !== "SUPER_ADMIN" && roleCode !== "RECEPTIONNISTE") {
+    // Rôle personnalisé créé dans le gestionnaire de rôles
+    displayBadge = roleCode.replace(/_/g, " ");
+    displayBadgeBg = "bg-slate-100 text-slate-700 border border-slate-200";
+    displayIcon = "🔑";
+  } else if (roleCode === "RECEPTIONNISTE") {
     displayTitle = userNom || activeUsername || "Agent Quai";
     displayBadge = "Agent Quai";
     displayBadgeBg = "bg-blue-50 text-blue-700 border border-blue-200";
@@ -286,6 +302,9 @@ export function HeaderUserRole() {
             </div>
           </div>
 
+          {/* Mes permissions : ce que le rôle autorise, regroupé par module */}
+          <MesPermissions />
+
           {/* Action Déconnexion */}
           <div className="pt-2.5 mt-2.5 border-t border-slate-100">
             <button
@@ -298,6 +317,64 @@ export function HeaderUserRole() {
               <span>Se déconnecter</span>
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MesPermissions() {
+  const { permissions } = usePermissions();
+  const [ouvert, setOuvert] = useState(false);
+  const [catalogue, setCatalogue] = useState<PermissionCatalogue[] | null>(null);
+
+  useEffect(() => {
+    if (ouvert && !catalogue) {
+      fetchCataloguePermissions().then(setCatalogue).catch(() => setCatalogue([]));
+    }
+  }, [ouvert, catalogue]);
+
+  const accordees = new Set(permissions);
+  const parModule: Record<string, PermissionCatalogue[]> = {};
+  (catalogue || []).filter((p) => accordees.has(p.code)).forEach((p) => {
+    (parModule[p.module] ||= []).push(p);
+  });
+
+  return (
+    <div className="pt-2.5 mt-2.5 border-t border-slate-100">
+      <button
+        type="button"
+        data-cy="mes-permissions-btn"
+        onClick={() => setOuvert((o) => !o)}
+        className="w-full py-1.5 px-2 rounded-lg hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center justify-between cursor-pointer"
+      >
+        <span className="flex items-center gap-1.5">
+          <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+          Mes permissions
+        </span>
+        <span className="text-[10px] font-semibold text-slate-500">
+          {permissions.length} {ouvert ? "▲" : "▼"}
+        </span>
+      </button>
+      {ouvert && (
+        <div data-cy="mes-permissions-liste" className="mt-1.5 max-h-64 overflow-y-auto space-y-2 pr-1">
+          {!catalogue && <p className="text-[11px] text-slate-400">Chargement…</p>}
+          {catalogue && Object.keys(parModule).length === 0 && (
+            <p className="text-[11px] text-slate-400">Aucune permission.</p>
+          )}
+          {Object.entries(parModule).map(([module, liste]) => (
+            <div key={module}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{module}</p>
+              <ul className="mt-0.5 space-y-0.5">
+                {liste.map((p) => (
+                  <li key={p.code} className="text-[11px] text-slate-700 flex items-start gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500 mt-0.5 shrink-0" />
+                    <span>{p.libelle}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -24,6 +24,7 @@ export interface LoginResponse {
   nom_complet: string;
   id: number;
   assigned_flux?: string | null;
+  permissions?: string[];
 }
 
 export interface CreateUserPayload {
@@ -1644,4 +1645,65 @@ export async function deleteMotif(type: MotifType, motif: string): Promise<strin
     { method: "DELETE", headers: getAuthHeaders() }
   );
   return lireMotifsReponse(res, "Erreur lors de la suppression du motif.");
+}
+
+// ── Gestionnaire de rôles et permissions ─────────────────────────────────────
+
+export interface PermissionCatalogue {
+  code: string;
+  module: string;
+  libelle: string;
+}
+
+export interface RoleDetail {
+  code: string;
+  libelle: string;
+  systeme: boolean;
+  modifiable: boolean;
+  nb_utilisateurs: number;
+  permissions: string[];
+}
+
+async function lireReponseRole<T>(res: Response, message: string): Promise<T> {
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((typeof err.detail === "string" && err.detail) || message);
+  }
+  return res.json();
+}
+
+export async function fetchCataloguePermissions(): Promise<PermissionCatalogue[]> {
+  const res = await fetch(`${getApiBaseUrl()}/roles/catalogue`, { headers: getAuthHeaders() });
+  return lireReponseRole(res, "Impossible de charger le catalogue des permissions.");
+}
+
+export async function fetchRoles(): Promise<RoleDetail[]> {
+  const res = await fetch(`${getApiBaseUrl()}/roles`, { headers: getAuthHeaders() });
+  return lireReponseRole(res, "Impossible de charger les rôles.");
+}
+
+export async function creerRole(payload: { code: string; libelle: string; copier_de?: string | null }): Promise<RoleDetail> {
+  const res = await fetch(`${getApiBaseUrl()}/roles`, {
+    method: "POST",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return lireReponseRole(res, "Erreur lors de la création du rôle.");
+}
+
+export async function modifierRole(code: string, payload: { libelle?: string; permissions?: string[] }): Promise<RoleDetail> {
+  const res = await fetch(`${getApiBaseUrl()}/roles/${encodeURIComponent(code)}`, {
+    method: "PATCH",
+    headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return lireReponseRole(res, "Erreur lors de la modification du rôle.");
+}
+
+export async function supprimerRole(code: string): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/roles/${encodeURIComponent(code)}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  await lireReponseRole(res, "Erreur lors de la suppression du rôle.");
 }

@@ -75,7 +75,8 @@ import {
 } from "../../lib/phone";
 import { getTodayDateString, getTomorrowDateString } from "../../lib/date";
 import { useDateTravail } from "@/context/DateTravailContext";
-
+
+import { usePermissions } from "@/context/PermissionsContext";
 interface Courier {
   id: number;
   name: string;
@@ -154,6 +155,7 @@ interface Tour {
 export default function TrackingPage() {
   // Date de travail commune (barre du haut) : la même sur toutes les pages
   const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
+  const { peut } = usePermissions();  // boutons affichés selon les permissions du rôle
   const [selectedCourierId, setSelectedCourierId] = useState<number | "ALL">("ALL");
   const [tours, setTours] = useState<Tour[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -298,7 +300,7 @@ export default function TrackingPage() {
   }, []);
 
   // Privilege flag: Superviseur & Super Admin can delete parcels
-  const isPrivileged = currentUserRole === "SUPERVISEUR" || currentUserRole === "SUPER_ADMIN";
+  const isPrivileged = peut("colis.supprimer_hors_depot");  // suppression à tout statut
 
   // Bulk selection and delete states for tracking page
   const [selectedTrackingParcelIds, setSelectedTrackingParcelIds] = useState<number[]>([]);
@@ -939,7 +941,7 @@ export default function TrackingPage() {
 
   const handleOpenReassignModal = (parcel: Parcel) => {
     setIsReturnToDepot(false);
-    if (parcel.status === "EN_COURS" && currentUserRole !== "SUPER_ADMIN") {
+    if (parcel.status === "EN_COURS" && !peut("colis.reassigner_en_cours")) {
       setFeedbackMessage({
         type: "error",
         text: "🔒 Action restreinte : Seul le Super Admin est habilité à réassigner d'urgence un colis déjà en cours de livraison.",
@@ -1782,7 +1784,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                   </select>
 
                   {currentTour && currentTour.status === "ASSIGNE" && (
-                    <button
+                    peut("tournees.demarrer") ? (<button
                       data-cy="btn-start-tour"
                       onClick={() => handleStartTour(currentTour.id)}
                       disabled={isSubmitting}
@@ -1790,7 +1792,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                     >
                       <Play className="w-3 h-3 fill-current" />
                       Lancer la Tournée (Départ Quai)
-                    </button>
+                    </button>) : null
                   )}
                 </div>
               </div>
@@ -2184,12 +2186,13 @@ L'encaissement reste à faire colis par colis.`)) return;
               // Boutons alignés sur la FSM backend (parcel_fsm.py) :
               //  - EN_DEPOT : seulement réassigner ou envoyer en gare
               //  - REPORTE  : changer la date, remettre au bureau ou réassigner (pas de livraison directe)
-              const canDeliver = parcel.status === "ASSIGNE" || parcel.status === "EN_COURS";
-              const canReschedule = canDeliver || parcel.status === "REPORTE";
-              const canOutsource = canDeliver || parcel.status === "EN_DEPOT";
+              const peutPointer = peut("colis.statut");
+              const canDeliver = peutPointer && (parcel.status === "ASSIGNE" || parcel.status === "EN_COURS");
+              const canReschedule = peutPointer && (canDeliver || parcel.status === "REPORTE");
+              const canOutsource = peutPointer && (canDeliver || parcel.status === "EN_DEPOT");
               const isCompleted = ["LIVRE_ENCAISSE", "CLOTURE_CAISSE", "SOUS_TRAITE", "ANNULE_RETOUR", "ANNULE"].includes(parcel.status);
               // Annulation possible tant que le colis n'est ni livré, ni encaissé, ni refusé (FSM backend)
-              const canAnnuler = ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE", "SOUS_TRAITE"].includes(parcel.status);
+              const canAnnuler = peut("colis.annuler") && ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE", "SOUS_TRAITE"].includes(parcel.status);
 
               return (
                 <div
@@ -2279,7 +2282,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                       )}
                     </div>
                     <div className="pc-header-right">
-{currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
+{peut("colis.edition_admin") && parcel.status !== "CLOTURE_CAISSE" && (
                         <>
                           <button
                             type="button"
@@ -2293,7 +2296,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         </>
                       )}
                       {(parcel.status === "EN_DEPOT" || parcel.status === "ASSIGNE" || parcel.status === "EN_COURS" || parcel.status === "REPORTE") && (
-                        <button
+                        peut("colis.modifier_axe") ? (<button
                           data-cy={`btn-edit-parcel-${parcel.id}`}
                           onClick={() => handleOpenEditModal(parcel)}
                           className="pc-btn pc-btn-sm pc-btn-blue"
@@ -2305,7 +2308,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <MapPin className="w-3.5 h-3.5 text-indigo-600" />
                           <span>{parcel.status === "EN_COURS" ? "Lieu / Tarif" : "Modifier Lieu"}</span>
-                        </button>
+                        </button>) : null
                       )}
 
                       <button
@@ -2416,7 +2419,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             </span>
                           )}
                           {!["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE"].includes(parcel.status) && (
-                            <button
+                            peut("colis.modifier_contact") ? (<button
                               type="button"
                               data-cy={`btn-phone-colis-${parcel.id}`}
                               title="Vérifier ou corriger le numéro du destinataire"
@@ -2430,7 +2433,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               className="pc-btn pc-btn-blue"
                             >
                               📞 Tél.
-                            </button>
+                            </button>) : null
                           )}
                           {STATUTS_RECAP.includes(parcel.status) && (
                             <button
@@ -2444,7 +2447,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             </button>
                           )}
                           {(parcel.en_attente || !["LIVRE", "LIVRE_ENCAISSE", "ENCAISSE", "CLOTURE_CAISSE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE"].includes(parcel.status)) && (
-                            <button
+                            peut("colis.note_pointage") ? (<button
                               type="button"
                               data-cy={`btn-pointage-note-${parcel.id}`}
                               title="Mémo pointage / mise en attente"
@@ -2459,7 +2462,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               {parcel.note_pointage && (
                                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-white ring-2 ring-red-600" />
                               )}
-                            </button>
+                            </button>) : null
                           )}
                         </div>
                       </div>
@@ -2652,7 +2655,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                           {parcel.total_to_collect > 0 && (
                             <>
                               {canDeliver && (
-                              <button
+                              peut("colis.statut") ? (<button
                                 data-cy={`btn-deliver-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                                 onClick={() => openModal("DELIVER", parcel)}
@@ -2661,10 +2664,10 @@ L'encaissement reste à faire colis par colis.`)) return;
                               >
                                 <DollarSign className="w-3.5 h-3.5" />
                                 Encaisser
-                              </button>
+                              </button>) : null
                               )}
 
-                              <button
+                              {peut("colis.deja_regle") && (<button
                                 data-cy={`btn-prepaid-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                                 onClick={() => openModal("PREPAID", parcel)}
@@ -2673,12 +2676,12 @@ L'encaissement reste à faire colis par colis.`)) return;
                               >
                                 <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
                                 Déjà Réglé
-                              </button>
+                              </button>)}
                             </>
                           )}
 
                           {canReschedule && (
-                          <button
+                          peut("colis.statut") ? (<button
                             data-cy={`btn-reschedule-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                             onClick={() => openModal("RESCHEDULE", parcel)}
@@ -2686,7 +2689,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                           >
                             <Clock className="w-3.5 h-3.5 text-amber-600" />
                             {parcel.status === "REPORTE" ? "Changer la date" : "Reporter"}
-                          </button>
+                          </button>) : null
                           )}
 
                           {/* Un colis reporté ne peut plus être refusé ; un colis au dépôt non plus */}
@@ -2704,7 +2707,7 @@ L'encaissement reste à faire colis par colis.`)) return;
 
                           {/* Commande annulée : colis remis au quai, plus compté nulle part */}
                           {canAnnuler && (
-                            <button
+                            peut("colis.annuler") ? (<button
                               data-cy={`btn-annuler-${parcel.id}`}
                               disabled={!!parcel.en_attente}
                               onClick={() => openModal("ANNULER", parcel)}
@@ -2713,7 +2716,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             >
                               <Ban className="w-3.5 h-3.5 text-zinc-600" />
                               Annuler
-                            </button>
+                            </button>) : null
                           )}
 
                           {parcel.flux_type === "PROVINCE" && canOutsource && (
@@ -2728,24 +2731,24 @@ L'encaissement reste à faire colis par colis.`)) return;
                             </button>
                           )}
 
-                          <button
+                          {peut("colis.reassigner") && (<button
                             data-cy={`btn-reassign-${parcel.id}`}
                             onClick={() => handleOpenReassignModal(parcel)}
                             className="pc-btn pc-btn-blue"
                             title={
                               parcel.status === "EN_COURS"
-                                ? currentUserRole === "SUPER_ADMIN"
+                                ? peut("colis.reassigner_en_cours")
                                   ? "👑 Réassignation d'urgence (Super Admin)"
                                   : "🔒 Réservé au Super Admin pour les colis en cours"
                                 : "Réassigner à un autre coursier"
                             }
                           >
                             <Truck className="w-3.5 h-3.5 text-blue-600" />
-                            {parcel.status === "EN_COURS" && currentUserRole === "SUPER_ADMIN" ? "👑 Urgence" : "Réassigner"}
-                          </button>
+                            {parcel.status === "EN_COURS" && peut("colis.reassigner_en_cours") ? "👑 Urgence" : "Réassigner"}
+                          </button>)}
 
                           {parcel.status === "REPORTE" && (
-                            <button
+                            peut("colis.retour_depot") ? (<button
                               data-cy={`btn-return-depot-${parcel.id}`}
                               disabled={!!parcel.en_attente}
                               onClick={() => handleOpenReturnDepotModal(parcel)}
@@ -2754,7 +2757,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             >
                               <Building2 className="w-3.5 h-3.5" />
                               Remis au bureau
-                            </button>
+                            </button>) : null
                           )}
                         </>
                       ) : parcel.status === "LIVRE" ? (
@@ -2765,7 +2768,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               Livré & Réglé au Siège ({parcel.total_to_collect?.toLocaleString()} Ar)
                             </span>
                           ) : (
-                            <button
+                            peut("colis.statut") ? (<button
                               data-cy={`btn-deliver-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                               onClick={() => openModal("DELIVER", parcel)}
@@ -2774,7 +2777,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             >
                               <DollarSign className="w-3.5 h-3.5" />
                               Encaisser ({parcel.total_to_collect?.toLocaleString()} Ar)
-                            </button>
+                            </button>) : null
                           )
                         ) : (
                           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 flex items-center gap-1">
@@ -2789,7 +2792,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                             Sous-traité & Réglé au Siège ({parcel.total_to_collect?.toLocaleString()} Ar)
                           </span>
                         ) : (
-                          <button
+                          peut("colis.statut") ? (<button
                             data-cy={`btn-collect-province-cod-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                             onClick={() => openModal("DELIVER", parcel)}
@@ -2798,7 +2801,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                           >
                             <DollarSign className="w-3.5 h-3.5" />
                             Encaisser COD ({parcel.total_to_collect?.toLocaleString()} Ar)
-                          </button>
+                          </button>) : null
                         )
                       ) : parcel.status === "ANNULE" ? (
                         <span data-cy={`annulled-final-${parcel.id}`} className="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2.5 py-1 rounded-lg border border-zinc-300 flex items-center gap-1">
@@ -2808,7 +2811,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                       ) : parcel.status === "ANNULE_RETOUR" ? (
                         <>
                         {/* Un colis refusé peut encore être reporté (mais jamais refusé une 2e fois) */}
-                        <button
+                        {peut("colis.statut") && (<button
                           data-cy={`btn-reschedule-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                           onClick={() => openModal("RESCHEDULE", parcel)}
@@ -2816,8 +2819,8 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <Clock className="w-3.5 h-3.5 text-amber-600" />
                           Reporter
-                        </button>
-                        <button
+                        </button>)}
+                        {peut("colis.retour_depot") && (<button
                           data-cy={`btn-return-depot-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                           onClick={() => handleOpenReturnDepotModal(parcel)}
@@ -2826,7 +2829,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <Building2 className="w-3.5 h-3.5" />
                           Remis au bureau
-                        </button>
+                        </button>)}
                         </>
                       ) : (
                         <span className="text-xs font-semibold text-slate-400 italic px-2 py-1">
@@ -2835,7 +2838,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                       )}
 
                       {parcel.status === "SOUS_TRAITE" && canAnnuler && (
-                        <button
+                        peut("colis.annuler") ? (<button
                           data-cy={`btn-annuler-${parcel.id}`}
                           disabled={!!parcel.en_attente}
                           onClick={() => openModal("ANNULER", parcel)}
@@ -2844,10 +2847,10 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <Ban className="w-3.5 h-3.5 text-zinc-600" />
                           Annuler
-                        </button>
+                        </button>) : null
                       )}
 
-                      {currentRole === "SUPER_ADMIN" && parcel.status !== "CLOTURE_CAISSE" && (
+                      {peut("colis.edition_admin") && parcel.status !== "CLOTURE_CAISSE" && (
                         <>
                           <button
                             type="button"
@@ -2861,7 +2864,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         </>
                       )}
                       {(parcel.status === "EN_DEPOT" || parcel.status === "ASSIGNE" || parcel.status === "EN_COURS" || parcel.status === "REPORTE") && (
-                        <button
+                        peut("colis.modifier_axe") ? (<button
                           data-cy={`btn-edit-parcel-${parcel.id}`}
                           onClick={() => handleOpenEditModal(parcel)}
                           className="pc-btn pc-btn-sm pc-btn-blue"
@@ -2873,7 +2876,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <MapPin className="w-3.5 h-3.5 text-indigo-600" />
                           <span>{parcel.status === "EN_COURS" ? "Lieu / Tarif" : "Modifier Lieu"}</span>
-                        </button>
+                        </button>) : null
                       )}
 
                       <button

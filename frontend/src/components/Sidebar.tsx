@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCompany } from "@/context/CompanyContext";
+import { PERMISSION_PAGE, usePermissions } from "@/context/PermissionsContext";
 import {
   PackagePlus,
   FileSpreadsheet,
@@ -43,11 +44,8 @@ const navigation = [
 
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
-  // Rôle lu après montage ; la page des clés et coûts IA est réservée à la Direction (SUPER_ADMIN)
-  const [role, setRole] = useState<string | null>(null);
-  useEffect(() => {
-    setRole(localStorage.getItem("tms_user_role"));
-  }, []);
+  // Chaque entrée du menu n'apparaît qu'avec sa permission de page (gestionnaire de rôles)
+  const { peut } = usePermissions();
   const { company } = useCompany();
   const [reduite, setReduite] = useState<boolean>(false);
   useEffect(() => {
@@ -105,7 +103,7 @@ export const Sidebar: React.FC = () => {
         <p className={`${reduite ? "hidden" : ""} px-2.5 text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5`}>
           Modules d&apos;Exploitation
         </p>
-        {navigation.filter((item) => item.href !== "/ai-settings" || role === "SUPER_ADMIN").map((item) => {
+        {navigation.filter((item) => peut(PERMISSION_PAGE[item.href] ?? "")).map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
           return (

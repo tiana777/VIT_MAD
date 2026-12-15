@@ -61,7 +61,8 @@ import {
   montantsPourInfo,
 } from "@/lib/cashSettlement";
 import { useDateTravail } from "@/context/DateTravailContext";
-
+
+import { usePermissions } from "@/context/PermissionsContext";
 function formatMGA(amount: number): string {
   if (amount === undefined || amount === null || isNaN(amount)) return "0\u00A0Ar";
   return amount.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, "\u00A0") + "\u00A0Ar";
@@ -143,6 +144,7 @@ export default function CashAndClosurePage() {
   const [activeTab, setActiveTab] = useState<"caisse" | "decharge" | "siege">("caisse");
   // Date de travail commune (barre du haut) : la même sur toutes les pages
   const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
+  const { peut } = usePermissions();  // boutons affichés selon les permissions du rôle
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -1357,7 +1359,7 @@ return (
               </div>
 
               {selectedParcelIds.length > 0 && (
-                <button
+                peut("caisse.cloture_groupee") ? (<button
                   onClick={handleBulkValidate}
                   disabled={isSubmittingBulk}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer whitespace-nowrap"
@@ -1365,7 +1367,7 @@ return (
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Valider la Caisse ({selectedParcelIds.length} colis)
-                </button>
+                </button>) : null
               )}
             </div>
           </div>
@@ -1665,7 +1667,7 @@ return (
                               Scellé
                             </span>
                           ) : isSelectable ? (
-                            <button
+                            peut("colis.statut") ? (<button
                               onClick={() => handleValidateSingleParcel(parcel.id)}
                               disabled={isSubmittingBulk}
                               className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
@@ -1673,7 +1675,7 @@ return (
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Valider Caisse
-                            </button>
+                            </button>) : null
                           ) : parcel.status === "EN_COURS" || parcel.status === "ASSIGNE" ? (
                             <span className="text-[11px] text-sky-600 font-medium italic flex items-center gap-1">
                               <Truck className="w-3.5 h-3.5" /> En cours
@@ -1858,7 +1860,7 @@ return (
                                 Scellé
                               </span>
                             ) : isSelectable ? (
-                              <button
+                              peut("colis.statut") ? (<button
                                 onClick={() => handleValidateSingleParcel(parcel.id)}
                                 disabled={isSubmittingBulk}
                                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
@@ -1866,7 +1868,7 @@ return (
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 Valider
-                              </button>
+                              </button>) : null
                             ) : parcel.status === "EN_COURS" || parcel.status === "ASSIGNE" ? (
                               <span className="text-[11px] text-sky-600 font-medium italic flex items-center justify-center gap-1">
                                 <Truck className="w-3.5 h-3.5" /> En cours
@@ -2607,7 +2609,7 @@ return (
                           </button>
                         </div>
                       ) : (
-                        <button
+                        peut("tournees.cloturer") ? (<button
                           onClick={handleConfirmCloseTour}
                           disabled={isClosingTour}
                           className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider rounded-lg shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
@@ -2617,7 +2619,7 @@ return (
                           {isClosingTour
                             ? "Clôture en cours..."
                             : "Valider la Décharge & Clôturer la Tournée"}
-                        </button>
+                        </button>) : null
                       )}
                     </div>
                   </div>
@@ -3465,13 +3467,13 @@ return (
                                 Scellé en Caisse
                               </span>
                             ) : (
-                              <button
+                              peut("colis.statut") ? (<button
                                 onClick={() => handleValidateSingleParcel(sp.id)}
                                 className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 Valider Caisse
-                              </button>
+                              </button>) : null
                             )}
                           </div>
                         </div>
@@ -3552,13 +3554,13 @@ return (
                                       Scellé
                                     </span>
                                   ) : (
-                                    <button
+                                    peut("colis.statut") ? (<button
                                       onClick={() => handleValidateSingleParcel(sp.id)}
                                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
                                     >
                                       <CheckCircle2 className="w-3.5 h-3.5" />
                                       Valider
-                                    </button>
+                                    </button>) : null
                                   )}
                                 </td>
                               </tr>
