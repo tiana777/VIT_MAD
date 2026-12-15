@@ -1,0 +1,636 @@
+[
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/auth/login",
+  "roles": null
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/auth/me",
+  "roles": null
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/auth/users",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/auth/users",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/auth/users/{user_id}",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/auth/users/{user_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/auth/users/{user_id}/toggle-status",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/couriers",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/couriers",
+  "roles": [
+   "DIRECTEUR",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/couriers/scorecards/leaderboard",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/couriers/{courier_id}",
+  "roles": [
+   "DIRECTEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/couriers/{courier_id}",
+  "roles": [
+   "DIRECTEUR",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/couriers/{courier_id}/axis",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/couriers/{courier_id}/capacity",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/couriers/{courier_id}/scorecard",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/couriers/{courier_id}/toggle-status",
+  "roles": [
+   "DIRECTEUR",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/disputes",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/disputes",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/disputes/{debt_id}/force-majeure",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/disputes/{debt_id}/repay",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/manifests/ai-config",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/manifests/ai-config",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/manifests/ai-consumption",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/manifests/parse-text",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/manifests/recognize-ai",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/manifests/recognize-ai-json",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/axes",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/master/axes",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/master/axes/{axis_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/master/axes/{axis_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/master/axes/{axis_id}/zones",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/master/axes/{axis_id}/zones/{zone_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/company-settings",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/master/company-settings",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/detection-config",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/master/motifs/{type_motif}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/motifs/{type_motif}",
+  "roles": [
+   "LIVREUR",
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/master/motifs/{type_motif}",
+  "roles": [
+   "LIVREUR",
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/partners",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/master/partners",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/master/partners/{partner_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PUT",
+  "chemin": "/api/v1/master/partners/{partner_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/vendors",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/master/vendors",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/master/vendors/{vendor_id}",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/master/zones",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/master/zones",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/master/zones/{zone_id}",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PUT",
+  "chemin": "/api/v1/master/zones/{zone_id}",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/parcels",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/batch",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/bulk-close-cash",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/bulk-delete",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "DELETE",
+  "chemin": "/api/v1/parcels/{parcel_id}",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/parcels/{parcel_id}",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/parcels/{parcel_id}/admin-edit",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/parcels/{parcel_id}/axis",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/parcels/{parcel_id}/contact",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/parcels/{parcel_id}/history",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/parcels/{parcel_id}/pointage-note",
+  "roles": [
+   "LIVREUR",
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/prepaid",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/reassign",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/return-depot",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "PATCH",
+  "chemin": "/api/v1/parcels/{parcel_id}/status",
+  "roles": [
+   "LIVREUR",
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/payouts",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/payouts",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/payouts/pending",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/payouts/pending/{vendor_id}",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/payouts/{payout_id}",
+  "roles": [
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/tours",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/tours",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/tours/{tour_id}",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/tours/{tour_id}/close",
+  "roles": [
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/tours/{tour_id}/start",
+  "roles": [
+   "LIVREUR",
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/tours/{tour_id}/unassign/{parcel_id}",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ }
+]

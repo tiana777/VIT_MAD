@@ -11,13 +11,13 @@ from sqlalchemy.orm import Session
 from backend.app.core.config import settings
 from backend.app.infrastructure.database.connection import get_db
 from backend.app.infrastructure.persistence.models import ParametreSystemeORM, AIConsumptionLogORM
-from backend.app.infrastructure.security.auth import require_roles
+from backend.app.infrastructure.security.rbac import require_permission
 from backend.app.infrastructure.ai.claude_extraction import extraire_colis, ErreurExtraction
 
 # Configuration de la clé Claude et suivi des coûts : réservés à la Direction
-_ADMIN_ONLY = [Depends(require_roles(["SUPER_ADMIN"]))]
+_ADMIN_ONLY = [Depends(require_permission("ia.configurer"))]
 # Reconnaissance de bordereaux : profils qui saisissent / importent des colis
-_RECOGNITION_ROLES = [Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"]))]
+_RECOGNITION_ROLES = [Depends(require_permission("ia.reconnaissance"))]
 
 router = APIRouter(prefix="/manifests", tags=["AI Vision & OCR"])
 

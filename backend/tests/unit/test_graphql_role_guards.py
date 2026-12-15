@@ -52,18 +52,18 @@ def _info(role):
 
 
 def test_helper_accepte_un_role_autorise():
-    gql._require_role(_info("SUPERVISEUR"), gql.MANAGER_ROLES)
+    gql._require_role(_info("SUPERVISEUR"), "tournees.cloturer")
 
 
 @pytest.mark.parametrize("role", ["RECEPTIONNISTE", "LIVREUR"])
 def test_helper_refuse_un_role_non_autorise(role):
     with pytest.raises(PermissionError, match="Accès refusé"):
-        gql._require_role(_info(role), gql.MANAGER_ROLES)
+        gql._require_role(_info(role), "tournees.cloturer")
 
 
 def test_helper_refuse_sans_utilisateur():
     with pytest.raises(PermissionError):
-        gql._require_role(_info(None), gql.STAFF_ROLES)
+        gql._require_role(_info(None), "colis.voir")
 
 
 @pytest.mark.parametrize("query", [

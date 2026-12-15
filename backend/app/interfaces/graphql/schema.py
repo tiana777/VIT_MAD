@@ -232,19 +232,22 @@ class RepayDebtInput:
 
 # --- Contrôle d'accès ---
 # Mêmes règles que les routes REST (CDC §3.4). L'utilisateur vient du JWT, fourni par main.py dans le contexte.
-STAFF_ROLES = ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"]
-MANAGER_ROLES = ["SUPERVISEUR", "SUPER_ADMIN"]
-ADMIN_ROLES = ["SUPER_ADMIN"]
-QUAI_ROLES = STAFF_ROLES + ["LIVREUR"]  # mise à jour de statut : les livreurs remettent les colis
+# Permissions du gestionnaire de rôles (mêmes codes que les routes REST)
 
 
-def _require_role(info: Info, allowed: list) -> None:
+def _require_role(info: Info, *codes: str) -> None:
+    from backend.app.infrastructure.security.rbac import permissions_de
     user = (info.context or {}).get("user")
-    if user is None or user.role not in allowed:
-        role = getattr(user, "role", None)
-        raise PermissionError(
-            f"Accès refusé pour le profil '{role}'. Rôles requis : {', '.join(allowed)}."
-        )
+    role = getattr(user, "role", None)
+    if user is None:
+        raise PermissionError("Authentification requise.")
+    db = SessionLocal()
+    try:
+        autorise = bool(permissions_de(db, role) & set(codes))
+    finally:
+        db.close()
+    if not autorise:
+        raise PermissionError(f"Accès refusé pour le profil '{role}'. Permission requise : {' ou '.join(codes)}.")
 
 
 # --- Queries ---
@@ -260,7 +263,7 @@ class Query:
         date: Optional[str] = None,
         tour_id: Optional[int] = None,
     ) -> List[ParcelType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "colis.voir")
         db = SessionLocal()
         try:
             uc = ParcelUseCases(db)
@@ -271,7 +274,7 @@ class Query:
 
     @strawberry.field
     def parcel(self, info: Info, id: int) -> Optional[ParcelType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "colis.voir")
         db = SessionLocal()
         try:
             uc = ParcelUseCases(db)
@@ -282,7 +285,7 @@ class Query:
 
     @strawberry.field
     def couriers(self, info: Info) -> List[CourierType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "livreurs.voir")
         db = SessionLocal()
         try:
             uc = CourierUseCases(db)
@@ -293,7 +296,7 @@ class Query:
 
     @strawberry.field
     def tour(self, info: Info, id: int) -> Optional[TourType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "tournees.voir")
         db = SessionLocal()
         try:
             uc = TourUseCases(db)
@@ -321,7 +324,7 @@ class Query:
 
     @strawberry.field
     def tours(self, info: Info, date: Optional[str] = None) -> List[TourType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "tournees.voir")
         db = SessionLocal()
         try:
             q = db.query(TourORM)
@@ -356,7 +359,7 @@ class Query:
 
     @strawberry.field
     def disputes(self, info: Info, courier_id: Optional[int] = None) -> List[DisputeType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "litiges.voir")
         db = SessionLocal()
         try:
             uc = DisputeUseCases(db)
@@ -387,7 +390,7 @@ class Query:
 
     @strawberry.field
     def scorecard(self, info: Info, courier_id: int, period: str) -> ScorecardType:
-        _require_role(info, MANAGER_ROLES)
+        _require_role(info, "livreurs.performance")
         db = SessionLocal()
         try:
             uc = CourierUseCases(db)
@@ -398,7 +401,7 @@ class Query:
 
     @strawberry.field
     def axes(self, info: Info) -> List[AxisType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "referentiel.voir")
         db = SessionLocal()
         try:
             axes = db.query(AxisORM).filter(AxisORM.actif == 1).order_by(AxisORM.id.asc()).all()
@@ -417,7 +420,7 @@ class Query:
 
     @strawberry.field
     def vendors(self, info: Info, type_expediteur: Optional[str] = None) -> List[VendorType]:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "expediteurs.voir")
         db = SessionLocal()
         try:
             from backend.app.infrastructure.persistence.models import VendorORM
@@ -449,7 +452,7 @@ class Query:
 class Mutation:
     @strawberry.mutation
     def create_parcel(self, info: Info, input: CreateParcelInput) -> ParcelType:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "colis.creer")
         db = SessionLocal()
         try:
             uc = ParcelUseCases(db)
@@ -473,7 +476,7 @@ class Mutation:
 
     @strawberry.mutation
     def update_parcel_status(self, info: Info, input: UpdateParcelStatusInput) -> ParcelType:
-        _require_role(info, QUAI_ROLES)
+        _require_role(info, "colis.statut", "colis.annuler")
         db = SessionLocal()
         try:
             uc = ParcelUseCases(db)
@@ -495,7 +498,7 @@ class Mutation:
 
     @strawberry.mutation
     def override_parcel_axis(self, info: Info, parcel_id: int, new_axis: str) -> ParcelType:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "colis.modifier_axe")
         db = SessionLocal()
         try:
             uc = ParcelUseCases(db)
@@ -506,7 +509,7 @@ class Mutation:
 
     @strawberry.mutation
     def assign_tour(self, info: Info, input: AssignTourInput) -> TourType:
-        _require_role(info, STAFF_ROLES)
+        _require_role(info, "tournees.creer")
         db = SessionLocal()
         try:
             uc = TourUseCases(db)
@@ -533,7 +536,7 @@ class Mutation:
 
     @strawberry.mutation
     def close_tour(self, info: Info, input: CloseTourInput) -> TourType:
-        _require_role(info, MANAGER_ROLES)
+        _require_role(info, "tournees.cloturer")
         db = SessionLocal()
         try:
             uc = TourUseCases(db)
@@ -544,7 +547,7 @@ class Mutation:
 
     @strawberry.mutation
     def repay_debt(self, info: Info, input: RepayDebtInput) -> DisputeType:
-        _require_role(info, ADMIN_ROLES)
+        _require_role(info, "litiges.gerer")
         db = SessionLocal()
         try:
             uc = DisputeUseCases(db)

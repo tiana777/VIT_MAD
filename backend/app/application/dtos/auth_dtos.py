@@ -1,7 +1,7 @@
 """Auth DTOs."""
 
 from pydantic import BaseModel, EmailStr
-from typing import Optional
+from typing import List, Optional
 
 
 class LoginRequestDTO(BaseModel):
@@ -17,6 +17,7 @@ class TokenResponseDTO(BaseModel):
     nom_complet: str
     id: Optional[int] = None
     assigned_flux: Optional[str] = None
+    permissions: List[str] = []
 
 
 class UserResponseDTO(BaseModel):
@@ -27,6 +28,7 @@ class UserResponseDTO(BaseModel):
     nom_complet: str
     assigned_flux: Optional[str] = None
     actif: bool
+    permissions: Optional[List[str]] = None  # renseigné par /auth/me uniquement
 
 
 class CreateUserDTO(BaseModel):

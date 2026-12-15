@@ -11,7 +11,8 @@ from backend.app.application.dtos.payout_dtos import (
 from backend.app.application.use_cases.payout_use_cases import PayoutUseCases
 from backend.app.domain.exceptions import BusinessRuleViolationException, EntityNotFoundException
 from backend.app.infrastructure.database.connection import get_db
-from backend.app.infrastructure.security.auth import get_current_user, require_roles
+from backend.app.infrastructure.security.auth import get_current_user
+from backend.app.infrastructure.security.rbac import require_permission
 from backend.app.infrastructure.persistence.models import UserORM
 
 router = APIRouter(prefix="/payouts", tags=["Reversements & Relevés Cybermarchands"])
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/payouts", tags=["Reversements & Relevés Cybermarcha
 def get_pending_payouts(
     vendor_id: Optional[int] = Query(None, description="Filtrer par donneur d'ordre"),
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("reversements.gerer")),
 ):
     """Calcule les montants en attente de reversement aux vendeurs (colis livrés & encaissés non encore reversés)."""
     use_cases = PayoutUseCases(db)
@@ -32,7 +33,7 @@ def get_pending_payouts(
 def get_pending_payout_for_vendor(
     vendor_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("reversements.gerer")),
 ):
     """Détail des colis et montants exigibles pour un donneur d'ordre spécifique."""
     use_cases = PayoutUseCases(db)
@@ -49,7 +50,7 @@ def get_pending_payout_for_vendor(
 def create_payout(
     dto: CreatePayoutDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("reversements.gerer")),
 ):
     """Émet et valide un bordereau officiel de reversement financier avec verrouillage comptable des colis (CDC §13.3)."""
     if current_user.role not in ["SUPER_ADMIN"]:
@@ -71,7 +72,7 @@ def create_payout(
 def get_all_payouts(
     vendor_id: Optional[int] = Query(None, description="Filtrer par donneur d'ordre"),
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("reversements.gerer")),
 ):
     """Historique des bordereaux de reversement émis."""
     use_cases = PayoutUseCases(db)
@@ -82,7 +83,7 @@ def get_all_payouts(
 def get_payout_by_id(
     payout_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("reversements.gerer")),
 ):
     """Récupère un bordereau officiel de reversement complet par son identifiant unique."""
     try:

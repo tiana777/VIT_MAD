@@ -17,7 +17,7 @@ from backend.app.infrastructure.persistence.models import (
     VendorORM,
     ZoneORM,
 )
-from backend.app.infrastructure.security.auth import require_roles
+from backend.app.infrastructure.security.rbac import require_permission
 
 router = APIRouter(prefix="/master", tags=["Référentiel Métier"])
 
@@ -149,7 +149,7 @@ def get_axes(
     type_axe: Optional[str] = None,
     actif: Optional[int] = 1,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("referentiel.voir")),
 ):
     q = db.query(AxisORM)
     if actif is not None:
@@ -178,7 +178,7 @@ def get_axes(
 @router.get("/detection-config")
 def get_detection_config(
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("referentiel.voir")),
 ):
     """Mots-clés et gares utilisés pour détecter l'axe et le tarif d'une adresse.
 
@@ -218,7 +218,7 @@ def get_zones(
     type: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("referentiel.voir")),
 ):
     """Liste exhaustive des localités, quartiers, gares et coopératives avec leur axe urbain de rattachement."""
     q = db.query(ZoneORM).join(AxisORM, ZoneORM.axe_id == AxisORM.id).filter(AxisORM.actif == 1)
@@ -255,7 +255,7 @@ def get_zones(
 def create_or_update_zone(
     data: CreateZoneInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("zones.modifier")),
 ):
     """Création ou association dynamique d'une nouvelle gare, coopérative ou quartier à un axe.
     Permet à l'agent d'enregistrer immédiatement une nouvelle gare pour qu'elle soit mémorisée.
@@ -308,7 +308,7 @@ def update_zone(
     zone_id: int,
     data: CreateZoneInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("zones.modifier")),
 ):
     zone = db.query(ZoneORM).filter(ZoneORM.id == zone_id).first()
     if not zone:
@@ -340,7 +340,7 @@ def update_zone(
 def delete_zone(
     zone_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("zones.supprimer")),
 ):
     zone = db.query(ZoneORM).filter(ZoneORM.id == zone_id).first()
     if not zone:
@@ -354,7 +354,7 @@ def delete_zone(
 def create_axis(
     data: CreateAxisInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("axes.gerer")),
 ):
     clean_code = data.code.strip().upper()
     if not clean_code:
@@ -426,7 +426,7 @@ def update_axis(
     axis_id: int,
     data: UpdateAxisInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("axes.gerer")),
 ):
     axis = db.query(AxisORM).filter(AxisORM.id == axis_id).first()
     if not axis:
@@ -465,7 +465,7 @@ def update_axis(
 def delete_axis(
     axis_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("axes.gerer")),
 ):
     axis = db.query(AxisORM).filter(AxisORM.id == axis_id).first()
     if not axis:
@@ -480,7 +480,7 @@ def delete_axis(
 def get_partners(
     type: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("referentiel.voir")),
 ):
     q = db.query(PartnerORM).filter(PartnerORM.actif == 1)
     if type:
@@ -502,7 +502,7 @@ def get_partners(
 def get_vendors(
     type_expediteur: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("expediteurs.voir")),
 ):
     q = db.query(VendorORM).filter(VendorORM.actif == 1)
     if type_expediteur:
@@ -528,7 +528,7 @@ def get_vendors(
 def create_vendor(
     data: CreateVendorInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("expediteurs.gerer")),
 ):
     v = VendorORM(
         nom=data.nom,
@@ -562,7 +562,7 @@ def update_vendor(
     vendor_id: int,
     data: UpdateVendorInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("expediteurs.gerer")),
 ):
     v = db.query(VendorORM).filter(VendorORM.id == vendor_id).first()
     if not v:
@@ -607,7 +607,7 @@ def update_vendor(
 def create_partner(
     data: CreatePartnerInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("partenaires.gerer")),
 ):
     p = PartnerORM(
         nom=data.nom,
@@ -633,7 +633,7 @@ def update_partner(
     partner_id: int,
     data: CreatePartnerInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("partenaires.gerer")),
 ):
     p = db.query(PartnerORM).filter(PartnerORM.id == partner_id).first()
     if not p:
@@ -657,7 +657,7 @@ def update_partner(
 def delete_partner(
     partner_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("partenaires.gerer")),
 ):
     p = db.query(PartnerORM).filter(PartnerORM.id == partner_id).first()
     if not p:
@@ -672,7 +672,7 @@ def add_zone_to_axis(
     axis_id: int,
     data: CreateZoneInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR", "RECEPTIONNISTE"])),
+    current_user: UserORM = Depends(require_permission("zones.modifier")),
 ):
     axis = db.query(AxisORM).filter(AxisORM.id == axis_id).first()
     if not axis:
@@ -718,7 +718,7 @@ def remove_zone_from_axis(
     axis_id: int,
     zone_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("zones.supprimer")),
 ):
     axis = db.query(AxisORM).filter(AxisORM.id == axis_id).first()
     if not axis:
@@ -782,7 +782,7 @@ class UpdateCompanySettingsInputDTO(BaseModel):
 @router.get("/company-settings", response_model=CompanySettingsDTO)
 def get_company_settings(
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("referentiel.voir")),
 ):
     """Récupère les informations dynamiques de l'entreprise et de l'application."""
     cs = db.query(CompanySettingsORM).first()
@@ -826,7 +826,7 @@ def get_company_settings(
 def update_company_settings(
     data: UpdateCompanySettingsInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("parametres.modifier")),
 ):
     """Met à jour les informations dynamiques de l'entreprise et de l'application."""
     cs = db.query(CompanySettingsORM).first()
@@ -923,7 +923,6 @@ MOTIFS_CONFIG = {
     },
 }
 
-ROLES_MOTIFS = ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"]
 
 
 class MotifInputDTO(BaseModel):
@@ -972,7 +971,7 @@ def _ecrire_motifs(db: Session, param: ParametreSystemeORM, motifs: List[str]) -
 def list_motifs(
     type_motif: str,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(ROLES_MOTIFS)),
+    current_user: UserORM = Depends(require_permission("motifs.ajouter")),
 ):
     """Liste des motifs (refus ou report), partagée par tous les postes."""
     return _lire_motifs(_motifs_param(db, type_motif))
@@ -983,7 +982,7 @@ def add_motif(
     type_motif: str,
     data: MotifInputDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(ROLES_MOTIFS)),
+    current_user: UserORM = Depends(require_permission("motifs.ajouter")),
 ):
     """Ajoute un motif (ignoré s'il existe déjà)."""
     texte = (data.motif or "").strip()
@@ -1004,7 +1003,7 @@ def delete_motif(
     type_motif: str,
     motif: str,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("motifs.supprimer")),
 ):
     """Supprime un motif. Au moins un motif est toujours conservé."""
     param = _motifs_param(db, type_motif)

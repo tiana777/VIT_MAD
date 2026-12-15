@@ -14,6 +14,7 @@ from backend.app.interfaces.rest.parcel_router import router as parcel_router
 from backend.app.interfaces.rest.payout_router import router as payout_router
 from backend.app.interfaces.rest.tour_router import router as tour_router
 from backend.app.interfaces.rest.ai_vision_router import router as ai_vision_router
+from backend.app.interfaces.rest.roles_router import router as roles_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -88,6 +89,33 @@ def assurer_statut_annule() -> None:
         conn.execute(sql(f"ALTER TABLE colis ADD CONSTRAINT colis_statut_check CHECK (statut IN ({liste}))"))
 
 
+@app.on_event("startup")
+def assurer_roles_permissions() -> None:
+    """Gestionnaire de rôles : crée les tables roles / role_permissions / permissions_initialisees
+    si elles manquent, retire la contrainte qui figeait la liste des rôles des comptes, puis
+    applique les droits par défaut (reprise exacte des anciennes règles). Aucune donnée existante
+    n'est modifiée ; sans effet si tout est déjà en place.
+    """
+    from sqlalchemy import text as sql
+    from backend.app.infrastructure.database.connection import Base, SessionLocal, engine
+    from backend.app.infrastructure.persistence.models import (
+        PermissionInitialiseeORM, RoleORM, RolePermissionORM,
+    )
+    from backend.app.infrastructure.security.rbac import initialiser_roles
+
+    Base.metadata.create_all(bind=engine, tables=[
+        RoleORM.__table__, RolePermissionORM.__table__, PermissionInitialiseeORM.__table__,
+    ])
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(sql("ALTER TABLE utilisateurs DROP CONSTRAINT IF EXISTS utilisateurs_role_check"))
+    db = SessionLocal()
+    try:
+        initialiser_roles(db)
+    finally:
+        db.close()
+
+
 # Mount REST Routers
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(parcel_router, prefix=settings.API_V1_STR)
@@ -97,6 +125,7 @@ app.include_router(dispute_router, prefix=settings.API_V1_STR)
 app.include_router(master_router, prefix=settings.API_V1_STR)
 app.include_router(payout_router, prefix=settings.API_V1_STR)
 app.include_router(ai_vision_router, prefix=settings.API_V1_STR)
+app.include_router(roles_router, prefix=settings.API_V1_STR)
 
 # Mount Strawberry GraphQL
 async def get_graphql_context(user=Depends(get_current_user)):

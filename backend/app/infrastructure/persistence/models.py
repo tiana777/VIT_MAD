@@ -25,11 +25,8 @@ class UserORM(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     username = Column(String(50), unique=True, nullable=False, index=True)
     email = Column(String(100), unique=True, nullable=False, index=True)
-    role = Column(
-        String(30),
-        CheckConstraint("role IN ('RECEPTIONNISTE', 'SUPERVISEUR', 'SUPER_ADMIN', 'DIRECTEUR', 'LIVREUR')"),
-        nullable=False,
-    )
+    # Code d'un rôle de la table « roles » (rôles système ou créés dans le gestionnaire de rôles)
+    role = Column(String(30), nullable=False)
     nom_complet = Column(String(100), nullable=False)
     mot_de_passe_hash = Column(String(255), nullable=False)
     assigned_flux = Column(String(30), nullable=True)
@@ -492,3 +489,29 @@ class AIConsumptionLogORM(Base):
     details = Column(Text, nullable=True)
 
 
+class RoleORM(Base):
+    """Rôle (système ou créé par un administrateur) ; ses droits sont dans role_permissions."""
+    __tablename__ = "roles"
+
+    code = Column(String(30), primary_key=True)
+    libelle = Column(String(100), nullable=False)
+    systeme = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class RolePermissionORM(Base):
+    """Permission accordée à un rôle (codes du catalogue backend/app/domain/permissions.py)."""
+    __tablename__ = "role_permissions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    role_code = Column(String(30), ForeignKey("roles.code", ondelete="CASCADE"), nullable=False, index=True)
+    permission = Column(String(80), nullable=False)
+
+    __table_args__ = (UniqueConstraint("role_code", "permission", name="uq_role_permission"),)
+
+
+class PermissionInitialiseeORM(Base):
+    """Permissions dont les droits par défaut ont déjà été appliqués (un droit retiré n'est jamais remis)."""
+    __tablename__ = "permissions_initialisees"
+
+    permission = Column(String(80), primary_key=True)

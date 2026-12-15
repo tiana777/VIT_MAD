@@ -23,7 +23,9 @@ from backend.app.application.use_cases.parcel_use_cases import ParcelUseCases
 from backend.app.domain.exceptions import DomainException
 from backend.app.infrastructure.database.connection import get_db
 from backend.app.infrastructure.persistence.models import UserORM
-from backend.app.infrastructure.security.auth import get_current_user, require_roles
+from backend.app.infrastructure.security.auth import get_current_user
+from backend.app.infrastructure.security.rbac import a_permission, require_permission
+from backend.app.domain.permissions import PAR_CODE
 
 router = APIRouter(prefix="/parcels", tags=["Colis & Inbound"])
 
@@ -32,7 +34,7 @@ router = APIRouter(prefix="/parcels", tags=["Colis & Inbound"])
 def create_parcel(
     dto: CreateParcelDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.creer")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -45,7 +47,7 @@ def create_parcel(
 def create_batch_parcels(
     dto: CreateBatchParcelDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.creer")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -64,7 +66,7 @@ def list_parcels(
     flux_type: Optional[str] = None,
     receptionniste_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.voir")),
 ):
     # Les agents de quai peuvent voir les colis entre agents sur l'ensemble du Hub
     # La traçabilité détaillée (qui a créé, qui a modifié, dernière action) est enregistrée dans l'historique
@@ -84,7 +86,7 @@ def list_parcels(
 def get_parcel(
     parcel_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.voir")),
 ):
     use_cases = ParcelUseCases(db)
     parcel = use_cases.get_parcel(parcel_id)
@@ -97,7 +99,7 @@ def get_parcel(
 def get_parcel_history(
     parcel_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.voir")),
 ):
     """Historique complet et audit de traçabilité d'un colis (qui a fait quoi sur ce flux)."""
     use_cases = ParcelUseCases(db)
@@ -112,8 +114,13 @@ def update_parcel_status(
     parcel_id: int,
     dto: UpdateParcelStatusDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"])),
+    current_user: UserORM = Depends(require_permission("colis.statut", "colis.annuler")),
 ):
+    # Annuler (colis remis au quai) et pointer sont deux permissions distinctes
+    requise = "colis.annuler" if (dto.status or "").upper() == "ANNULE" else "colis.statut"
+    if not a_permission(db, current_user, requise):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail=f"Accès refusé : permission « {PAR_CODE[requise].libelle} » requise.")
     try:
         use_cases = ParcelUseCases(db)
         return use_cases.update_status(
@@ -132,7 +139,7 @@ def override_parcel_axis(
     parcel_id: int,
     dto: UpdateParcelAxisDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.modifier_axe")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -153,7 +160,7 @@ def admin_edit_parcel(
     parcel_id: int,
     dto: AdminEditParcelDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.edition_admin")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -183,7 +190,7 @@ def update_pointage_note(
     parcel_id: int,
     dto: PointageNoteDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"])),
+    current_user: UserORM = Depends(require_permission("colis.note_pointage")),
 ):
     try:
         return ParcelUseCases(db).update_pointage_note(
@@ -203,7 +210,7 @@ def update_parcel_contact(
     parcel_id: int,
     dto: UpdateParcelContactDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.modifier_contact")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -232,7 +239,7 @@ def reassign_parcel(
     parcel_id: int,
     dto: ReassignParcelDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.reassigner")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -245,6 +252,7 @@ def reassign_parcel(
             user_role=current_user.role,
             user_id=current_user.id,
             user_nom=current_user.nom_complet,
+            peut_reassigner_en_cours=a_permission(db, current_user, "colis.reassigner_en_cours"),
         )
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -255,7 +263,7 @@ def return_parcel_to_depot(
     parcel_id: int,
     dto: ReturnToDepotDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.retour_depot")),
 ):
     """Retour au dépôt simple (REPORTE/ANNULE_RETOUR uniquement) : le colis repasse EN_DEPOT, sans réassignation."""
     try:
@@ -276,7 +284,7 @@ def mark_parcel_prepaid(
     parcel_id: int,
     dto: MarkPrepaidDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.deja_regle")),
 ):
     try:
         use_cases = ParcelUseCases(db)
@@ -295,7 +303,7 @@ def mark_parcel_prepaid(
 def bulk_close_cash(
     dto: BulkCloseCashDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("caisse.cloture_groupee")),
 ):
     """Validation groupée de l'encaissement effectif des fonds et clôture caisse."""
     try:
@@ -322,12 +330,15 @@ def bulk_close_cash(
 def delete_parcel(
     parcel_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.supprimer")),
 ):
     """Suppression unitaire d'un colis. Autorisé pour RECEPTIONNISTE si EN_DEPOT, ou SUPERVISEUR/SUPER_ADMIN."""
     try:
         use_cases = ParcelUseCases(db)
-        use_cases.delete_parcel(parcel_id, user_role=current_user.role, user_id=current_user.id)
+        use_cases.delete_parcel(
+            parcel_id, user_role=current_user.role, user_id=current_user.id,
+            peut_supprimer_hors_depot=a_permission(db, current_user, "colis.supprimer_hors_depot"),
+        )
         return {"success": True, "message": f"Colis #{parcel_id} supprimé avec succès."}
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -337,12 +348,15 @@ def delete_parcel(
 def bulk_delete_parcels(
     dto: BulkDeleteParcelsDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("colis.supprimer")),
 ):
     """Suppression groupée de colis sélectionnés. Autorisé pour RECEPTIONNISTE si EN_DEPOT, ou SUPERVISEUR/SUPER_ADMIN."""
     try:
         use_cases = ParcelUseCases(db)
-        result = use_cases.delete_parcels(dto.parcel_ids, user_role=current_user.role, user_id=current_user.id)
+        result = use_cases.delete_parcels(
+            dto.parcel_ids, user_role=current_user.role, user_id=current_user.id,
+            peut_supprimer_hors_depot=a_permission(db, current_user, "colis.supprimer_hors_depot"),
+        )
         return result
     except DomainException as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

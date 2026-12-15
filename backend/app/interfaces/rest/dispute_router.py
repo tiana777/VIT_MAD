@@ -14,7 +14,8 @@ from backend.app.domain.exceptions import DomainException
 from backend.app.infrastructure.database.connection import get_db
 from backend.app.infrastructure.persistence.models import CourierDebtORM, UserORM
 from backend.app.infrastructure.persistence.repositories import PostgresDisputeRepository
-from backend.app.infrastructure.security.auth import get_current_user, require_roles
+from backend.app.infrastructure.security.auth import get_current_user
+from backend.app.infrastructure.security.rbac import require_permission
 
 router = APIRouter(prefix="/disputes", tags=["Litiges & Dettes Livreurs"])
 
@@ -23,7 +24,7 @@ router = APIRouter(prefix="/disputes", tags=["Litiges & Dettes Livreurs"])
 def list_disputes(
     courier_id: Optional[int] = None,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("litiges.voir")),
 ):
     repo = PostgresDisputeRepository(db)
     use_cases = DisputeUseCases(db)
@@ -39,7 +40,7 @@ def list_disputes(
 def create_dispute(
     dto: CreateDisputeDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("litiges.gerer")),
 ):
     try:
         use_cases = DisputeUseCases(db)
@@ -53,7 +54,7 @@ def repay_debt(
     debt_id: int,
     dto: RepayDebtDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("litiges.gerer")),
 ):
     try:
         use_cases = DisputeUseCases(db)
@@ -67,7 +68,7 @@ def cancel_force_majeure(
     debt_id: int,
     dto: CancelForceMajeureDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("litiges.gerer")),
 ):
     try:
         use_cases = DisputeUseCases(db)

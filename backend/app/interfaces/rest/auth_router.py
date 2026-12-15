@@ -18,8 +18,14 @@ from backend.app.infrastructure.security.auth import (
     get_current_user,
     hash_password,
     needs_rehash,
-    require_roles,
     verify_password,
+)
+from backend.app.infrastructure.security.rbac import (
+    a_permission,
+    permissions_de,
+    require_permission,
+    roles_avec,
+    roles_existants,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentification"])
@@ -56,6 +62,7 @@ def login(dto: LoginRequestDTO, db: Session = Depends(get_db)):
 
     token = create_access_token({"sub": user.id, "role": user.role, "username": user.username, "assigned_flux": user.assigned_flux})
     return TokenResponseDTO(
+        permissions=sorted(permissions_de(db, user.role)),
         access_token=token,
         role=user.role,
         username=user.username,
@@ -66,8 +73,9 @@ def login(dto: LoginRequestDTO, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserResponseDTO)
-def get_me(current_user: UserORM = Depends(get_current_user)):
+def get_me(current_user: UserORM = Depends(get_current_user), db: Session = Depends(get_db)):
     return UserResponseDTO(
+        permissions=sorted(permissions_de(db, current_user.role)),
         id=current_user.id,
         username=current_user.username,
         email=current_user.email,
@@ -78,8 +86,6 @@ def get_me(current_user: UserORM = Depends(get_current_user)):
     )
 
 
-# Profils qui réceptionnent des colis : visibles par un agent dans le filtre « Agent Quai »
-ROLES_PERSONNEL_RECEPTION = ("RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN")
 
 
 @router.get("/users", response_model=List[UserResponseDTO])
@@ -87,7 +93,7 @@ def list_users(
     role: Optional[str] = None,
     include_inactive: bool = True,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR", "RECEPTIONNISTE"])),
+    current_user: UserORM = Depends(require_permission("utilisateurs.voir")),
 ):
     """List all registered platform users with optional role filtering.
 
@@ -97,8 +103,11 @@ def list_users(
     et Pointage, et sans leur email.
     """
     roles = [r.strip().upper() for r in (role or "").split(",") if r.strip() and r.strip().upper() != "ALL"]
-    is_receptionniste = current_user.role == "RECEPTIONNISTE"
-    if is_receptionniste and (not roles or any(r not in ROLES_PERSONNEL_RECEPTION for r in roles)):
+    # Sans « utilisateurs.voir_tous » : seulement le personnel qui réceptionne des colis (rôles ayant
+    # « colis.creer »), sans email — pour le filtre « Agent Quai » de Dispatch et Pointage.
+    is_receptionniste = not a_permission(db, current_user, "utilisateurs.voir_tous")
+    personnel_reception = roles_avec(db, "colis.creer")
+    if is_receptionniste and (not roles or any(r not in personnel_reception for r in roles)):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Accès restreint : vous ne pouvez consulter que la liste du personnel de réception.",
@@ -127,7 +136,7 @@ def list_users(
 def create_user(
     dto: CreateUserDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("utilisateurs.gerer")),
 ):
     """Create a new user account with hashed password and role assignment."""
     cleaned_username = dto.username.strip().lower()
@@ -135,7 +144,7 @@ def create_user(
     cleaned_role = dto.role.strip().upper()
     cleaned_nom = dto.nom_complet.strip()
 
-    valid_roles = ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"]
+    valid_roles = roles_existants(db)
     if cleaned_role not in valid_roles:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -212,7 +221,7 @@ def create_user(
 def toggle_user_status(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("utilisateurs.gerer")),
 ):
     """Toggle active/inactive status of a user account."""
     target_user = db.query(UserORM).filter(UserORM.id == user_id).first()
@@ -248,7 +257,7 @@ def update_user(
     user_id: int,
     dto: UpdateUserDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN", "SUPERVISEUR"])),
+    current_user: UserORM = Depends(require_permission("utilisateurs.gerer")),
 ):
     """Update user profile information."""
     target_user = db.query(UserORM).filter(UserORM.id == user_id).first()
@@ -270,7 +279,7 @@ def update_user(
             target_user.email = new_email
 
     if dto.role is not None and dto.role.strip():
-        valid_roles = ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN", "LIVREUR"]
+        valid_roles = roles_existants(db)
         new_role = dto.role.strip().upper()
         if new_role not in valid_roles:
             raise HTTPException(status_code=400, detail=f"Rôle invalide '{new_role}'.")
@@ -305,7 +314,7 @@ def update_user(
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_roles(["SUPER_ADMIN"])),
+    current_user: UserORM = Depends(require_permission("utilisateurs.supprimer")),
 ):
     """Deactivate / archive a user account."""
     target_user = db.query(UserORM).filter(UserORM.id == user_id).first()

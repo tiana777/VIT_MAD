@@ -1028,14 +1028,18 @@ class ParcelUseCases:
         user_role: str = "SUPER_ADMIN",
         user_id: Optional[int] = None,
         user_nom: Optional[str] = None,
+        peut_reassigner_en_cours: Optional[bool] = None,
     ) -> ParcelResponseDTO:
+        # Permission « colis.reassigner_en_cours » (calculée par le routeur) ; à défaut : Super Admin
+        if peut_reassigner_en_cours is None:
+            peut_reassigner_en_cours = user_role == "SUPER_ADMIN"
         parcel = self.repo.get_by_id(parcel_id)
         if not parcel:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
 
         # RBAC Check according to CDC Section 3 & 8.1
         if parcel.status == ParcelStatus.EN_COURS:
-            if user_role != "SUPER_ADMIN":
+            if not peut_reassigner_en_cours:
                 raise BusinessRuleViolationException(
                     f"Le colis BDR-{parcel.tracking_number} est déjà en cours de livraison. "
                     f"Seul le Super Admin est habilité à effectuer une réassignation d'urgence."
@@ -1246,20 +1250,26 @@ class ParcelUseCases:
         self.db.commit()
         return self._to_response_dto(saved, include_history=True)
 
-    def delete_parcel(self, parcel_id: int, user_role: str, user_id: Optional[int] = None) -> bool:
-        """Supprime définitivement un colis. SUPERVISEUR/SUPER_ADMIN peuvent tout supprimer, RECEPTIONNISTE uniquement si EN_DEPOT."""
-        if user_role not in ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"]:
-            raise BusinessRuleViolationException(
-                f"Action non autorisée. Profil requis : RECEPTIONNISTE, SUPERVISEUR ou SUPER_ADMIN (profil actuel : {user_role})."
-            )
+    def delete_parcel(
+        self, parcel_id: int, user_role: str, user_id: Optional[int] = None,
+        peut_supprimer_hors_depot: Optional[bool] = None,
+    ) -> bool:
+        """Supprime définitivement un colis : à tout statut avec la permission « colis.supprimer_hors_depot »,
+        sinon uniquement s'il est encore EN_DEPOT (permission calculée par le routeur ; à défaut, d'après le rôle)."""
+        if peut_supprimer_hors_depot is None:  # appel sans permission calculée : règle historique par rôle
+            if user_role not in ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"]:
+                raise BusinessRuleViolationException(
+                    f"Action non autorisée. Profil requis : RECEPTIONNISTE, SUPERVISEUR ou SUPER_ADMIN (profil actuel : {user_role})."
+                )
+            peut_supprimer_hors_depot = user_role in ("SUPERVISEUR", "SUPER_ADMIN")
 
         parcel_orm = self.db.query(ParcelORM).filter(ParcelORM.id == parcel_id).first()
         if not parcel_orm:
             raise DomainException(f"Colis #{parcel_id} introuvable.")
 
-        if user_role == "RECEPTIONNISTE" and parcel_orm.statut != "EN_DEPOT":
+        if not peut_supprimer_hors_depot and parcel_orm.statut != "EN_DEPOT":
             raise BusinessRuleViolationException(
-                f"Action non autorisée. Un réceptionniste ne peut supprimer que les colis encore en dépôt (EN_DEPOT). Statut actuel : {parcel_orm.statut}."
+                f"Action non autorisée. Vous ne pouvez supprimer que les colis encore en dépôt (EN_DEPOT). Statut actuel : {parcel_orm.statut}."
             )
 
         from backend.app.infrastructure.persistence.models import (
@@ -1299,21 +1309,26 @@ class ParcelUseCases:
         self.db.commit()
         return True
 
-    def delete_parcels(self, parcel_ids: List[int], user_role: str, user_id: Optional[int] = None) -> dict:
-        """Supprime par lot une liste de colis. RECEPTIONNISTE uniquement si EN_DEPOT."""
-        if user_role not in ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"]:
-            raise BusinessRuleViolationException(
-                f"Action non autorisée. Profil requis : RECEPTIONNISTE, SUPERVISEUR ou SUPER_ADMIN (profil actuel : {user_role})."
-            )
+    def delete_parcels(
+        self, parcel_ids: List[int], user_role: str, user_id: Optional[int] = None,
+        peut_supprimer_hors_depot: Optional[bool] = None,
+    ) -> dict:
+        """Supprime par lot une liste de colis (hors dépôt : permission « colis.supprimer_hors_depot »)."""
+        if peut_supprimer_hors_depot is None:  # appel sans permission calculée : règle historique par rôle
+            if user_role not in ["RECEPTIONNISTE", "SUPERVISEUR", "SUPER_ADMIN"]:
+                raise BusinessRuleViolationException(
+                    f"Action non autorisée. Profil requis : RECEPTIONNISTE, SUPERVISEUR ou SUPER_ADMIN (profil actuel : {user_role})."
+                )
+            peut_supprimer_hors_depot = user_role in ("SUPERVISEUR", "SUPER_ADMIN")
 
         if not parcel_ids:
             return {"success": True, "deleted_count": 0, "deleted_ids": [], "errors": []}
 
         for pid in parcel_ids:
             p_orm = self.db.query(ParcelORM).filter(ParcelORM.id == pid).first()
-            if p_orm and user_role == "RECEPTIONNISTE" and p_orm.statut != "EN_DEPOT":
+            if p_orm and not peut_supprimer_hors_depot and p_orm.statut != "EN_DEPOT":
                 raise BusinessRuleViolationException(
-                    f"Colis #{p_orm.numero_bordereau or pid} n'est plus en dépôt (statut : {p_orm.statut}). Suppression interdite pour un réceptionniste."
+                    f"Colis #{p_orm.numero_bordereau or pid} n'est plus en dépôt (statut : {p_orm.statut}). Suppression hors dépôt non autorisée pour votre profil."
                 )
 
         from backend.app.infrastructure.persistence.models import (

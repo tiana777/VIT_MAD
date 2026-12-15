@@ -117,7 +117,11 @@ class TourUseCases:
         reason: Optional[str] = None,
         user_id: Optional[int] = None,
         user_nom: Optional[str] = None,
+        peut_reassigner_en_cours: Optional[bool] = None,
     ) -> TourResponseDTO:
+        # Permission « colis.reassigner_en_cours » (calculée par le routeur) ; à défaut : Super Admin
+        if peut_reassigner_en_cours is None:
+            peut_reassigner_en_cours = user_role == "SUPER_ADMIN"
         # Check courier existence and capacity limit
         courier = self.courier_repo.get_by_id(courier_id)
         if not courier:
@@ -173,7 +177,7 @@ class TourUseCases:
 
             # Check role-based FSM reassignment rules according to CDC Section 3 & 8.1
             if p.status == ParcelStatus.EN_COURS:
-                if user_role != "SUPER_ADMIN":
+                if not peut_reassigner_en_cours:
                     raise BusinessRuleViolationException(
                         f"Le colis BDR-{p.tracking_number} est déjà en cours de tournée. "
                         f"Seul le Super Admin est habilité à effectuer une réassignation d'urgence."
