@@ -14,7 +14,6 @@ import {
   DollarSign,
   Clock,
   RotateCcw,
-  Calendar,
   Layers,
   MapPin,
   Building2,
@@ -94,7 +93,7 @@ interface Courier {
 export default function CockpitDashboardPage() {
   const { company } = useCompany();
   // Date de travail commune (barre du haut) : la même sur toutes les pages
-  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
+  const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
   const [currentUserRole, setCurrentUserRole] = useState<string>("SUPERVISEUR");
   const [userNom, setUserNom] = useState<string>("Direction");
   const [parcels, setParcels] = useState<Parcel[]>([]);
@@ -338,15 +337,6 @@ export default function CockpitDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg shadow-xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none cursor-pointer"
-            />
-          </div>
           <button
             onClick={loadData}
             className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition shadow-xs flex items-center justify-center"

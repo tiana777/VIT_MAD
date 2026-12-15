@@ -8,7 +8,6 @@ import Link from "next/link";
 import {
   Truck,
   Package,
-  Calendar,
   CheckCircle,
   Clock,
   Printer,
@@ -60,7 +59,7 @@ import { useDateTravail } from "@/context/DateTravailContext";
 export default function DispatchProvincePage() {
   const [activeTab, setActiveTab] = useState<"dispatch" | "roadmaps">("dispatch");
   // Date de travail commune (barre du haut) : la même sur toutes les pages
-  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
+  const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
 
   // Master data
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -550,15 +549,6 @@ export default function DispatchProvincePage() {
 
         {/* Global Controls */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg shadow-xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-xs text-slate-800 font-medium focus:outline-none cursor-pointer"
-            />
-          </div>
           <button
             onClick={() => {
               loadStockParcels();

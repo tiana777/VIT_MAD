@@ -15,7 +15,6 @@ import {
   Coins,
   FileText,
   Printer,
-  Calendar,
   UserCheck,
   Building2,
   RefreshCw,
@@ -143,7 +142,7 @@ export default function CashAndClosurePage() {
   const { company } = useCompany();
   const [activeTab, setActiveTab] = useState<"caisse" | "decharge" | "siege">("caisse");
   // Date de travail commune (barre du haut) : la même sur toutes les pages
-  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
+  const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -978,17 +977,6 @@ return (
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-500" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-slate-800 font-medium focus:outline-none text-xs cursor-pointer"
-              data-cy="cash-date-picker"
-            />
-          </div>
-
           <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="hidden sm:inline">Temps Réel Actif</span>

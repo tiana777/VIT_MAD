@@ -225,7 +225,7 @@ describe("Écran 09 : CRM Expéditeurs & Écran 10 : Référentiel Logistique - 
   it("affiche les expéditeurs avec colis du jour, même lorsqu'ils sont déjà livrés", () => {
     cy.visit("/crm");
 
-    cy.get('[data-cy="vendor-delivery-date-filter"]').should("be.visible");
+    cy.get('[data-cy="date-travail-globale"]').should("be.visible");
     cy.get('[data-cy="vendor-card-1"]').should("be.visible");
     cy.get('[data-cy="vendor-delivery-parcel-row-103"] td').eq(3).should("contain", "Aina");
     cy.get('[data-cy="vendor-delivery-parcel-row-101"] td').eq(3).should("contain", "Bako");
@@ -233,7 +233,7 @@ describe("Écran 09 : CRM Expéditeurs & Écran 10 : Référentiel Logistique - 
     cy.get('[data-cy="vendor-delivery-parcel-row-104"]')
       .should("contain", "LIVRE");
 
-    cy.get('[data-cy="vendor-delivery-date-filter"]').clear().type("2026-11-29");
+    cy.get('[data-cy="date-travail-globale"]').clear().type("2026-11-29");
     cy.get('[data-cy="vendor-card-2"]').should("be.visible");
     cy.get('[data-cy="vendor-card-1"]').should("not.exist");
   });

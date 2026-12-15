@@ -13,7 +13,6 @@ import {
   DollarSign,
   Phone,
   MapPin,
-  Calendar,
   AlertCircle,
   Play,
   Share2,
@@ -154,8 +153,7 @@ interface Tour {
 
 export default function TrackingPage() {
   // Date de travail commune (barre du haut) : la même sur toutes les pages
-  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
-  const [showAllDates, setShowAllDates] = useState<boolean>(false);
+  const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
   const [selectedCourierId, setSelectedCourierId] = useState<number | "ALL">("ALL");
   const [tours, setTours] = useState<Tour[]>([]);
   const [couriers, setCouriers] = useState<Courier[]>([]);
@@ -474,12 +472,12 @@ export default function TrackingPage() {
   // Load data
   useEffect(() => {
     loadData();
-  }, [selectedDate, showAllDates, selectedCourierId, currentUserRole, activeUserId]);
+  }, [selectedDate, selectedCourierId, currentUserRole, activeUserId]);
 
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const dateParam = showAllDates ? undefined : (selectedDate || undefined);
+      const dateParam = selectedDate || undefined;
       const courierParam = selectedCourierId === "ALL" ? undefined : selectedCourierId;
 
       const [tList, cList, pList, uList] = await Promise.all([
@@ -1602,32 +1600,6 @@ L'encaissement reste à faire colis par colis.`)) return;
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            data-cy="btn-toggle-all-dates"
-            onClick={() => setShowAllDates((prev) => !prev)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition flex items-center gap-1.5 ${
-              showAllDates
-                ? "bg-purple-600 text-white border-purple-600 shadow-sm"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-300"
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            {showAllDates ? "🌐 Toutes les dates" : "📅 Filtrer par date"}
-          </button>
-
-          {!showAllDates && (
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
-              <input
-                data-cy="tracking-date-input"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-transparent text-xs font-medium text-slate-800 focus:outline-none cursor-pointer"
-              />
-            </div>
-          )}
-
           <button
             data-cy="btn-refresh-tracking"
             onClick={loadData}

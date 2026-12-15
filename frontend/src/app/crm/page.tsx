@@ -22,8 +22,7 @@ import {
   Edit2,
   RefreshCw,
   Truck,
-  Calendar,
-} from "lucide-react";
+  } from "lucide-react";
 import { Parcel, Vendor, Payout, Courier } from "@/types";
 import { sanitizePhoneInput } from "@/lib/phone";
 import { getTodayDateString } from "@/lib/date";
@@ -48,7 +47,7 @@ export default function CRMVendorsPage() {
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   // Date de travail commune (barre du haut) : la même sur toutes les pages
-  const { dateTravail: selectedDate, setDateTravail: setSelectedDate } = useDateTravail();
+  const { dateTravail: selectedDate } = useDateTravail();  // date unique : barre du haut
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);
@@ -379,18 +378,6 @@ export default function CRMVendorsPage() {
                 data-cy="vendor-directory-search"
               />
             </div>
-
-            <label className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 shrink-0">
-              <Calendar className="w-4 h-4 text-slate-400" />
-              <span className="font-semibold">Date</span>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 outline-none"
-                data-cy="vendor-delivery-date-filter"
-              />
-            </label>
 
             {/* Type Filter Buttons */}
             <div className="flex flex-wrap items-center gap-1.5">
