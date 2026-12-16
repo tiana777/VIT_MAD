@@ -61,7 +61,7 @@ def assurer_colonne_frais_chez_vendeur() -> None:
 
 STATUTS_COLIS = (
     "EN_DEPOT", "ASSIGNE", "EN_COURS", "SOUS_TRAITE", "LIVRE", "ENCAISSE", "LIVRE_ENCAISSE",
-    "REPORTE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE", "CLOTURE_CAISSE",
+    "REPORTE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE", "RETOUR_EXPEDITEUR", "CLOTURE_CAISSE",
 )
 
 
@@ -83,7 +83,7 @@ def assurer_statut_annule() -> None:
             "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
             "WHERE conname = 'colis_statut_check' AND conrelid = 'colis'::regclass"
         )).scalar()
-        if definition is None or "'ANNULE'::" in definition:
+        if definition is None or "'RETOUR_EXPEDITEUR'::" in definition:
             return
         liste = ", ".join(f"'{s}'" for s in STATUTS_COLIS)
         conn.execute(sql("ALTER TABLE colis DROP CONSTRAINT colis_statut_check"))

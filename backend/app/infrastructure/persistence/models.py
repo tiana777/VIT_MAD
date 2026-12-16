@@ -220,7 +220,8 @@ class ParcelORM(Base):
         String(30),
         CheckConstraint(
             "statut IN ('EN_DEPOT', 'ASSIGNE', 'EN_COURS', 'SOUS_TRAITE', "
-            "'LIVRE', 'ENCAISSE', 'LIVRE_ENCAISSE', 'REPORTE', 'ANNULE_RETOUR', 'ANNULE', 'RETOUR_BOUTIQUE', 'CLOTURE_CAISSE')"
+            "'LIVRE', 'ENCAISSE', 'LIVRE_ENCAISSE', 'REPORTE', 'ANNULE_RETOUR', 'ANNULE', 'RETOUR_BOUTIQUE', "
+            "'RETOUR_EXPEDITEUR', 'CLOTURE_CAISSE')"
         ),
         default="EN_DEPOT",
         nullable=False,

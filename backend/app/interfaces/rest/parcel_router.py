@@ -114,10 +114,16 @@ def update_parcel_status(
     parcel_id: int,
     dto: UpdateParcelStatusDTO,
     db: Session = Depends(get_db),
-    current_user: UserORM = Depends(require_permission("colis.statut", "colis.annuler")),
+    current_user: UserORM = Depends(require_permission("colis.statut", "colis.annuler", "colis.retour_expediteur")),
 ):
-    # Annuler (colis remis au quai) et pointer sont deux permissions distinctes
-    requise = "colis.annuler" if (dto.status or "").upper() == "ANNULE" else "colis.statut"
+    # Annuler, clore vers l'expéditeur (annulé ou refus) et pointer sont des permissions distinctes
+    cible = (dto.status or "").upper()
+    if cible == "ANNULE":
+        requise = "colis.annuler"
+    elif cible in ("RETOUR_EXPEDITEUR", "RETOUR_BOUTIQUE"):
+        requise = "colis.retour_expediteur"
+    else:
+        requise = "colis.statut"
     if not a_permission(db, current_user, requise):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail=f"Accès refusé : permission « {PAR_CODE[requise].libelle} » requise.")

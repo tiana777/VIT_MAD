@@ -359,6 +359,16 @@ class Parcel:
         self.incident_reason = reason
         self.status = ParcelStatus.ANNULE
 
+    def return_to_sender_after_cancel(self) -> None:
+        """Clôt un colis annulé : remis physiquement à l'expéditeur, financièrement neutre.
+
+        Seule suite possible d'un colis ANNULE (jamais depuis un refus, qui a sa propre voie
+        RETOUR_BOUTIQUE, facturée). Aucune donnée supplémentaire requise : le motif d'origine
+        (incident_reason) reste celui de l'annulation.
+        """
+        ParcelStateMachine.validate_transition(self.status, ParcelStatus.RETOUR_EXPEDITEUR)
+        self.status = ParcelStatus.RETOUR_EXPEDITEUR
+
     def outsource_to_province(
         self,
         partner_name: str,

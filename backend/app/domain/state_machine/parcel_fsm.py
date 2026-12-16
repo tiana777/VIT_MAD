@@ -24,6 +24,9 @@ class ParcelStatus(str, Enum):
     # COD et frais restent affichés pour information mais n'entrent dans aucun calcul.
     ANNULE = "ANNULE"
     RETOUR_BOUTIQUE = "RETOUR_BOUTIQUE"
+    # Retour Expéditeur : issue finale d'un colis ANNULÉ, remis physiquement à l'expéditeur.
+    # Statut terminal, financièrement neutre (comme ANNULE) : jamais facturé, jamais recouvré.
+    RETOUR_EXPEDITEUR = "RETOUR_EXPEDITEUR"
     CLOTURE_CAISSE = "CLOTURE_CAISSE"
 
     @property
@@ -40,6 +43,7 @@ class ParcelStatus(str, Enum):
             ParcelStatus.ANNULE_RETOUR: "Refusé / Retour",
             ParcelStatus.ANNULE: "Annulé (remis au quai)",
             ParcelStatus.RETOUR_BOUTIQUE: "Retourné à la Boutique",
+            ParcelStatus.RETOUR_EXPEDITEUR: "Retourné à l'Expéditeur",
             ParcelStatus.CLOTURE_CAISSE: "Clôturé en Caisse",
         }
         return labels.get(self, self.value)
@@ -59,6 +63,7 @@ class ParcelStatus(str, Enum):
             ParcelStatus.ANNULE: {"bg": "#f4f4f5", "text": "#3f3f46", "border": "#a1a1aa"},
             ParcelStatus.SOUS_TRAITE: {"bg": "#f3e8ff", "text": "#6b21a8", "border": "#d8b4fe"},
             ParcelStatus.RETOUR_BOUTIQUE: {"bg": "#f1f5f9", "text": "#334155", "border": "#cbd5e1"},
+            ParcelStatus.RETOUR_EXPEDITEUR: {"bg": "#f4f4f5", "text": "#3f3f46", "border": "#a1a1aa"},
             ParcelStatus.CLOTURE_CAISSE: {"bg": "#ecfdf5", "text": "#047857", "border": "#a7f3d0"},
         }
         return themes.get(self, {"bg": "#f3f4f6", "text": "#374151", "border": "#e5e7eb"})
@@ -126,9 +131,11 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
     },
     ParcelStatus.LIVRE_ENCAISSE: {ParcelStatus.CLOTURE_CAISSE},
     ParcelStatus.RETOUR_BOUTIQUE: set(),
-    # Statut final : un colis annulé reste au quai. Pas de RETOUR_BOUTIQUE ensuite, car le
-    # reversement facture les frais de tout RETOUR_BOUTIQUE à l'expéditeur (règle du refus).
-    ParcelStatus.ANNULE: set(),
+    # Seule suite possible d'un colis annulé : le retour physique à l'expéditeur, financièrement
+    # neutre (jamais RETOUR_BOUTIQUE, qui facture les frais non perçus — règle du refus, pas de
+    # l'annulation). Contrairement au refus, pas de boucle EN_DEPOT : une annulation ne se retente pas.
+    ParcelStatus.ANNULE: {ParcelStatus.RETOUR_EXPEDITEUR},
+    ParcelStatus.RETOUR_EXPEDITEUR: set(),
     ParcelStatus.CLOTURE_CAISSE: set(),
 }
 

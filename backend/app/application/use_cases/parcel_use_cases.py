@@ -628,6 +628,9 @@ class ParcelUseCases:
         elif target_status == ParcelStatus.RETOUR_BOUTIQUE:
             parcel.return_to_merchant()
 
+        elif target_status == ParcelStatus.RETOUR_EXPEDITEUR:
+            parcel.return_to_sender_after_cancel()
+
         elif target_status == ParcelStatus.CLOTURE_CAISSE:
             parcel.close_in_cash()
 
@@ -673,8 +676,9 @@ class ParcelUseCases:
             parcel.montant_encaisse_livreur = Money(self._frais_percus_au_refus(parcel, dto))
             parcel.montant_encaisse_vendeur = Money.zero()
 
-        if target_status == ParcelStatus.ANNULE:
-            # Annulé : rien n'est encaissé, ni par le livreur ni par l'expéditeur ; rien n'est réclamé.
+        if target_status in (ParcelStatus.ANNULE, ParcelStatus.RETOUR_EXPEDITEUR):
+            # Annulé, puis Retour Expéditeur : rien n'est encaissé, ni par le livreur ni par
+            # l'expéditeur ; rien n'est réclamé, quel que soit le moment de la transition.
             parcel.montant_encaisse_livreur = Money.zero()
             parcel.montant_encaisse_vendeur = Money.zero()
 

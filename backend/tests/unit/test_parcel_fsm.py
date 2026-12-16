@@ -235,5 +235,17 @@ class TestAnnulationRules:
             )
 
     def test_cancelled_parcel_is_final(self):
-        # Pas de RETOUR_BOUTIQUE : le reversement facturerait ses frais comme un refus
-        assert ALLOWED_TRANSITIONS[ParcelStatus.ANNULE] == set()
+        # Seule suite : le retour physique à l'expéditeur, financièrement neutre. Jamais
+        # RETOUR_BOUTIQUE (le reversement facturerait ses frais comme un refus) ni EN_DEPOT
+        # (une annulation ne se retente pas, contrairement à un refus).
+        assert ALLOWED_TRANSITIONS[ParcelStatus.ANNULE] == {ParcelStatus.RETOUR_EXPEDITEUR}
+        assert ALLOWED_TRANSITIONS[ParcelStatus.RETOUR_EXPEDITEUR] == set()
+
+    def test_cancelled_parcel_can_be_returned_to_sender(self):
+        ParcelStateMachine.validate_transition(ParcelStatus.ANNULE, ParcelStatus.RETOUR_EXPEDITEUR)
+
+    def test_refused_parcel_cannot_use_retour_expediteur(self):
+        # Le refus a sa propre voie (RETOUR_BOUTIQUE, facturée) : jamais RETOUR_EXPEDITEUR.
+        assert not ParcelStateMachine.can_transition(
+            ParcelStatus.ANNULE_RETOUR, ParcelStatus.RETOUR_EXPEDITEUR
+        )

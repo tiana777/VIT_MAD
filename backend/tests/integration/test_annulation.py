@@ -175,3 +175,116 @@ def test_refus_garde_cod_et_frais_dans_l_historique():
     assert "30000 Ar" in ligne["details"] and "4000 Ar" in ligne["details"]
     # Le refus garde sa règle : ses frais restent réclamés à l'expéditeur
     assert "non comptés" not in ligne["details"]
+
+
+def _compte_role(headers_admin, role):
+    nom = f"t{uuid.uuid4().hex[:8]}"
+    res = client.post(
+        "/api/v1/auth/users",
+        json={"username": nom, "email": f"{nom}@test.mg", "nom_complet": f"Test {role}",
+              "password": "motdepasse-test", "role": role},
+        headers=headers_admin,
+    )
+    assert res.status_code == 201, res.text
+    login = client.post("/api/v1/auth/login", json={"username": nom, "password": "motdepasse-test"})
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def test_colis_annule_peut_etre_retourne_a_l_expediteur():
+    headers = _headers()
+    colis_id = _colis(headers, 40000, 5000)
+    tour = client.post(
+        "/api/v1/tours",
+        json={"courier_id": 2, "tour_date": _date_unique(), "parcel_ids": [colis_id]},
+        headers=headers,
+    ).json()
+    client.post(f"/api/v1/tours/{tour['id']}/start", headers=headers)
+    annule = client.patch(
+        f"/api/v1/parcels/{colis_id}/status",
+        json={"status": "ANNULE", "incident_reason": "Commande annulée"},
+        headers=headers,
+    )
+    assert annule.status_code == 200, annule.text
+
+    retour = client.patch(
+        f"/api/v1/parcels/{colis_id}/status",
+        json={"status": "RETOUR_EXPEDITEUR"},
+        headers=headers,
+    )
+    assert retour.status_code == 200, retour.text
+    data = retour.json()
+    assert data["status"] == "RETOUR_EXPEDITEUR"
+    # Toujours financièrement neutre, comme ANNULE
+    assert data["montant_encaisse_livreur"] in (0, None, 0.0)
+    assert data["montant_encaisse_vendeur"] in (0, None, 0.0)
+
+    # Statut terminal : aucune suite possible
+    suite = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "EN_DEPOT"}, headers=headers)
+    assert suite.status_code == 400
+
+
+def test_refus_ne_peut_pas_devenir_retour_expediteur():
+    headers = _headers()
+    colis_id = _colis(headers, 30000, 4000)
+    tour = client.post(
+        "/api/v1/tours",
+        json={"courier_id": 2, "tour_date": _date_unique(), "parcel_ids": [colis_id]},
+        headers=headers,
+    ).json()
+    client.post(f"/api/v1/tours/{tour['id']}/start", headers=headers)
+    client.patch(
+        f"/api/v1/parcels/{colis_id}/status",
+        json={"status": "ANNULE_RETOUR", "incident_reason": "Refusé"},
+        headers=headers,
+    )
+    res = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "RETOUR_EXPEDITEUR"}, headers=headers)
+    assert res.status_code == 400
+
+
+def test_refus_peut_etre_retourne_boutique_et_reste_facture():
+    headers = _headers()
+    colis_id = _colis(headers, 30000, 4000)
+    tour = client.post(
+        "/api/v1/tours",
+        json={"courier_id": 2, "tour_date": _date_unique(), "parcel_ids": [colis_id]},
+        headers=headers,
+    ).json()
+    client.post(f"/api/v1/tours/{tour['id']}/start", headers=headers)
+    client.patch(
+        f"/api/v1/parcels/{colis_id}/status",
+        json={"status": "ANNULE_RETOUR", "incident_reason": "Refusé | Frais à réclamer chez l'expéditeur : 4 000 Ar"},
+        headers=headers,
+    )
+    res = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "RETOUR_BOUTIQUE"}, headers=headers)
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "RETOUR_BOUTIQUE"
+    # Statut terminal
+    suite = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "EN_DEPOT"}, headers=headers)
+    assert suite.status_code == 400
+
+
+def test_retour_expediteur_et_retour_boutique_suivent_leur_propre_permission():
+    admin = _headers()
+    colis_id = _colis(admin, 20000, 3000)
+    tour = client.post(
+        "/api/v1/tours",
+        json={"courier_id": 2, "tour_date": _date_unique(), "parcel_ids": [colis_id]},
+        headers=admin,
+    ).json()
+    client.post(f"/api/v1/tours/{tour['id']}/start", headers=admin)
+    client.patch(
+        f"/api/v1/parcels/{colis_id}/status",
+        json={"status": "ANNULE", "incident_reason": "Commande annulée"},
+        headers=admin,
+    )
+
+    # Un Réceptionniste n'a pas colis.retour_expediteur par défaut : refusé
+    recep = _compte_role(admin, "RECEPTIONNISTE")
+    refuse = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "RETOUR_EXPEDITEUR"}, headers=recep)
+    assert refuse.status_code == 403
+
+    # Un Superviseur l'a par défaut : autorisé
+    superviseur = _compte_role(admin, "SUPERVISEUR")
+    ok = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "RETOUR_EXPEDITEUR"}, headers=superviseur)
+    assert ok.status_code == 200, ok.text

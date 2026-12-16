@@ -80,6 +80,7 @@ CATALOGUE: List[Permission] = [
     _p("colis.reassigner_en_cours", "Colis", "Réassigner un colis déjà en livraison (urgence)"),
     _p("colis.retour_depot", "Colis", "Remettre un colis au dépôt", R, S),
     _p("colis.deja_regle", "Colis", "Marquer « déjà réglé » (COD à 0)", R, S),
+    _p("colis.retour_expediteur", "Colis", "Clore un colis annulé/refusé vers l'expéditeur", S),
     _p("colis.supprimer", "Colis", "Supprimer un colis encore au dépôt", R, S),
     _p("colis.supprimer_hors_depot", "Colis", "Supprimer un colis à tout statut", S),
     _p("colis.edition_admin", "Colis", "Édition administrateur d'un colis"),
