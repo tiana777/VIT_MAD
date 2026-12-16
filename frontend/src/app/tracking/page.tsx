@@ -1455,6 +1455,20 @@ L'encaissement reste à faire colis par colis.`)) return;
     setIsSubmitting(false);
   };
 
+  // Réouverture d'un colis Annulé ou Retour Expéditeur vers EN_DEPOT (ex. erreur ou demande de relivraison).
+  const handleReopenToDepot = async (parcel: Parcel) => {
+    if (!confirm(`Remettre le colis ${parcel.tracking_number} en dépôt (EN_DEPOT) pour pouvoir le redispatcher ?`)) return;
+    setIsSubmitting(true);
+    try {
+      await updateParcelStatus(parcel.id, { status: "EN_DEPOT" });
+      setFeedbackMessage({ type: "success", text: `Colis ${parcel.tracking_number} remis en dépôt.` });
+      await loadData();
+    } catch (e: any) {
+      setFeedbackMessage({ type: "error", text: e?.message || "Erreur lors de la remise en dépôt." });
+    }
+    setIsSubmitting(false);
+  };
+
   const handleBulkReturnToHub = async () => {
     const eligibleParcels = parcels.filter(
       (p) => selectedTrackingParcelIds.includes(p.id) && (p.status === "REPORTE" || p.status === "ANNULE_RETOUR")
@@ -1619,6 +1633,7 @@ L'encaissement reste à faire colis par colis.`)) return;
       ANNULE: { bg: "bg-[#f4f4f5]", text: "text-[#3f3f46]", label: "Annulé (au quai)" },
       SOUS_TRAITE: { bg: "bg-[#f3e8ff]", text: "text-[#6b21a8]", label: "Sous-traité Gare" },
       RETOUR_BOUTIQUE: { bg: "bg-[#f1f5f9]", text: "text-[#334155]", label: "Retour Boutique" },
+      RETOUR_EXPEDITEUR: { bg: "bg-[#f4f4f5]", text: "text-[#3f3f46]", label: "Retour Expéditeur" },
       CLOTURE_CAISSE: { bg: "bg-[#ecfdf5]", text: "text-[#047857]", label: "Clôturé Caisse" },
     };
 
@@ -2858,7 +2873,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         <>
                         <span data-cy={`annulled-final-${parcel.id}`} className="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2.5 py-1 rounded-lg border border-zinc-300 flex items-center gap-1">
                           <Ban className="w-3.5 h-3.5 text-zinc-500" />
-                          Annulé — colis au quai (statut final)
+                          Annulé — colis au quai
                         </span>
                         {peut("colis.retour_expediteur") && (<button
                           data-cy={`btn-retour-expediteur-${parcel.id}`}
@@ -2869,6 +2884,29 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <Archive className="w-3.5 h-3.5" />
                           Retour Expéditeur
+                        </button>)}
+                        {userRole === "SUPER_ADMIN" && (<button
+                          data-cy={`btn-reopen-depot-${parcel.id}`}
+                          disabled={isSubmitting}
+                          onClick={() => handleReopenToDepot(parcel)}
+                          className="pc-btn pc-btn-primary"
+                          title="Remettre le colis en dépôt pour le redispatcher (SUPER_ADMIN)"
+                        >
+                          <Building2 className="w-3.5 h-3.5" />
+                          Remettre en dépôt
+                        </button>)}
+                        </>
+                      ) : parcel.status === "RETOUR_EXPEDITEUR" ? (
+                        <>
+                        {userRole === "SUPER_ADMIN" && (<button
+                          data-cy={`btn-reopen-depot-${parcel.id}`}
+                          disabled={isSubmitting}
+                          onClick={() => handleReopenToDepot(parcel)}
+                          className="pc-btn pc-btn-primary"
+                          title="Remettre le colis en dépôt pour le redispatcher (SUPER_ADMIN)"
+                        >
+                          <Building2 className="w-3.5 h-3.5" />
+                          Remettre en dépôt
                         </button>)}
                         </>
                       ) : parcel.status === "ANNULE_RETOUR" ? (

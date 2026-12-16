@@ -620,6 +620,8 @@ class ParcelUseCases:
             elif old_status in [ParcelStatus.REPORTE, ParcelStatus.ANNULE_RETOUR]:
                 parcel.reintegrate_to_hub()
             else:
+                if old_status in (ParcelStatus.ANNULE, ParcelStatus.RETOUR_EXPEDITEUR) and user_role != "SUPER_ADMIN":
+                    raise DomainException("Seul le SUPER_ADMIN peut remettre en dépôt un colis annulé ou retourné à l'expéditeur.")
                 ParcelStateMachine.validate_transition(old_status, ParcelStatus.EN_DEPOT)
                 parcel.status = ParcelStatus.EN_DEPOT
                 parcel.courier_id = None

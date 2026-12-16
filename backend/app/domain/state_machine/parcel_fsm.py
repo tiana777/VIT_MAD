@@ -134,8 +134,8 @@ ALLOWED_TRANSITIONS: Dict[Optional[ParcelStatus], Set[ParcelStatus]] = {
     # Seule suite possible d'un colis annulé : le retour physique à l'expéditeur, financièrement
     # neutre (jamais RETOUR_BOUTIQUE, qui facture les frais non perçus — règle du refus, pas de
     # l'annulation). Contrairement au refus, pas de boucle EN_DEPOT : une annulation ne se retente pas.
-    ParcelStatus.ANNULE: {ParcelStatus.RETOUR_EXPEDITEUR},
-    ParcelStatus.RETOUR_EXPEDITEUR: set(),
+    ParcelStatus.ANNULE: {ParcelStatus.RETOUR_EXPEDITEUR, ParcelStatus.EN_DEPOT},
+    ParcelStatus.RETOUR_EXPEDITEUR: {ParcelStatus.EN_DEPOT},
     ParcelStatus.CLOTURE_CAISSE: set(),
 }
 
