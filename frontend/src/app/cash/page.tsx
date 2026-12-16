@@ -61,7 +61,7 @@ import {
   montantsPourInfo,
 } from "@/lib/cashSettlement";
 import { useDateTravail } from "@/context/DateTravailContext";
-
+
 import { usePermissions } from "@/context/PermissionsContext";
 function formatMGA(amount: number): string {
   if (amount === undefined || amount === null || isNaN(amount)) return "0\u00A0Ar";
@@ -195,6 +195,8 @@ export default function CashAndClosurePage() {
     grossTotal?: number;
     siegeTotal?: number;
     siegeParcels?: Parcel[];
+    // Colis Annulés ou Refusés : à vérifier/déposer physiquement au quai (écran et reçu imprimé)
+    failedParcels?: Parcel[];
     vendorBreakdown?: {
       vendorId: number | null;
       vendorName: string;
@@ -891,6 +893,7 @@ export default function CashAndClosurePage() {
         grossTotal: tourFinancials.grossTotal,
         siegeTotal: tourFinancials.siegeTotal,
         siegeParcels: tourFinancials.siegeParcels,
+        failedParcels: tourFinancials.failedParcels,
         vendorBreakdown: tourFinancials.vendorBreakdown,
       });
       await loadData(selectedTourDetail.id);
@@ -2023,6 +2026,7 @@ return (
                         grossTotal: tourFinancials.grossTotal,
                         siegeTotal: tourFinancials.siegeTotal,
                         siegeParcels: tourFinancials.siegeParcels,
+                        failedParcels: tourFinancials.failedParcels,
                         vendorBreakdown: tourFinancials.vendorBreakdown,
                       })
                     }
@@ -2598,6 +2602,7 @@ return (
                                 grossTotal: tourFinancials.grossTotal,
                                 siegeTotal: tourFinancials.siegeTotal,
                                 siegeParcels: tourFinancials.siegeParcels,
+                                failedParcels: tourFinancials.failedParcels,
                                 vendorBreakdown: tourFinancials.vendorBreakdown,
                               })
                             }
@@ -3681,6 +3686,26 @@ return (
                         {formatMGA(receiptData.discrepancy)}
                       </span>
                     </div>
+
+                    {receiptData.failedParcels && receiptData.failedParcels.length > 0 && (
+                      <div className="border-t border-slate-200 pt-2.5 mt-2 bg-rose-50/40 -mx-1 px-1 rounded">
+                        <p className="text-[10px] font-bold uppercase text-rose-800 mb-1.5">
+                          Colis Annulés / Refusés à vérifier &amp; déposer au quai ({receiptData.failedParcels.length})
+                        </p>
+                        <div className="space-y-0.5">
+                          {receiptData.failedParcels.map((p) => (
+                            <div key={p.id} className="flex justify-between text-[10px] text-rose-900">
+                              <span className="font-mono">
+                                {p.tracking_number?.startsWith("BDR-") ? p.tracking_number : `BDR-${p.tracking_number}`}
+                              </span>
+                              <span className="font-semibold">
+                                {p.status === "ANNULE" ? "Annulé" : "Refusé"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {receiptData.vendorBreakdown && receiptData.vendorBreakdown.length > 0 && (
                       <div className="border-t border-slate-200 pt-2.5 mt-2">
