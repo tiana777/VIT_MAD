@@ -180,8 +180,8 @@ export default function CockpitDashboardPage() {
       else if (p.flux_type === "SIMPLE") totalFluxSimple++;
       else if (p.flux_type === "PROVINCE") totalFluxProvince++;
       const refuse = p.status === "ANNULE_RETOUR" || p.status === "RETOUR_BOUTIQUE";
-      // Annulé : remis au quai, ni attendu ni perçu (affiché pour information seulement)
-      if (p.status === "ANNULE") {
+      // Annulé (ou déjà retourné à l'expéditeur) : remis au quai, ni attendu ni perçu (pour information)
+      if (p.status === "ANNULE" || p.status === "RETOUR_EXPEDITEUR") {
         totalAnnulledCod += p.merchandise_amount || 0;
         totalAnnulledFees += p.delivery_fee || 0;
         return;

@@ -75,3 +75,30 @@ test("le refus garde sa règle : frais non perçus réclamés à l'expéditeur",
   };
   assert.equal(calculateVendorPayoutBreakdown(refus).feeToRecover, 5000);
 });
+
+// ── RETOUR_EXPEDITEUR : clôture d'un colis annulé, mêmes règles qu'ANNULE ───────────────────────
+
+const colisRetourExpediteur = (champs = {}) => colisAnnule({ status: "RETOUR_EXPEDITEUR", ...champs });
+
+test("un colis retourné à l'expéditeur suit exactement les mêmes règles qu'un colis annulé", () => {
+  assert.ok(estAnnule(colisRetourExpediteur()));
+
+  const b = calculateVendorPayoutBreakdown(colisRetourExpediteur());
+  assert.equal(b.merchandiseToReverse, 0);
+  assert.equal(b.feeToRecover, 0);
+  assert.equal(b.netToVendor, 0);
+
+  assert.equal(getCourierDueAmount(colisRetourExpediteur()), 0);
+  assert.equal(montantARecouvrer(colisRetourExpediteur()), 0);
+
+  const split = calculateActualCollectionSplit(colisRetourExpediteur());
+  assert.equal(
+    split.courierMerchandise + split.courierFee + split.vendorMerchandise + split.vendorFee + split.siegeMerchandise + split.siegeFee,
+    0
+  );
+});
+
+test("le refus (ANNULE_RETOUR) n'est jamais confondu avec un colis annulé", () => {
+  assert.ok(!estAnnule({ status: "ANNULE_RETOUR" }));
+  assert.ok(!estAnnule({ status: "RETOUR_BOUTIQUE" }));
+});

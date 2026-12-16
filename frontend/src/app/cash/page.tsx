@@ -400,7 +400,7 @@ export default function CashAndClosurePage() {
       const current = summaries.get(label) || { label, count: 0, total: 0, codCollected: 0 };
       const prepaidToVendor = getVendorPrepaidAmount(parcel);
       // Refus et annulé : seul l'argent réellement perçu compte (0 pour un colis annulé)
-      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE", "ANNULE"].includes(parcel.status);
+      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE", "ANNULE", "RETOUR_EXPEDITEUR"].includes(parcel.status);
       current.count += 1;
       // Même règle que la carte « Total client » : un refus ne compte que les frais réellement perçus,
       // et ce que le client a payé directement à la boutique s'ajoute (avant : refus comptés en entier).
@@ -455,7 +455,7 @@ export default function CashAndClosurePage() {
     codParcels.forEach((p) => {
       const collections = getRecordedParcelCollections(p);
       // Refus et annulé : seul l'argent réellement perçu compte (0 pour un colis annulé)
-      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE", "ANNULE"].includes(p.status);
+      const refuse = ["ANNULE_RETOUR", "RETOUR_BOUTIQUE", "ANNULE", "RETOUR_EXPEDITEUR"].includes(p.status);
       // Colis refusé : le client ne doit plus rien, seuls les frais réellement perçus comptent.
       totalCOD += refuse ? collections.total : p.total_to_collect;
       if (refuse && collections.courier > 0) {
@@ -3699,7 +3699,10 @@ return (
                                 {p.tracking_number?.startsWith("BDR-") ? p.tracking_number : `BDR-${p.tracking_number}`}
                               </span>
                               <span className="font-semibold">
-                                {p.status === "ANNULE" ? "Annulé" : "Refusé"}
+                                {p.status === "ANNULE" ? "Annulé"
+                                  : p.status === "RETOUR_EXPEDITEUR" ? "Retourné expéditeur"
+                                  : p.status === "RETOUR_BOUTIQUE" ? "Retourné boutique"
+                                  : "Refusé"}
                               </span>
                             </div>
                           ))}

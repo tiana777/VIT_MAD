@@ -141,11 +141,12 @@ export function getCourierDueAmount(parcel: CashCollectionParcel): number {
 }
 
 /**
- * Colis annulé (statut ANNULE) : remis au quai, n'entre dans AUCUN calcul (caisse, tournée,
- * reversement). Son COD et ses frais restent affichés pour information, pour le rapprochement.
+ * Colis annulé (statut ANNULE), y compris une fois clos vers l'expéditeur (RETOUR_EXPEDITEUR) :
+ * remis au quai puis retourné, n'entre dans AUCUN calcul (caisse, tournée, reversement). Son COD
+ * et ses frais restent affichés pour information, pour le rapprochement.
  */
 export function estAnnule(parcel: { status?: string | null }): boolean {
-  return parcel.status === "ANNULE";
+  return parcel.status === "ANNULE" || parcel.status === "RETOUR_EXPEDITEUR";
 }
 
 /** Refus client (le colis revient au quai) : frais non perçus réclamés à l'expéditeur. */

@@ -16,8 +16,8 @@ interface ColisMontants {
   status?: string | null;
 }
 
-/** Colis annulé (remis au quai) : plus rien à recouvrer, montants affichés pour information. */
-const annule = (p: ColisMontants) => p.status === "ANNULE";
+/** Colis annulé (remis au quai), y compris clos vers l'expéditeur : plus rien à recouvrer. */
+const annule = (p: ColisMontants) => p.status === "ANNULE" || p.status === "RETOUR_EXPEDITEUR";
 
 export function fraisPayesParClient(p: ColisMontants): number {
   if (p.frais_prepayes_vendeur || p.flux_type === "PROVINCE") return 0;

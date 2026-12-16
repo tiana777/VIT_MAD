@@ -28,6 +28,7 @@ import {
   History,
   Lock,
   StickyNote,
+  Archive,
 } from "lucide-react";
 import { ParcelHistoryModal } from "../../components/ParcelHistoryModal";
 import {
@@ -193,10 +194,18 @@ export default function TrackingPage() {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
     return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
   };
-  const STATUTS_RECAP = ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "ANNULE_RETOUR", "ANNULE", "REPORTE", "SOUS_TRAITE"];
+  const STATUTS_RECAP = [
+    "LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "ANNULE_RETOUR", "ANNULE", "REPORTE", "SOUS_TRAITE",
+    "RETOUR_EXPEDITEUR", "RETOUR_BOUTIQUE",
+  ];
+  // Un colis refusé puis « remis au bureau » (EN_DEPOT) n'a plus un statut « clos », mais il a eu
+  // un incident : incident_reason reste rempli (jamais effacé) tant qu'il n'est pas résolu —
+  // sans cette règle, le colis disparaissait du récap dès qu'il revenait au dépôt.
+  const estRecapitulable = (p: Parcel) =>
+    STATUTS_RECAP.includes(p.status) || (p.status === "EN_DEPOT" && !!p.incident_reason);
   const closedIdsOf = (sender: string): number[] =>
     scopedParcels
-      .filter((p) => (p.sender_name || "") === sender && STATUTS_RECAP.includes(p.status))
+      .filter((p) => (p.sender_name || "") === sender && estRecapitulable(p))
       .map((p) => p.id);
   const ouvrirRecap = (sender: string, ids: number[]) => {
     setRecapSender(sender);
@@ -229,12 +238,22 @@ export default function TrackingPage() {
         } else if (p.status === "SOUS_TRAITE") {
           icone = "🏪";
           libelle = "Sous-traité gare";
+        } else if (p.status === "RETOUR_EXPEDITEUR") {
+          icone = "🔙";
+          libelle = "Retourné à vous (annulé)";
+        } else if (p.status === "RETOUR_BOUTIQUE") {
+          icone = "🔙";
+          libelle = "Retourné boutique (refus)";
+        } else if (p.status === "EN_DEPOT" && p.incident_reason) {
+          // Refusé puis remis au bureau : pas encore clos, mais toujours visible (correctif récap)
+          icone = "📦";
+          libelle = "Refusé, remis au bureau (en attente de retour)";
         } else {
           return; // colis encore en cours : pas dans le récap
         }
         const ar = (n: number | null | undefined) => `${Math.round(Number(n) || 0).toLocaleString('fr-FR')} Ar`;
         let ligne = `${icone} BDR-${p.tracking_number} • ${p.recipient_name} (${p.recipient_phone}) — ${libelle}`;
-        if (p.status === "ANNULE" || p.status === "ANNULE_RETOUR") {
+        if (["ANNULE", "ANNULE_RETOUR", "RETOUR_EXPEDITEUR", "RETOUR_BOUTIQUE"].includes(p.status) || (p.status === "EN_DEPOT" && p.incident_reason)) {
           // Rien à encaisser : montants rappelés pour information (rapprochement)
           ligne += `
      Pour information : COD ${ar(p.merchandise_amount)} • Frais ${ar(p.delivery_fee)} • rien encaissé`;
@@ -1402,6 +1421,38 @@ L'encaissement reste à faire colis par colis.`)) return;
       text: `${done.length} colis livrés.` + (failed.length ? ` Échec : ${failed.join(" ; ")}` : ""),
     });
     await loadData();
+  };
+
+  // Clôture d'un colis Annulé : remis physiquement à l'expéditeur, financièrement neutre.
+  // Statut terminal : aucune suite possible ensuite (contrairement au refus, qui peut encore
+  // repartir en dépôt ou aller en Retour Boutique).
+  const handleRetourExpediteur = async (parcel: Parcel) => {
+    if (!confirm(`Confirmer le retour à l'expéditeur du colis ${parcel.tracking_number} ?\n\nAucun montant n'est facturé ni recouvré. Cette action est définitive.`)) return;
+    setIsSubmitting(true);
+    try {
+      await updateParcelStatus(parcel.id, { status: "RETOUR_EXPEDITEUR" });
+      setFeedbackMessage({ type: "success", text: `Colis ${parcel.tracking_number} retourné à l'expéditeur.` });
+      await loadData();
+    } catch (e: any) {
+      setFeedbackMessage({ type: "error", text: e?.message || "Erreur lors du retour à l'expéditeur." });
+    }
+    setIsSubmitting(false);
+  };
+
+  // Clôture d'un colis Refusé vers la boutique : réutilise la règle de facturation déjà écrite
+  // côté serveur (frais non perçus réclamés à l'expéditeur). Alternative à « Remis au bureau »,
+  // qui laisse une chance de relivrer le colis.
+  const handleRetourBoutique = async (parcel: Parcel) => {
+    if (!confirm(`Confirmer le retour boutique du colis ${parcel.tracking_number} ?\n\nLes frais non perçus seront facturés à l'expéditeur. Cette action est définitive.`)) return;
+    setIsSubmitting(true);
+    try {
+      await updateParcelStatus(parcel.id, { status: "RETOUR_BOUTIQUE" });
+      setFeedbackMessage({ type: "success", text: `Colis ${parcel.tracking_number} retourné boutique.` });
+      await loadData();
+    } catch (e: any) {
+      setFeedbackMessage({ type: "error", text: e?.message || "Erreur lors du retour boutique." });
+    }
+    setIsSubmitting(false);
   };
 
   const handleBulkReturnToHub = async () => {
@@ -2804,10 +2855,22 @@ L'encaissement reste à faire colis par colis.`)) return;
                           </button>) : null
                         )
                       ) : parcel.status === "ANNULE" ? (
+                        <>
                         <span data-cy={`annulled-final-${parcel.id}`} className="text-xs font-semibold text-zinc-600 bg-zinc-100 px-2.5 py-1 rounded-lg border border-zinc-300 flex items-center gap-1">
                           <Ban className="w-3.5 h-3.5 text-zinc-500" />
                           Annulé — colis au quai (statut final)
                         </span>
+                        {peut("colis.retour_expediteur") && (<button
+                          data-cy={`btn-retour-expediteur-${parcel.id}`}
+                          disabled={isSubmitting}
+                          onClick={() => handleRetourExpediteur(parcel)}
+                          className="pc-btn pc-btn-warning"
+                          title="Clore le colis : remis physiquement à l'expéditeur, rien n'est facturé"
+                        >
+                          <Archive className="w-3.5 h-3.5" />
+                          Retour Expéditeur
+                        </button>)}
+                        </>
                       ) : parcel.status === "ANNULE_RETOUR" ? (
                         <>
                         {/* Un colis refusé peut encore être reporté (mais jamais refusé une 2e fois) */}
@@ -2829,6 +2892,16 @@ L'encaissement reste à faire colis par colis.`)) return;
                         >
                           <Building2 className="w-3.5 h-3.5" />
                           Remis au bureau
+                        </button>)}
+                        {peut("colis.retour_expediteur") && (<button
+                          data-cy={`btn-retour-boutique-${parcel.id}`}
+                          disabled={isSubmitting}
+                          onClick={() => handleRetourBoutique(parcel)}
+                          className="pc-btn pc-btn-danger-outline"
+                          title="Clore définitivement vers la boutique : les frais non perçus sont facturés à l'expéditeur"
+                        >
+                          <Archive className="w-3.5 h-3.5" />
+                          Retour Boutique
                         </button>)}
                         </>
                       ) : (

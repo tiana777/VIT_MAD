@@ -113,6 +113,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       IconComponent = Archive;
       break;
 
+    case "RETOUR_EXPEDITEUR":
+      // Clôture d'un colis annulé : remis à l'expéditeur, financièrement neutre (comme ANNULE)
+      label = "Retourné Expéditeur";
+      colorClasses = "bg-zinc-100 text-zinc-700 border-zinc-400";
+      IconComponent = Archive;
+      break;
+
     case "CLOTURE_CAISSE":
       label = "Clôturé Caisse";
       colorClasses = "bg-emerald-100 text-emerald-900 border-emerald-300 font-bold shadow-2xs";

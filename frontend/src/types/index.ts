@@ -16,6 +16,7 @@ export type ParcelStatus =
   | "ANNULE_RETOUR"
   | "ANNULE"
   | "RETOUR_BOUTIQUE"
+  | "RETOUR_EXPEDITEUR"
   | "CLOTURE_CAISSE";
 
 export type LogisticAxis =
