@@ -55,7 +55,7 @@ backend/tms.db
 # Installation production : identifiants générés (à supprimer après usage)
 installation/identifiants_initiaux.txt
 _sauvegardes_bdd/
-sauvegardes/
+/sauvegardes/
 logs/
 log/
 backend/.env.dev

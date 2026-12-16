@@ -279,3 +279,18 @@ def test_compte_fantome_tout_puissant_sans_trace():
     apres_agent = etat()
     assert apres_agent[0] == avant[0] + 1, "l'action d'un agent normal devrait ajouter une ligne d'historique"
     assert apres_agent[1] == "Test RECEPTIONNISTE", "le dernier agent devrait être l'agent normal"
+
+
+def test_sauvegardes_reservees_au_sysadmin():
+    # Un compte ordinaire (Super Admin) n'a pas accès aux sauvegardes
+    admin = _admin()
+    assert client.get(f"{API}/sysadmin/backups", headers=admin).status_code == 403
+    assert client.post(f"{API}/sysadmin/backups", headers=admin).status_code == 403
+    assert client.delete(f"{API}/sysadmin/backups/x.dump", headers=admin).status_code == 403
+
+    # Le sysadmin peut lister ; un nom piégé est refusé (400), un nom absent -> 404
+    ghost = _sysadmin()
+    res = client.get(f"{API}/sysadmin/backups", headers=ghost)
+    assert res.status_code == 200 and isinstance(res.json(), list)
+    assert client.delete(f"{API}/sysadmin/backups/..%2F..%2Fsecret", headers=ghost).status_code in (400, 404)
+    assert client.delete(f"{API}/sysadmin/backups/inexistant.dump", headers=ghost).status_code == 404
