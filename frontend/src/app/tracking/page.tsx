@@ -75,7 +75,7 @@ import {
 } from "../../lib/phone";
 import { getTodayDateString, getTomorrowDateString } from "../../lib/date";
 import { useDateTravail } from "@/context/DateTravailContext";
-
+
 import { usePermissions } from "@/context/PermissionsContext";
 interface Courier {
   id: number;
@@ -2142,8 +2142,8 @@ L'encaissement reste à faire colis par colis.`)) return;
           </div>
         ) : (
           <div className="space-y-3">
-            <style>{`.pc-card{--bg-page:#f3f5f9;--bg-card:#ffffff;--bg-subtle:#f8fafc;--border:#e5e7eb;--text-main:#111827;--text-muted:#6b7280;--warning-bg:#fef3c7;--warning-text:#92400e;background:var(--bg-card);border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.04);overflow:hidden;font-size:13px;line-height:1.35;color:var(--text-main)}
-.pc-card.pc-card-alt{background:#e2e8f0 !important;border-color:rgba(0,0,0,.12) !important;box-shadow:0 -4px 8px -2px rgba(15,23,42,.22),0 4px 8px -2px rgba(15,23,42,.22)}
+            <style>{`.pc-card{--bg-page:#f3f5f9;--bg-card:#ffffff;--bg-subtle:#f8fafc;--border:#e5e7eb;--text-main:#111827;--text-muted:#6b7280;--warning-bg:#fef3c7;--warning-text:#92400e;background:var(--bg-card);border:2px solid #111827;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.10);overflow:hidden;font-size:13px;line-height:1.35;color:var(--text-main)}
+.pc-card.pc-card-alt{background:#e2e8f0 !important;border-color:#111827 !important;box-shadow:0 -4px 8px -2px rgba(15,23,42,.22),0 4px 8px -2px rgba(15,23,42,.22)}
 .pc-small,.pc-small *{font-size:10px!important;line-height:1.25!important}
 .pc-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);background:#fcfcfd}
 .pc-header-left,.pc-header-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
