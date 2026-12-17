@@ -2885,7 +2885,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                           <Archive className="w-3.5 h-3.5" />
                           Retour Expéditeur
                         </button>)}
-                        {userRole === "SUPER_ADMIN" && (<button
+                        {currentUserRole === "SUPER_ADMIN" && (<button
                           data-cy={`btn-reopen-depot-${parcel.id}`}
                           disabled={isSubmitting}
                           onClick={() => handleReopenToDepot(parcel)}
@@ -2898,7 +2898,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                         </>
                       ) : parcel.status === "RETOUR_EXPEDITEUR" ? (
                         <>
-                        {userRole === "SUPER_ADMIN" && (<button
+                        {currentUserRole === "SUPER_ADMIN" && (<button
                           data-cy={`btn-reopen-depot-${parcel.id}`}
                           disabled={isSubmitting}
                           onClick={() => handleReopenToDepot(parcel)}
