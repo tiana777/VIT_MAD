@@ -172,12 +172,67 @@ def _signaler_champs_modifies(engine, Base, inspecteur, tables_avant) -> int:
     return len(alertes)
 
 
-def mettre_a_jour(database_url: str) -> None:
+def restaurer(database_url: str, fichier: Path) -> None:
+    """Remplace la base par le contenu d'une sauvegarde (.dump de pg_dump), puis la met à niveau.
+
+    La sauvegarde est vérifiée AVANT toute modification ; si la base cible contient déjà des
+    tables, elle est d'abord sauvegardée (motif « avant_restauration »). L'application doit
+    être arrêtée : une base encore utilisée ne peut pas être remplacée (rien n'est alors modifié).
+    """
+    fichier = Path(fichier).resolve()
+    if not fichier.is_file():
+        raise SystemExit(f"ERREUR : sauvegarde introuvable : {fichier}")
+    controle = subprocess.run([_outil_postgres("pg_restore"), "--list", str(fichier)],
+                              capture_output=True, text=True)
+    if controle.returncode != 0 or "TABLE DATA" not in controle.stdout:
+        raise SystemExit(f"ERREUR : {fichier.name} n'est pas une sauvegarde lisible. Aucune modification effectuée.")
+    print(f"   ✓ Sauvegarde lisible : {fichier.name} ({fichier.stat().st_size // 1024} Ko)")
+
+    url = make_url(database_url)
+    maintenance = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with maintenance.connect() as conn:
+        connexions = conn.execute(text(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = :n AND pid <> pg_backend_pid()"
+        ), {"n": url.database}).scalar()
+    if connexions:
+        maintenance.dispose()
+        raise SystemExit(
+            f"ERREUR : la base '{url.database}' est en cours d'utilisation ({connexions} connexion(s)). "
+            "Arrêtez l'application (stop.bat / service TMS-Backend) puis relancez. Aucune modification effectuée."
+        )
+    if _etat_base(database_url) == "remplie":
+        sauvegarder(database_url, "avant_restauration")
+
+    with maintenance.connect() as conn:
+        conn.execute(text(f'DROP DATABASE IF EXISTS "{url.database}"'))
+        conn.execute(text(f'CREATE DATABASE "{url.database}" ENCODING \'UTF8\''))
+    maintenance.dispose()
+
+    env = os.environ.copy()
+    env["PGPASSWORD"] = url.password or ""
+    res = subprocess.run([_outil_postgres("pg_restore"), "-h", url.host or "localhost", "-p", str(url.port or 5432),
+                          "-U", url.username or "postgres", "-d", url.database,
+                          "--no-owner", "--no-privileges", str(fichier)],
+                         env=env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise SystemExit(f"ERREUR : restauration incomplète de {fichier.name}.\n{res.stderr[-2000:]}")
+    engine = create_engine(database_url)
+    with engine.connect() as conn:
+        nb = conn.execute(text("SELECT count(*) FROM colis")).scalar() if inspect(engine).has_table("colis") else 0
+    engine.dispose()
+    print(f"   ✓ Base '{url.database}' restaurée depuis {fichier.name} : {nb} colis.")
+
+    print("   Mise à niveau du schéma restauré (tables et colonnes manquantes)...")
+    mettre_a_jour(database_url, sauvegarde=False)
+
+
+def mettre_a_jour(database_url: str, sauvegarde: bool = True) -> None:
     """Ajoute tables et colonnes manquantes ; ne supprime, ne modifie et ne recharge aucune donnée."""
     from backend.app.infrastructure.database.connection import Base
     from backend.app.infrastructure.persistence import models  # noqa: F401  (enregistre toutes les tables)
 
-    sauvegarder(database_url)
+    if sauvegarde:
+        sauvegarder(database_url)
     engine = create_engine(database_url, pool_pre_ping=True)
     avant = _compter_lignes(engine)
 
@@ -271,11 +326,16 @@ def charger(database_url: str, identifiants: Path) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--identifiants", required=True, type=Path)
+    parser.add_argument("--restaurer", type=Path, default=None,
+                        help="Sauvegarde (.dump) à restaurer à la place de la base, puis mise à niveau")
     args = parser.parse_args()
 
     url = os.environ.get("DATABASE_URL", "")
     if not url:
         raise SystemExit("DATABASE_URL absent de l'environnement.")
+    if args.restaurer:
+        restaurer(url, args.restaurer)
+        raise SystemExit(0)
     if _etat_base(url) == "remplie":
         print("   Base existante : MISE À JOUR (sauvegarde, puis ajout du manquant ; données conservées).")
         mettre_a_jour(url)

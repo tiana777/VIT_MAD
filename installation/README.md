@@ -40,8 +40,15 @@ Options utiles :
   2. ajout des **tables et colonnes manquantes** seulement (rien n'est supprimé ni modifié) ;
   3. contrôle : chaque table doit garder **exactement** son nombre de lignes, sinon l'installation s'arrête.
 - Les comptes et mots de passe existants sont conservés : `identifiants_initiaux.txt` n'est écrit qu'à la première installation.
-- Restaurer une sauvegarde (base arrêtée, en cas de besoin) :
-  `pg_restore -U postgres -d tms_express_prod --clean --if-exists "sauvegardes\<fichier>.dump"`
+- **Restaurer une sauvegarde** (base avec ses colis) : arrêtez l'application (`stop.bat`), placez le
+  fichier `.dump` dans `sauvegardes\`, lancez `installer.bat`, puis tapez le **numéro** de la sauvegarde
+  proposé dans la liste (ou le chemin complet d'un `.dump`) et confirmez par `OUI`. L'installateur :
+  1. vérifie que la sauvegarde est lisible (sinon rien n'est modifié) ;
+  2. sauvegarde la base actuelle si elle contient des données (`<base>_avant_restauration_<date>.dump`) ;
+  3. remplace la base par la sauvegarde, puis ajoute les **tables et colonnes manquantes** (sauvegarde
+     plus ancienne que le code), avec contrôle du nombre de lignes.
+  Les comptes et mots de passe sont ceux de la sauvegarde. Sans menu : `installer.bat --restaurer "chemin\fichier.dump"` ;
+  pour ne pas être interrogé : `--sans-restauration`.
 - Les sauvegardes contiennent toutes les données : conservez-les en lieu sûr (elles ne sont pas versionnées).
 
 ## Après l'installation

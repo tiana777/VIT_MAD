@@ -144,14 +144,48 @@ def ecrire_env_backend(db_url: str, hotes: list[str]) -> None:
     print(f"   [OK] {env_path} écrit.")
 
 
-def charger_base(db_url: str) -> None:
-    etape("4. Base PostgreSQL : création, ou sauvegarde puis mise à jour (données conservées)")
+def choisir_sauvegarde(db_name: str) -> Path | None:
+    """Propose de restaurer une sauvegarde du dossier sauvegardes (ou un fichier .dump indiqué).
+
+    Entrée vide = installation / mise à jour normale, sans restauration.
+    """
+    dossier = ROOT / "sauvegardes"
+    dumps = sorted(dossier.glob("*.dump"), key=lambda p: p.stat().st_mtime, reverse=True)[:15]
+    print("\nRestaurer une sauvegarde (base avec ses colis) ?")
+    for i, d in enumerate(dumps, 1):
+        print(f"   {i:>2}. {d.name}  ({d.stat().st_size // 1024} Ko)")
+    if not dumps:
+        print(f"   (aucun fichier .dump dans {dossier})")
+    print("   Tapez un numéro, ou le chemin complet d'un fichier .dump ;")
+    choix = input("   Entrée seule = NE PAS restaurer (installation / mise à jour normale) : ").strip().strip('"')
+    if not choix:
+        return None
+    if choix.isdigit() and 1 <= int(choix) <= len(dumps):
+        fichier = dumps[int(choix) - 1]
+    else:
+        fichier = Path(choix)
+    if not fichier.is_file():
+        raise SystemExit(f"ERREUR : fichier introuvable : {fichier}")
+    print(f"\n   La base '{db_name}' sera REMPLACÉE par : {fichier.name}")
+    print("   (si elle contient déjà des données, elle est d'abord sauvegardée dans sauvegardes)")
+    if input("   Tapez OUI pour confirmer : ").strip().upper() != "OUI":
+        raise SystemExit("Restauration annulée : aucune modification effectuée.")
+    return fichier.resolve()
+
+
+def charger_base(db_url: str, restaurer: Path | None = None) -> None:
+    if restaurer:
+        etape(f"4. Base PostgreSQL : restauration de {restaurer.name}, puis mise à niveau du schéma")
+    else:
+        etape("4. Base PostgreSQL : création, ou sauvegarde puis mise à jour (données conservées)")
     env = os.environ.copy()
     env["DATABASE_URL"] = db_url
     env["PYTHONPATH"] = str(ROOT)
     env["PYTHONIOENCODING"] = "utf-8"
     cmd = [str(VENV_PY), "-W", "ignore", str(ROOT / "installation" / "outils" / "charger_donnees.py"),
            "--identifiants", str(IDENTIFIANTS)]
+    if restaurer:
+        cmd += ["--restaurer", str(restaurer)]
     lancer(cmd, cwd=str(ROOT), env=env)
 
 
@@ -313,6 +347,10 @@ def main() -> None:
                         help="Force l'URL de l'API dans le frontend (déconseillé : détectée par chaque poste)")
     parser.add_argument("--sans-pare-feu", action="store_true", help="Ne pas créer les règles de pare-feu")
     parser.add_argument("--sans-frontend", action="store_true")
+    parser.add_argument("--restaurer", default="",
+                        help="Sauvegarde .dump à restaurer (remplace la base, puis mise à niveau du schéma)")
+    parser.add_argument("--sans-restauration", action="store_true",
+                        help="Ne pas proposer de restaurer une sauvegarde")
     args = parser.parse_args()
 
     print("=" * 72)
@@ -329,13 +367,22 @@ def main() -> None:
         f"@{args.db_host}:{args.db_port}/{args.db_name}"
     )
 
+    if args.restaurer:
+        restauration = Path(args.restaurer.strip('"')).resolve()
+        if not restauration.is_file():
+            raise SystemExit(f"ERREUR : sauvegarde introuvable : {restauration}")
+    elif args.sans_restauration or not sys.stdin.isatty():
+        restauration = None
+    else:
+        restauration = choisir_sauvegarde(args.db_name)
+
     hotes = adresses_locales()
     hotes += [h.strip().lower() for h in args.host.split(",") if h.strip() and h.strip().lower() not in hotes]
 
     verifier_prerequis(not args.sans_frontend, args.db_host, args.db_port)
     preparer_venv()
     ecrire_env_backend(db_url, hotes)
-    charger_base(db_url)
+    charger_base(db_url, restauration)
     if not args.sans_frontend:
         configurer_frontend(args.api_url.strip() or None)
     if not args.sans_pare_feu:
@@ -347,8 +394,12 @@ def main() -> None:
     print("  Accès depuis les autres postes :")
     for h in hotes:
         print(f"    http://{h}:3000")
-    print(f"  Identifiants initiaux : {IDENTIFIANTS}")
-    print("  -> Notez-les, changez les mots de passe, puis SUPPRIMEZ ce fichier.")
+    if restauration:
+        print(f"  Base restaurée depuis : {restauration.name}")
+        print("  Comptes et mots de passe : ceux de la sauvegarde (aucun identifiant généré).")
+    else:
+        print(f"  Identifiants initiaux : {IDENTIFIANTS}")
+        print("  -> Notez-les, changez les mots de passe, puis SUPPRIMEZ ce fichier.")
     print("  Démarrage : TMS.bat à la racine du projet (option 1).")
 
 
