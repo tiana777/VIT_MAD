@@ -1277,8 +1277,6 @@ export default function DispatchPage() {
                                   ? "bg-teal-50 text-teal-700 border border-teal-200"
                                   : p.flux_type === "PROVINCE"
                                   ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                  : p.flux_type === "RETOUR"
-                                  ? "bg-rose-50 text-rose-700 border border-rose-200"
                                   : "bg-purple-50 text-purple-700 border border-purple-200"
                               }`}
                             >
@@ -1289,8 +1287,6 @@ export default function DispatchPage() {
                                   ? "📄"
                                   : p.flux_type === "PROVINCE"
                                   ? "🚐"
-                                  : p.flux_type === "RETOUR"
-                                  ? "🔄"
                                   : "🏢"}
                               </span>
                               <span>{p.flux_type}</span>

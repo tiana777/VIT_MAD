@@ -14,7 +14,7 @@ class CreateParcelDTO(BaseModel):
     recipient_phone: str
     delivery_address: str
     designation: Optional[str] = None
-    flux_type: str = "COD"  # COD, SIMPLE, RETOUR, PROVINCE
+    flux_type: str = "COD"  # COD, SIMPLE, PROVINCE
     merchandise_amount: int = 0
     delivery_fee: Optional[int] = None
     tracking_number: Optional[str] = None

@@ -2027,8 +2027,6 @@ L'encaissement reste à faire colis par colis.`)) return;
             { id: "COD", label: "COD Urbain", icon: "📦" },
             { id: "SIMPLE", label: "Port Payé", icon: "✉️" },
             { id: "PROVINCE", label: "Province", icon: "🚌" },
-            { id: "RETOUR", label: "Retours SAV", icon: "🔄" },
-            { id: "ENTREPRISE", label: "B2B", icon: "🏢" },
           ].map((flx) => {
             const isFlxActive = fluxFilter === flx.id;
             return (

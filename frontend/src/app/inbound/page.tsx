@@ -1683,8 +1683,6 @@ export default function InboundPage() {
                       <option value="COD">💵 COD (Contre-Remboursement)</option>
                       <option value="SIMPLE">📄 Course Simple (Port Payé)</option>
                       <option value="PROVINCE">🚐 Fret Province (Gares Routières)</option>
-                      <option value="RETOUR">🔄 Retour SAV / Échange</option>
-                      <option value="ENTREPRISE">🏢 Compte Entreprise / B2B</option>
                     </select>
                   </div>
 

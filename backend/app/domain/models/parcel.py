@@ -22,7 +22,6 @@ class FluxType(str, Enum):
     """The 5 business logistic flows from CDC."""
     COD = "COD"            # Cash On Delivery: Merchandise + Delivery Fee
     SIMPLE = "SIMPLE"      # Port Payé: Delivery fee only (or 0)
-    RETOUR = "RETOUR"      # Reverse logistics / SAV
     PROVINCE = "PROVINCE"  # Regional freight via cooperative
     ENTREPRISE = "ENTREPRISE"  # Flux Entreprises & B2B (grands comptes, facturation périodique)
 
