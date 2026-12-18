@@ -34,7 +34,7 @@ export function isUserAuthenticated(): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { dateTravail, setDateTravail } = useDateTravail();
+  const { dateTravail, setDateTravail, chargementDate } = useDateTravail();
   const { peut, charge: permissionsChargees } = usePermissions();
   const permissionPage = permissionDePage(pathname);
   const pageInterdite = permissionsChargees && !!permissionPage && !peut(permissionPage);
@@ -116,6 +116,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer"
               data-cy="date-travail-globale"
             />
+            {chargementDate && (
+              <span
+                className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"
+                aria-label="Chargement"
+              />
+            )}
             {dateTravail !== getTodayDateString() && (
               <button
                 type="button"
@@ -128,7 +134,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </label>
           <HeaderUserRole />
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 max-w-full overflow-x-hidden">
+        <main className="relative flex-1 p-4 sm:p-6 lg:p-8 min-w-0 max-w-full overflow-x-hidden">
+          {chargementDate && (
+            <div
+              className="absolute inset-0 z-30 flex items-start justify-center pt-24 bg-white/60 backdrop-blur-[1px]"
+              data-cy="chargement-date"
+            >
+              <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-md">
+                <div className="w-5 h-5 border-[3px] border-blue-600 border-t-transparent rounded-full animate-spin" />
+                <span className="text-sm font-semibold text-slate-700">
+                  Chargement du {dateTravail.split("-").reverse().join("/")}…
+                </span>
+              </div>
+            </div>
+          )}
           {pageInterdite ? (
             <div className="max-w-lg mx-auto mt-16 bg-white border border-rose-200 rounded-2xl p-6 text-center shadow-sm" data-cy="page-interdite">
               <p className="text-3xl mb-2">🔒</p>
