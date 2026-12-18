@@ -58,7 +58,7 @@ import {
   MotifType,
 } from "../../lib/api";
 import { UserItem } from "../../types";
-import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown, getVendorPrepaidAmount, montantsPourInfo } from "@/lib/cashSettlement";
+import { calculateParcelCollectionSplit, calculateVendorPayoutBreakdown, calculerArgentColis, getVendorPrepaidAmount, montantsPourInfo } from "@/lib/cashSettlement";
 import {
   appliquerConfigDetection,
   detectAxisClient,
@@ -661,14 +661,9 @@ export default function TrackingPage() {
     const annulled = list.filter((p) => p.status === "ANNULE").length;
     const outsourced = list.filter((p) => p.status === "SOUS_TRAITE").length;
 
-    const collectedCash = list
-      .filter((p) => ["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status))
-      .reduce((sum, p) => sum + (p.total_to_collect || 0), 0);
-
-    // Colis annulé : affiché pour information, jamais compté dans l'argent attendu
-    const theoreticalCash = list
-      .filter((p) => p.status !== "ANNULE")
-      .reduce((sum, p) => sum + (p.total_to_collect || 0), 0);
+    // Même règle que le tableau de bord (fonction partagée) : annulé non compté, refus = frais
+    // réellement perçus seulement (avant : refus attendu pour son montant entier, frais perçus oubliés)
+    const { recouvre: collectedCash, attendu: theoreticalCash } = calculerArgentColis(list);
 
     const completionRate = total > 0 ? Math.round(((delivered + canceled + annulled + outsourced) / total) * 100) : 0;
 
@@ -4542,7 +4537,7 @@ L'encaissement reste à faire colis par colis.`)) return;
               Le colis passera au statut <strong>Annulé</strong> et sera <strong>remis au quai</strong>. Il reste
               visible dans l&apos;historique, le relevé de la tournée et le relevé de l&apos;expéditeur, mais
               n&apos;entre ni dans la caisse, ni dans la décharge du livreur, ni dans le reversement.
-              <strong> Statut final</strong> : il ne pourra plus être réaffecté.
+              <strong> Statut final</strong> : seul un administrateur peut le remettre au dépôt.
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">

@@ -93,8 +93,9 @@ def test_colis_annule_en_tournee_n_est_compte_nulle_part():
     assert "40000 Ar" in ligne["details"] and "5000 Ar" in ligne["details"]
     assert "non comptés" in ligne["details"]
 
-    # Statut final : plus aucune transition
-    for cible in ("EN_DEPOT", "ASSIGNE", "RETOUR_BOUTIQUE", "LIVRE"):
+    # Statut final : aucune remise en circulation (le retour au dépôt, réservé au SUPER_ADMIN,
+    # est vérifié dans test_seul_l_admin_remet_au_depot_un_colis_annule)
+    for cible in ("ASSIGNE", "RETOUR_BOUTIQUE", "LIVRE"):
         r = client.patch(
             f"/api/v1/parcels/{annule_id}/status",
             json={"status": cible, "courier_id": 2},
@@ -219,9 +220,26 @@ def test_colis_annule_peut_etre_retourne_a_l_expediteur():
     assert data["montant_encaisse_livreur"] in (0, None, 0.0)
     assert data["montant_encaisse_vendeur"] in (0, None, 0.0)
 
-    # Statut terminal : aucune suite possible
-    suite = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "EN_DEPOT"}, headers=headers)
+    # Aucune autre suite que le retour au dépôt par l'admin
+    suite = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "LIVRE"}, headers=headers)
     assert suite.status_code == 400
+
+
+def test_seul_l_admin_remet_au_depot_un_colis_annule():
+    """Décision du 18/12/2026 : un colis annulé peut revenir au dépôt, mais seulement par l'admin."""
+    admin = _headers()
+    for role in ("SUPERVISEUR", "RECEPTIONNISTE"):
+        colis_id = _colis(admin, 40000, 5000)
+        res = client.patch(f"/api/v1/parcels/{colis_id}/status",
+                           json={"status": "ANNULE", "incident_reason": "Commande annulée"}, headers=admin)
+        assert res.status_code == 200, res.text
+        autre = _compte_role(admin, role)
+        refus = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "EN_DEPOT"}, headers=autre)
+        assert refus.status_code in (400, 403), (role, refus.text)
+        assert client.get(f"/api/v1/parcels/{colis_id}", headers=admin).json()["status"] == "ANNULE"
+    ok = client.patch(f"/api/v1/parcels/{colis_id}/status", json={"status": "EN_DEPOT"}, headers=admin)
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["status"] == "EN_DEPOT"
 
 
 def test_refus_ne_peut_pas_devenir_retour_expediteur():

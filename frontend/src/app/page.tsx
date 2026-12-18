@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { fetchParcels, fetchTours, fetchCouriers } from "../lib/api";
 import { getTodayDateString } from "../lib/date";
-import { getRecordedParcelCollections } from "../lib/cashSettlement";
+import { calculerArgentColis, getRecordedParcelCollections } from "../lib/cashSettlement";
 import { totalARecouvrer } from "../lib/tourTotals";
 import { useCompany } from "../context/CompanyContext";
 import { useDateTravail } from "@/context/DateTravailContext";
@@ -161,8 +161,8 @@ export default function CockpitDashboardPage() {
       CLOTURE_CAISSE: 0,
     };
 
-    let totalCODCollected = 0;
-    let totalTheoreticalToCollect = 0;
+    // Attendu / recouvré : même règle que le pointage (fonction partagée)
+    const { attendu: totalTheoreticalToCollect, recouvre: totalCODCollected } = calculerArgentColis(parcels);
     let totalDeliveryFeesCollected = 0;
     let totalDeliveryFeesExpected = 0;
     let totalReturns = 0;
@@ -189,11 +189,9 @@ export default function CockpitDashboardPage() {
       // Refus : le client ne doit plus que les frais réellement perçus par le livreur (même règle
       // que la caisse) ; avant, le colis refusé restait attendu pour son montant entier.
       const percuAuRefus = refuse ? getRecordedParcelCollections(p).total : 0;
-      totalTheoreticalToCollect += refuse ? percuAuRefus : p.total_to_collect || 0;
       totalDeliveryFeesExpected += p.delivery_fee || 0;
 
       if (p.status === "ENCAISSE" || p.status === "LIVRE_ENCAISSE" || p.status === "CLOTURE_CAISSE") {
-        totalCODCollected += p.total_to_collect || 0;
         totalDeliveryFeesCollected += p.delivery_fee || 0;
       } else if (p.status === "LIVRE") {
         if (p.flux_type === "SIMPLE" || p.total_to_collect === 0) {
@@ -201,7 +199,6 @@ export default function CockpitDashboardPage() {
         }
       } else if (refuse) {
         // Frais encaissés au refus : de l'argent réellement perçu (dû au quai par le livreur)
-        totalCODCollected += percuAuRefus;
         totalDeliveryFeesCollected += percuAuRefus;
       }
 
@@ -249,7 +246,11 @@ export default function CockpitDashboardPage() {
       bg: "#dcfce7",
       text: "#065f46",
       border: "#86efac",
-      count: (metrics.countByStatus.ENCAISSE || 0) + (metrics.countByStatus.LIVRE_ENCAISSE || 0),
+      // Clôturés en caisse = encaissés puis déchargés : ils manquaient à la répartition (barres < total)
+      count:
+        (metrics.countByStatus.ENCAISSE || 0) +
+        (metrics.countByStatus.LIVRE_ENCAISSE || 0) +
+        (metrics.countByStatus.CLOTURE_CAISSE || 0),
     },
     {
       status: "LIVRE",

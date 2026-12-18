@@ -331,3 +331,29 @@ export function calculateVendorPayoutBreakdown(
     siegeFeeReceived: tmsFeeRecu - Math.min(split.courierFee, tmsFeeRecu),
   };
 }
+
+/**
+ * Argent attendu / recouvré sur une liste de colis : règle UNIQUE du tableau de bord et du
+ * pointage (les deux écrans affichaient des montants différents pour la même journée).
+ * - Annulé / retourné à l'expéditeur : ni attendu ni perçu (pour information seulement).
+ * - Refus : le client ne doit plus que les frais réellement perçus par le livreur.
+ * - Encaissé / clôturé : tout le montant à recouvrer est perçu.
+ */
+export function calculerArgentColis(parcels: CashCollectionParcel[]): { attendu: number; recouvre: number } {
+  let attendu = 0;
+  let recouvre = 0;
+  for (const p of parcels) {
+    if (p.status === "ANNULE" || p.status === "RETOUR_EXPEDITEUR") continue;
+    if (p.status === "ANNULE_RETOUR" || p.status === "RETOUR_BOUTIQUE") {
+      const percu = getRecordedParcelCollections(p).total;
+      attendu += percu;
+      recouvre += percu;
+      continue;
+    }
+    attendu += p.total_to_collect || 0;
+    if (p.status === "ENCAISSE" || p.status === "LIVRE_ENCAISSE" || p.status === "CLOTURE_CAISSE") {
+      recouvre += p.total_to_collect || 0;
+    }
+  }
+  return { attendu, recouvre };
+}
