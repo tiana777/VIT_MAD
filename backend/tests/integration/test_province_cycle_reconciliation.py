@@ -81,3 +81,29 @@ def test_province_gare_choisie_a_l_import_est_enregistree():
         assert db.query(ParcelORM).get(sans.id).nom_partenaire is None
     finally:
         db.close()
+
+
+def test_province_livre_frais_dus_par_l_expediteur_dans_le_reversement():
+    """Colis PROVINCE livré (frais non prépayés) : ses frais sont dus par l'expéditeur et doivent
+    figurer dans le reversement en attente, comme le bordereau du front les compte déjà."""
+    from backend.app.application.use_cases.payout_use_cases import PayoutUseCases
+    from backend.app.infrastructure.persistence.models import VendorORM
+
+    db = _db_propre()
+    try:
+        vendeur = db.query(VendorORM).first()
+        pid = _creer_province(db, 3000, "Antsirabe")
+        colis = db.query(ParcelORM).get(pid)
+        colis.vendeur_id = vendeur.id
+        colis.statut = "LIVRE"
+        colis.frais_prepayes_vendeur = False
+        colis.statut_reversement = "NON_REVERSE"
+        db.commit()
+
+        attente = PayoutUseCases(db).get_pending_payouts(vendor_id=vendeur.id)
+        lignes = {p.id: p for v in attente for p in v.eligible_parcels}
+        assert pid in lignes, "colis province livré absent du reversement"
+        assert lignes[pid].fee_to_recover == 3000
+        assert lignes[pid].merchandise_to_reverse == 0
+    finally:
+        db.close()

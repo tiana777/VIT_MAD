@@ -406,7 +406,9 @@ class TestFraisPrepayesVendeur:
         parcel_orm.client_nom = "Client Test"
         parcel_orm.montant_marchandise = 0.0
         parcel_orm.frais_livraison = 4000.0
-        parcel_orm.statut = "SOUS_TRAITE"
+        # LIVRE (et non SOUS_TRAITE, qui n'est pas reversable) : le test vise le solde négatif
+        parcel_orm.statut = "LIVRE"
+        parcel_orm.actif = 1
         parcel_orm.statut_reversement = "NON_REVERSE"
         parcel_orm.date_reception = "2026-11-26"
         parcel_orm.frais_prepayes_vendeur = False

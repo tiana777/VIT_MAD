@@ -120,6 +120,21 @@ class PayoutUseCases:
             "siege_fee_received": 0,
         }
 
+    MODES_REVERSEMENT = ("MVOLA", "AIRTEL_MONEY", "ORANGE_MONEY", "ESPECES", "VIREMENT")
+
+    @classmethod
+    def _est_reversable(cls, p: ParcelORM) -> bool:
+        """Colis pouvant entrer dans un reversement (miroir du filtre de get_pending_payouts)."""
+        if not getattr(p, "actif", 1):
+            return False
+        if p.statut in ("ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"):
+            return True
+        if p.statut == "LIVRE":
+            return bool(p.frais_prepayes_vendeur) or getattr(p, "type_flux", None) == "PROVINCE"
+        if p.statut in ("ANNULE_RETOUR", "RETOUR_BOUTIQUE"):
+            return cls._parcel_breakdown(p)["fee_to_recover"] > 0
+        return False
+
     @classmethod
     def _parcel_summary(cls, parcel: ParcelORM) -> PayoutParcelSummaryDTO:
         breakdown = cls._parcel_breakdown(parcel)
@@ -145,7 +160,12 @@ class PayoutUseCases:
                 ParcelORM.statut.in_(["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"]),
                 and_(
                     ParcelORM.statut == "LIVRE",
-                    ParcelORM.frais_prepayes_vendeur.is_(True),
+                    or_(
+                        ParcelORM.frais_prepayes_vendeur.is_(True),
+                        # Colis PROVINCE livré : aucun COD, frais dus par l'expéditeur (même règle
+                        # que _parcel_breakdown et le bordereau du front) ; ils étaient oubliés ici.
+                        ParcelORM.type_flux == "PROVINCE",
+                    ),
                 ),
                 # Colis refusés / retournés : leurs frais non payés sont à récupérer chez l'expéditeur
                 ParcelORM.statut.in_(["ANNULE_RETOUR", "RETOUR_BOUTIQUE"]),
@@ -215,6 +235,14 @@ class PayoutUseCases:
 
         if not dto.parcel_ids:
             raise BusinessRuleViolationException("Au moins un colis doit être sélectionné pour le reversement.")
+        # Mêmes canaux que l'écran de reversement (un canal inconnu provoquait une erreur 500)
+        if dto.payment_mode not in self.MODES_REVERSEMENT:
+            raise BusinessRuleViolationException(
+                f"Canal de reversement inconnu : '{dto.payment_mode}' "
+                f"(attendu : {', '.join(self.MODES_REVERSEMENT)})."
+            )
+        if (dto.indemnisation_litiges or 0) < 0:
+            raise BusinessRuleViolationException("L'indemnisation des litiges ne peut pas être négative.")
 
         parcels = (
             self.session.query(ParcelORM)
@@ -234,6 +262,13 @@ class PayoutUseCases:
             if p.statut_reversement == "REVERSE":
                 raise BusinessRuleViolationException(
                     f"Le colis {p.numero_bordereau} a déjà fait l'objet d'un reversement validé."
+                )
+            # Même règle que la liste « en attente de reversement » : jamais un colis au dépôt,
+            # en tournée, reporté ou annulé (l'API acceptait tout colis de l'expéditeur).
+            if not self._est_reversable(p):
+                raise BusinessRuleViolationException(
+                    f"Le colis {p.numero_bordereau} n'est pas reversable (statut {p.statut}) : "
+                    "seuls les colis livrés/encaissés et les refus avec frais à récupérer le sont."
                 )
 
         today_str = datetime.now().strftime("%Y-%m-%d")

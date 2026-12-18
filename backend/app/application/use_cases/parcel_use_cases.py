@@ -50,6 +50,21 @@ class ParcelUseCases:
         param = self.db.query(ParametreSystemeORM).filter(ParametreSystemeORM.code == code).first()
         return param.valeur if param else default
 
+    # Plafond de saisie d'un montant (marchandise ou frais) : au-delà, c'est une faute de frappe
+    MONTANT_MAX = 100_000_000
+
+    @staticmethod
+    def _verifier_date_future(valeur: str, libelle: str) -> None:
+        """Date réelle (pas 2026-02-30) et pas dans le passé."""
+        try:
+            d = date.fromisoformat(str(valeur)[:10])
+        except ValueError:
+            raise BusinessRuleViolationException(f"Date {libelle} invalide : '{valeur}' (attendu AAAA-MM-JJ).")
+        if d < date.today():
+            raise BusinessRuleViolationException(
+                f"Date {libelle} dans le passé ({d.strftime('%d/%m/%Y')}) : choisissez aujourd'hui ou une date future."
+            )
+
     def _validate_date_reception(self, date_reception_str: Optional[str]) -> date:
         """Validate date_reception per A1: >= today, <= today + max_future_days."""
         today = date.today()
@@ -368,7 +383,25 @@ class ParcelUseCases:
             axis = detection.axis
             is_manual_axis = False
 
+        # Montants : jamais négatifs (un frais négatif était remplacé en silence par le tarif détecté),
+        # jamais absurdes (faute de frappe : zéros en trop)
+        if dto.delivery_fee is not None and dto.delivery_fee < 0:
+            raise BusinessRuleViolationException(f"Les frais de livraison ne peuvent pas être négatifs ({dto.delivery_fee} Ar).")
+        for libelle, montant in (("marchandise", dto.merchandise_amount), ("frais de livraison", dto.delivery_fee)):
+            if montant is not None and montant > self.MONTANT_MAX:
+                raise BusinessRuleViolationException(
+                    f"Montant de {libelle} invalide ({montant:,} Ar) : plafond {self.MONTANT_MAX:,} Ar. "
+                    "Vérifiez les zéros saisis.".replace(",", " ")
+                )
+        # Date de livraison souhaitée : une vraie date, pas dans le passé
+        if dto.reschedule_date:
+            self._verifier_date_future(dto.reschedule_date, "de livraison souhaitée")
+
         # 3. Next sequential BDR generation
+        if dto.tracking_number and self.repo.get_by_tracking_number(dto.tracking_number):
+            raise BusinessRuleViolationException(
+                f"Le n° de bordereau {dto.tracking_number} existe déjà : chaque colis doit avoir un n° unique."
+            )
         tracking_number = dto.tracking_number or self.repo.generate_next_bdr()
         reception_date = dto.reception_date or datetime.now().strftime("%Y-%m-%d")
         date_reception = self._validate_date_reception(dto.date_reception)
@@ -519,7 +552,11 @@ class ParcelUseCases:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
 
         old_status = parcel.status
-        target_status = ParcelStatus(dto.status)
+        try:
+            target_status = ParcelStatus(dto.status)
+        except ValueError:
+            raise BusinessRuleViolationException(f"Statut inconnu : '{dto.status}'.")
+        self._verifier_non_reverse(self.db, parcel_id, target_status.value)
 
         # Colis mis en attente au pointage : impossible de le livrer, refuser, reporter ou sous-traiter
         # tant que l'attente n'est pas levée (l'indicateur est lu directement en base)
@@ -577,6 +614,7 @@ class ParcelUseCases:
             # Colis déjà reporté : seul le changement de date est permis, le motif initial est conservé
             if not dto.reschedule_date:
                 raise BusinessRuleViolationException("Nouvelle date de report (YYYY-MM-DD) obligatoire.")
+            self._verifier_date_future(dto.reschedule_date, "de report")
             if parcel.reschedule_date and str(parcel.reschedule_date)[:10] == dto.reschedule_date[:10]:
                 raise BusinessRuleViolationException("La nouvelle date de report est identique à la date actuelle.")
             ancienne_date = parcel.reschedule_date
@@ -588,6 +626,7 @@ class ParcelUseCases:
                 parcel.start_delivery()
             if not dto.reschedule_date or not dto.incident_reason:
                 raise BusinessRuleViolationException("Date de report (YYYY-MM-DD) et motif obligatoires.")
+            self._verifier_date_future(dto.reschedule_date, "de report")
             parcel.reschedule(dto.reschedule_date, dto.incident_reason)
 
         elif target_status == ParcelStatus.ANNULE_RETOUR:
@@ -913,6 +952,25 @@ class ParcelUseCases:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
         if parcel.status == ParcelStatus.CLOTURE_CAISSE:
             raise BusinessRuleViolationException("Colis clôturé en caisse : modification impossible.")
+        # Colis déjà reversé : ses montants figurent sur un bordereau émis, ils ne bougent plus
+        # (le téléphone, l'adresse, la désignation restent corrigeables).
+        p_orm = self.db.query(ParcelORM).filter(ParcelORM.id == parcel_id).first()
+        if p_orm is not None and p_orm.statut_reversement == "REVERSE":
+            changements = [
+                nom for nom, nouveau, actuel in (
+                    ("marchandise", merchandise_amount, int(p_orm.montant_marchandise or 0)),
+                    ("frais de livraison", delivery_fee, int(p_orm.frais_livraison or 0)),
+                    ("lieu d'encaissement", encaissement_lieu, p_orm.encaissement_lieu),
+                    ("frais prépayés", frais_prepayes_vendeur, bool(p_orm.frais_prepayes_vendeur)),
+                    ("frais chez l'expéditeur", frais_chez_vendeur, bool(p_orm.frais_chez_vendeur)),
+                )
+                if nouveau is not None and nouveau != actuel
+            ]
+            if changements:
+                raise BusinessRuleViolationException(
+                    f"Colis BDR-{p_orm.numero_bordereau} déjà reversé à l'expéditeur : "
+                    f"{', '.join(changements)} non modifiable(s)."
+                )
 
         statut_avant = parcel.status.value
         notes = []
@@ -1045,6 +1103,7 @@ class ParcelUseCases:
         user_nom: Optional[str] = None,
         peut_reassigner_en_cours: Optional[bool] = None,
     ) -> ParcelResponseDTO:
+        self._verifier_non_reverse(self.db, parcel_id)
         # Permission « colis.reassigner_en_cours » (calculée par le routeur) ; à défaut : Super Admin
         if peut_reassigner_en_cours is None:
             peut_reassigner_en_cours = user_role == "SUPER_ADMIN"
@@ -1155,6 +1214,7 @@ class ParcelUseCases:
         if not parcel:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
 
+        self._verifier_non_reverse(self.db, parcel_id)
         if parcel.status not in (ParcelStatus.REPORTE, ParcelStatus.ANNULE_RETOUR):
             raise BusinessRuleViolationException(
                 f"Retour au dépôt impossible pour le colis BDR-{parcel.tracking_number} au statut "
@@ -1265,6 +1325,32 @@ class ParcelUseCases:
         self.db.commit()
         return self._to_response_dto(saved, include_history=True)
 
+    # Statuts sans aucun mouvement d'argent : seuls ceux-là peuvent être supprimés définitivement.
+    STATUTS_SUPPRIMABLES = ("EN_DEPOT", "ASSIGNE", "ANNULE")
+
+    @classmethod
+    def _verifier_sans_argent(cls, p_orm) -> None:
+        """Interdit la suppression d'un colis qui a touché de l'argent (encaissé, livré, refusé
+        avec frais, clôturé) ou déjà reversé : la suppression effaçait la trace comptable."""
+        if getattr(p_orm, "statut_reversement", None) == "REVERSE" or p_orm.statut not in cls.STATUTS_SUPPRIMABLES:
+            raise BusinessRuleViolationException(
+                f"Colis BDR-{p_orm.numero_bordereau} ({p_orm.statut}"
+                f"{', reversé' if getattr(p_orm, 'statut_reversement', None) == 'REVERSE' else ''}) : "
+                "suppression interdite, il a déjà un impact sur la caisse ou le reversement. "
+                "Utilisez une correction (Édition admin) à la place."
+            )
+
+    @staticmethod
+    def _verifier_non_reverse(db, parcel_id: int, cible: Optional[str] = None) -> None:
+        """Un colis déjà reversé à l'expéditeur ne repart plus en circulation (seule son issue
+        finale, le retour à la boutique, reste possible)."""
+        p = db.query(ParcelORM).filter(ParcelORM.id == parcel_id).first()
+        if p is not None and p.statut_reversement == "REVERSE" and cible != "RETOUR_BOUTIQUE":
+            raise BusinessRuleViolationException(
+                f"Colis BDR-{p.numero_bordereau} déjà reversé à l'expéditeur : il ne peut plus changer de statut "
+                "ni être remis en circulation."
+            )
+
     def delete_parcel(
         self, parcel_id: int, user_role: str, user_id: Optional[int] = None,
         peut_supprimer_hors_depot: Optional[bool] = None,
@@ -1286,6 +1372,7 @@ class ParcelUseCases:
             raise BusinessRuleViolationException(
                 f"Action non autorisée. Vous ne pouvez supprimer que les colis encore en dépôt (EN_DEPOT). Statut actuel : {parcel_orm.statut}."
             )
+        self._verifier_sans_argent(parcel_orm)
 
         from backend.app.infrastructure.persistence.models import (
             CourierDebtORM,
@@ -1345,6 +1432,8 @@ class ParcelUseCases:
                 raise BusinessRuleViolationException(
                     f"Colis #{p_orm.numero_bordereau or pid} n'est plus en dépôt (statut : {p_orm.statut}). Suppression hors dépôt non autorisée pour votre profil."
                 )
+            if p_orm:
+                self._verifier_sans_argent(p_orm)
 
         from backend.app.infrastructure.persistence.models import (
             CourierDebtORM,

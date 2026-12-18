@@ -355,6 +355,21 @@ class TourUseCases:
         tour = self.tour_repo.get_by_id(tour_id)
         if not tour:
             raise BusinessRuleViolationException(f"Tournée introuvable (ID: {tour_id})")
+        # Une seule clôture : chaque clôture ouvrait une nouvelle dette livreur sur le même écart.
+        if tour.status == TourStatus.CLOTURE:
+            raise BusinessRuleViolationException(f"La tournée #{tour_id} est déjà clôturée.")
+        # Aucun colis ne doit rester chez le livreur : il serait perdu dans une tournée clôturée.
+        non_pointes = self.db.query(ParcelORM).filter(
+            ParcelORM.tournee_id == tour_id,
+            ParcelORM.actif == 1,
+            ParcelORM.statut.in_([ParcelStatus.ASSIGNE.value, ParcelStatus.EN_COURS.value]),
+        ).all()
+        if non_pointes:
+            liste = ", ".join(f"BDR-{p.numero_bordereau}" for p in non_pointes[:10])
+            raise BusinessRuleViolationException(
+                f"Clôture impossible : {len(non_pointes)} colis encore chez le livreur ({liste}). "
+                "Pointez-les d'abord (livré, refus, report) ou retirez-les de la tournée."
+            )
 
         # Load delivered / handled parcels
         delivered_orms = self.db.query(ParcelORM).filter(

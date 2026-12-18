@@ -408,10 +408,13 @@ class PostgresTourRepository(ITourRepository):
         return self._to_domain(orm) if orm else None
 
     def get_by_courier_and_date(self, courier_id: int, tour_date: str) -> Optional[Tour]:
+        # Une tournée clôturée n'est jamais rouverte : un nouveau colis du même jour part dans
+        # une nouvelle tournée (sinon la caisse déjà clôturée était recalculée et re-clôturée).
         orm = self.session.query(TourORM).filter(
             TourORM.livreur_id == courier_id,
-            TourORM.date_tournee == tour_date
-        ).first()
+            TourORM.date_tournee == tour_date,
+            TourORM.statut != "CLOTURE",
+        ).order_by(TourORM.id.desc()).first()
         return self._to_domain(orm) if orm else None
 
     def list_by_date(self, tour_date: str) -> List[Tour]:

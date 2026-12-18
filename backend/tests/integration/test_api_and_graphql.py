@@ -116,6 +116,9 @@ class TestRESTandGraphQLAPI:
         assert deliver_res.json()["payment_method"] == "MVOLA"
 
     def test_parcel_creation_with_reschedule_date_single_and_batch(self):
+        # Dates relatives : une date de livraison souhaitée ne peut pas être dans le passé
+        from datetime import date, timedelta
+        J5, J6, J9 = ((date.today() + timedelta(days=n)).isoformat() for n in (5, 6, 9))
         login_res = client.post(
             "/api/v1/auth/login",
             json={"username": "agent1", "password": "agent123"},
@@ -134,13 +137,13 @@ class TestRESTandGraphQLAPI:
                 "flux_type": "COD",
                 "merchandise_amount": 20000,
                 "delivery_fee": 3000,
-                "reschedule_date": "2026-12-10",
+                "reschedule_date": J5,
             },
             headers=headers,
         )
         assert res.status_code == 201
         data = res.json()
-        assert data["reschedule_date"] == "2026-12-10"
+        assert data["reschedule_date"] == J5
 
         # 2. Batch parcel creation with reschedule_date
         batch_res = client.post(
@@ -155,7 +158,7 @@ class TestRESTandGraphQLAPI:
                         "flux_type": "COD",
                         "merchandise_amount": 15000,
                         "delivery_fee": 3000,
-                        "reschedule_date": "2026-12-12",
+                        "reschedule_date": J6,
                     },
                     {
                         "vendor_id": 1,
@@ -165,7 +168,7 @@ class TestRESTandGraphQLAPI:
                         "flux_type": "COD",
                         "merchandise_amount": 25000,
                         "delivery_fee": 4000,
-                        "reschedule_date": "2026-12-15",
+                        "reschedule_date": J9,
                     },
                 ]
             },
@@ -174,8 +177,8 @@ class TestRESTandGraphQLAPI:
         assert batch_res.status_code == 201
         batch_data = batch_res.json()
         assert len(batch_data) == 2
-        assert batch_data[0]["reschedule_date"] == "2026-12-12"
-        assert batch_data[1]["reschedule_date"] == "2026-12-15"
+        assert batch_data[0]["reschedule_date"] == J6
+        assert batch_data[1]["reschedule_date"] == J9
 
     def test_parcel_separated_livre_and_encaisse_via_rest(self):
         # 1. Login as reception
