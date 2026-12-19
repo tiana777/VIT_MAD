@@ -31,6 +31,7 @@ import {
   Archive,
 } from "lucide-react";
 import { ParcelHistoryModal } from "../../components/ParcelHistoryModal";
+import { ParcelStatusStepper } from "../../components/ParcelStatusStepper";
 import {
   fetchTours,
   fetchTourDetail,
@@ -2450,6 +2451,14 @@ L'encaissement reste à faire colis par colis.`)) return;
                       )}
                     </div>
                   </div>
+
+                  {/* Bande de progression du statut : En dépôt ▶ Assigné ▶ En cours ▶ Livré ▶ Encaissé */}
+                  <ParcelStatusStepper
+                    status={parcel.status}
+                    fluxType={parcel.flux_type}
+                    aTournee={Boolean(parcel.tour_id || parcel.courier_id)}
+                    className="border-b border-slate-100 bg-slate-50/60"
+                  />
 
                   {/* Middle Tier: Customer Info, Phone, Address & Merchandise */}
                   <div className="pc-body">
