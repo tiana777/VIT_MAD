@@ -20,6 +20,11 @@ if not defined PY_CMD (
 
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"
+
+:: Mot de passe du compte d'administration systeme (SYSADMIN), cree s'il n'existe pas encore
+:: dans la base. ATTENTION : a changer apres la premiere connexion. Ne pas diffuser ce fichier.
+if not defined TMS_SYSADMIN_PASSWORD set "TMS_SYSADMIN_PASSWORD=GodMode"
+
 %PY_CMD% installation\installer.py %*
 if errorlevel 1 (
     echo.

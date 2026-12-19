@@ -271,6 +271,48 @@ def mettre_a_jour(database_url: str, sauvegarde: bool = True) -> None:
     if pertes:
         raise SystemExit(f"ERREUR : nombre de lignes modifié {pertes}. Restaurez la sauvegarde ci-dessus.")
     print(f"   ✓ Données intactes : {len(avant)} tables, {sum(avant.values())} lignes, identiques avant/après.")
+    assurer_sysadmin(database_url)
+
+
+def assurer_sysadmin(database_url: str) -> None:
+    """Garantit l'existence du compte fantôme SYSADMIN (gestion des sauvegardes et des rôles).
+
+    Idempotent : ne fait rien si un compte SYSADMIN existe déjà. Mot de passe pris dans la
+    variable d'environnement TMS_SYSADMIN_PASSWORD (valeur par défaut fixée dans installer.bat).
+    Ce compte n'apparaît dans aucune liste et ne laisse aucune trace : il est volontairement
+    absent des données livrées (donnees/utilisateurs.json) et créé seulement ici.
+    """
+    from backend.app.infrastructure.security.auth import hash_password
+    from backend.app.domain.permissions import SYSADMIN
+
+    mot_de_passe = os.environ.get("TMS_SYSADMIN_PASSWORD", "GodMode")
+    engine = create_engine(database_url, pool_pre_ping=True)
+    try:
+        with engine.begin() as conn:
+            deja = conn.execute(
+                text("SELECT count(*) FROM utilisateurs WHERE role = :r"), {"r": SYSADMIN}
+            ).scalar()
+            if deja:
+                print(f"   ✓ Compte SYSADMIN déjà présent ({deja}) : inchangé.")
+                return
+            conn.execute(
+                text(
+                    "INSERT INTO utilisateurs "
+                    "(username, email, role, nom_complet, mot_de_passe_hash, actif, created_at) "
+                    "VALUES (:u, :e, :r, :n, :h, 1, :now)"
+                ),
+                {
+                    "u": "sysadmin",
+                    "e": "sysadmin@tms.local",
+                    "r": SYSADMIN,
+                    "n": "Administrateur Système",
+                    "h": hash_password(mot_de_passe),
+                    "now": datetime.utcnow(),
+                },
+            )
+        print("   ✓ Compte SYSADMIN créé (username : sysadmin).")
+    finally:
+        engine.dispose()
 
 
 def charger(database_url: str, identifiants: Path) -> dict:
@@ -313,6 +355,8 @@ def charger(database_url: str, identifiants: Path) -> dict:
             if reel != attendu:
                 raise SystemExit(f"ERREUR : table '{nom}' : {reel} ligne(s) au lieu de {attendu}.")
     engine.dispose()
+
+    assurer_sysadmin(database_url)
 
     identifiants.parent.mkdir(parents=True, exist_ok=True)
     lignes_txt = [
