@@ -19,11 +19,35 @@ from datetime import date
 
 
 class FluxType(str, Enum):
-    """The 5 business logistic flows from CDC."""
+    """Les 4 flux logistiques d'un colis (CDC)."""
     COD = "COD"            # Cash On Delivery: Merchandise + Delivery Fee
     SIMPLE = "SIMPLE"      # Port Payé: Delivery fee only (or 0)
     PROVINCE = "PROVINCE"  # Regional freight via cooperative
     ENTREPRISE = "ENTREPRISE"  # Flux Entreprises & B2B (grands comptes, facturation périodique)
+
+
+def determiner_flux(*, province: bool, sender_type: SenderType, merchandise_amount: int) -> FluxType:
+    """Règle unique de classement d'un colis : le flux n'est jamais choisi librement.
+
+    Ordre de priorité :
+    1. PROVINCE   : destination province (axe province ou gare routière choisie) ;
+    2. ENTREPRISE : l'expéditeur est une entreprise (grand compte, facturation périodique) ;
+    3. SIMPLE     : aucune marchandise à encaisser (0 Ar), seuls les frais de port ;
+    4. COD        : marchandise à encaisser à la livraison.
+    """
+    if province:
+        return FluxType.PROVINCE
+    if sender_type == SenderType.ENTREPRISE:
+        return FluxType.ENTREPRISE
+    if merchandise_amount <= 0:
+        return FluxType.SIMPLE
+    return FluxType.COD
+
+
+def axe_est_province(axis) -> bool:
+    """Un axe province porte « PROV » dans son code (AXE_PROVINCE, AXE_PROV_...)."""
+    code = getattr(axis, "value", axis)
+    return "PROV" in str(code or "").upper()
 
 
 @dataclass
@@ -96,6 +120,27 @@ class Parcel:
             raise BusinessRuleViolationException(
                 "Un flux 'Course Simple' (Port Payé) a une valeur marchandise de 0 Ar."
             )
+        if self.flux_type == FluxType.ENTREPRISE and self.sender_type != SenderType.ENTREPRISE:
+            raise BusinessRuleViolationException(
+                "Le flux 'Entreprise' est réservé aux colis d'un expéditeur de type Entreprise."
+            )
+
+    def reclasser_flux(self, province: Optional[bool] = None) -> Optional[str]:
+        """Recalcule le flux selon determiner_flux après toute modification qui le touche
+        (axe, marchandise, paiement anticipé). province=None conserve l'état province actuel.
+        Retourne une note d'historique si le flux a changé, sinon None."""
+        if province is None:
+            province = self.flux_type == FluxType.PROVINCE or axe_est_province(self.axis)
+        nouveau = determiner_flux(
+            province=province,
+            sender_type=self.sender_type,
+            merchandise_amount=self.merchandise_amount.amount,
+        )
+        if nouveau == self.flux_type:
+            return None
+        ancien = self.flux_type
+        self.flux_type = nouveau
+        return f"Flux : {ancien.value} ➔ {nouveau.value} (classement automatique)"
 
     @property
     def total_to_collect(self) -> Money:
@@ -183,11 +228,7 @@ class Parcel:
         self.delivery_fee = new_delivery_fee
         self.axis = new_axis
         self.is_manual_axis = True
-        is_prov = "PROV" in str(new_axis).upper()
-        if is_prov:
-            self.flux_type = FluxType.PROVINCE
-        elif self.flux_type == FluxType.PROVINCE and not is_prov:
-            self.flux_type = FluxType.COD if self.merchandise_amount.amount > 0 else FluxType.SIMPLE
+        self.reclasser_flux(province=axe_est_province(new_axis))
 
     def update_delivery_details(
         self,
@@ -304,7 +345,7 @@ class Parcel:
         if prepaid_type in ("ALL", "ALL_TO_VENDOR"):
             old_total = self.total_to_collect.amount
             self.merchandise_amount = Money.zero()
-            self.flux_type = FluxType.SIMPLE
+            self.reclasser_flux()
             self.payment_method = payment_method
             if prepaid_type == "ALL":
                 self.delivery_fee = Money.zero()
@@ -322,6 +363,7 @@ class Parcel:
         elif prepaid_type == "MERCHANDISE_ONLY":
             old_merch = self.merchandise_amount.amount
             self.merchandise_amount = Money.zero()
+            self.reclasser_flux()
             self.payment_method = payment_method
             note = f"Marchandise payée d'avance {method_name}{ref_str} ({old_merch} Ar). Frais de port restants: {self.delivery_fee.amount} Ar"
             self.observation = f"{self.observation} | {note}" if self.observation else note

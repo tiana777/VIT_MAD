@@ -171,6 +171,7 @@ export default function CockpitDashboardPage() {
     let totalFluxCOD = 0;
     let totalFluxSimple = 0;
     let totalFluxProvince = 0;
+    let totalFluxEntreprise = 0;
 
     parcels.forEach((p) => {
       if (countByStatus[p.status] !== undefined) {
@@ -179,6 +180,7 @@ export default function CockpitDashboardPage() {
       if (p.flux_type === "COD") totalFluxCOD++;
       else if (p.flux_type === "SIMPLE") totalFluxSimple++;
       else if (p.flux_type === "PROVINCE") totalFluxProvince++;
+      else if (p.flux_type === "ENTREPRISE") totalFluxEntreprise++;
       const refuse = p.status === "ANNULE_RETOUR" || p.status === "RETOUR_BOUTIQUE";
       // Annulé (ou déjà retourné à l'expéditeur) : remis au quai, ni attendu ni perçu (pour information)
       if (p.status === "ANNULE" || p.status === "RETOUR_EXPEDITEUR") {
@@ -232,6 +234,7 @@ export default function CockpitDashboardPage() {
       totalFluxCOD,
       totalFluxSimple,
       totalFluxProvince,
+      totalFluxEntreprise,
       activeDelivering,
       successRate,
       globalProgress,
@@ -559,6 +562,8 @@ export default function CockpitDashboardPage() {
             <span>{metrics.totalFluxSimple} Port Payé</span>
             <span>•</span>
             <span className="text-purple-700 font-semibold">{metrics.totalFluxProvince} Province</span>
+            <span>•</span>
+            <span className="text-slate-700 font-semibold">{metrics.totalFluxEntreprise} Entreprise</span>
           </div>
         </div>
 

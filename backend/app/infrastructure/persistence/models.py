@@ -208,7 +208,7 @@ class ParcelORM(Base):
     en_attente = Column(Integer, default=0, nullable=False)  # 1 = colis mis en attente (indépendant du statut)
     type_flux = Column(
         String(20),
-        CheckConstraint("type_flux IN ('COD', 'SIMPLE', 'RETOUR', 'PROVINCE')"),
+        CheckConstraint("type_flux IN ('COD', 'SIMPLE', 'PROVINCE', 'ENTREPRISE')"),
         default="COD",
         nullable=False,
     )

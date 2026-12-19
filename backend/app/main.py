@@ -91,6 +91,33 @@ def assurer_statut_annule() -> None:
 
 
 @app.on_event("startup")
+def assurer_flux_entreprise() -> None:
+    """Autorise le flux ENTREPRISE dans la contrainte colis_type_flux_check d'une base existante.
+
+    Sans cela, enregistrer un colis d'un expéditeur Entreprise échouait en base. La liste est
+    seulement élargie (RETOUR reste admis pour d'anciennes données) : aucune donnée n'est
+    modifiée. Sans effet si le flux est déjà autorisé.
+    """
+    from sqlalchemy import text as sql
+    from backend.app.infrastructure.database.connection import engine
+
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as conn:
+        definition = conn.execute(sql(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+            "WHERE conname = 'colis_type_flux_check' AND conrelid = 'colis'::regclass"
+        )).scalar()
+        if definition is None or "'ENTREPRISE'::" in definition:
+            return
+        conn.execute(sql("ALTER TABLE colis DROP CONSTRAINT colis_type_flux_check"))
+        conn.execute(sql(
+            "ALTER TABLE colis ADD CONSTRAINT colis_type_flux_check "
+            "CHECK (type_flux IN ('COD', 'SIMPLE', 'PROVINCE', 'ENTREPRISE', 'RETOUR'))"
+        ))
+
+
+@app.on_event("startup")
 def assurer_roles_permissions() -> None:
     """Gestionnaire de rôles : crée les tables roles / role_permissions / permissions_initialisees
     si elles manquent, retire la contrainte qui figeait la liste des rôles des comptes, puis

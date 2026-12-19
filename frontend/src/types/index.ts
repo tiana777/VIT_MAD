@@ -2,7 +2,7 @@ export type Operator = "TELMA" | "ORANGE" | "AIRTEL";
 
 export type SenderType = "CYBERMARCHAND" | "PARTICULIER" | "ENTREPRISE";
 
-export type FluxType = "COD" | "SIMPLE" | "PROVINCE";
+export type FluxType = "COD" | "SIMPLE" | "PROVINCE" | "ENTREPRISE";
 
 export type ParcelStatus =
   | "EN_DEPOT"

@@ -58,6 +58,7 @@ import { ReceptionistAgent, UserRole } from "../../components/HeaderUserRole";
 import { useCompany } from "../../context/CompanyContext";
 import { getTodayDateString } from "../../lib/date";
 import { useDateTravail } from "@/context/DateTravailContext";
+import { determinerFlux, LIBELLES_FLUX } from "../../lib/flux";
 
 interface InboundRow {
   id: string;
@@ -827,6 +828,15 @@ export default function InboundPage() {
     }
   };
 
+  /** Flux définitif d'une ligne (aperçu de la règle serveur). row.fluxType ne sert plus
+   *  qu'à marquer la destination province (gare / axe province). */
+  const fluxDe = (row: InboundRow): FluxType =>
+    determinerFlux({
+      province: row.fluxType === "PROVINCE",
+      senderType,
+      merchandiseAmount: row.merchandiseAmount,
+    });
+
   const handleSenderTypeChange = (type: SenderType) => {
     setSenderType(type);
     // Keep user's focus clean: clear or filter suggestions
@@ -998,7 +1008,9 @@ export default function InboundPage() {
         (typeof window !== "undefined" ? localStorage.getItem("tms_user_nom") || undefined : undefined);
 
       const payload = lignesSaisies.map((r) => ({
-        vendor_id: selectedVendorId || 1,
+        // Sans expéditeur choisi dans la liste, le serveur le retrouve par son nom ou le crée
+        // (plus de rattachement silencieux à l'expéditeur n°1).
+        vendor_id: selectedVendorId || undefined,
         sender_type: senderType,
         sender_name: senderName,
         sender_phone: senderPhone || undefined,
@@ -1009,7 +1021,7 @@ export default function InboundPage() {
         delivery_address: r.deliveryAddress,
         axis: r.axis,
         is_manual_axis: r.isManualAxis,
-        flux_type: r.fluxType,
+        flux_type: fluxDe(r),
         merchandise_amount: Number(r.merchandiseAmount) || 0,
         delivery_fee: Number(r.deliveryFee) || 0,
         receptionniste_id: activeUserId,
@@ -1675,15 +1687,15 @@ export default function InboundPage() {
                         Type de Flux Logistique
                       </label>
                     </div>
-                    <select
-                      value={row.fluxType}
-                      onChange={(e) => updateRow(idx, "fluxType", e.target.value as FluxType)}
-                      className="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 border-slate-300"
+                    {/* Flux calculé, non modifiable : province via l'axe / la gare, Entreprise via
+                        l'expéditeur, Simple / COD via le montant de marchandise. */}
+                    <div
+                      data-testid={`flux-calcule-${idx}`}
+                      title="Déterminé automatiquement : axe ou gare (Province), type d'expéditeur (Entreprise), montant de marchandise (COD si > 0, sinon Course Simple)."
+                      className="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-800 bg-slate-100 border-slate-300 cursor-not-allowed select-none"
                     >
-                      <option value="COD">💵 COD (Contre-Remboursement)</option>
-                      <option value="SIMPLE">📄 Course Simple (Port Payé)</option>
-                      <option value="PROVINCE">🚐 Fret Province (Gares Routières)</option>
-                    </select>
+                      {LIBELLES_FLUX[fluxDe(row)]}
+                    </div>
                   </div>
 
                   {/* Delivery Address (col-span-5) */}
@@ -1813,7 +1825,6 @@ export default function InboundPage() {
                     <input
                       type="number"
                       data-testid={`input-merch-${idx}`}
-                      disabled={row.fluxType === "SIMPLE"}
                       value={row.merchandiseAmount === 0 ? "" : row.merchandiseAmount}
                       onChange={(e) =>
                         updateRow(idx, "merchandiseAmount", Number(e.target.value) || 0)

@@ -17,7 +17,7 @@ from backend.app.domain.exceptions import (
     BusinessRuleViolationException,
     DomainException,
 )
-from backend.app.domain.models.parcel import FluxType, Parcel
+from backend.app.domain.models.parcel import FluxType, Parcel, axe_est_province, determiner_flux
 from backend.app.domain.models.vendor import SenderType
 from backend.app.domain.services.axis_detector import AxisAutoDetector, get_axis_for_gare
 from backend.app.domain.state_machine.parcel_fsm import (
@@ -413,9 +413,26 @@ class ParcelUseCases:
         except ValueError:
             sender_type_enum = SenderType.CYBERMARCHAND
 
-        # 5. Domain entity creation with auto-calculated delivery fee if not specified
-        flux_type = FluxType(dto.flux_type) if dto.flux_type in [f.value for f in FluxType] else FluxType.COD
-        is_province = flux_type == FluxType.PROVINCE
+        # 5. Destination province : choix explicite (gare routière) ou axe province.
+        # Le flux définitif est calculé plus bas par determiner_flux, une fois l'expéditeur connu :
+        # la valeur envoyée par l'écran ou le fichier n'est qu'une indication.
+        if dto.merchandise_amount is not None and dto.merchandise_amount < 0:
+            raise BusinessRuleViolationException(
+                f"Le montant de marchandise ne peut pas être négatif ({dto.merchandise_amount} Ar)."
+            )
+        flux_demande = (dto.flux_type or "").strip().upper()
+        if flux_demande and flux_demande not in [f.value for f in FluxType]:
+            raise BusinessRuleViolationException(
+                f"Type de flux inconnu : '{dto.flux_type}'. Valeurs admises : "
+                + ", ".join(f.value for f in FluxType) + "."
+            )
+        is_province = flux_demande == FluxType.PROVINCE.value or axe_est_province(axis)
+        if is_province and flux_demande != FluxType.PROVINCE.value and (dto.merchandise_amount or 0) > 0:
+            # Un colis province n'a pas de COD : on refuse plutôt que d'effacer un montant en silence.
+            raise BusinessRuleViolationException(
+                f"Axe province ({axis.value}) incompatible avec une marchandise à encaisser "
+                f"({dto.merchandise_amount} Ar) : un colis province n'a pas de COD."
+            )
 
         # Frais de livraison : tarif saisi, sinon tarif détecté (zone / mot-clé / défaut)
         final_fee = (
@@ -456,6 +473,21 @@ class ParcelUseCases:
                 self.db.add(vendor)
                 self.db.flush()
         effective_vendor_id = vendor.id
+
+        # La fiche de l'expéditeur fait foi pour sa catégorie (un import n'en envoie pas).
+        if vendor.type_expediteur in [s.value for s in SenderType]:
+            sender_type_enum = SenderType(vendor.type_expediteur)
+
+        flux_type = determiner_flux(
+            province=is_province,
+            sender_type=sender_type_enum,
+            merchandise_amount=merchandise_amount or 0,
+        )
+        note_flux = (
+            f" (indiqué {flux_demande}, classé {flux_type.value})"
+            if flux_demande and flux_demande != flux_type.value
+            else ""
+        )
 
         # Auto-register unknown gare/cooperative in the referential
         from backend.app.infrastructure.persistence.models import PartnerORM
@@ -526,7 +558,7 @@ class ParcelUseCases:
             user_id=rec_id,
             user_nom=rec_nom,
             statut_nouveau=saved.status.value,
-            details=f"Colis réceptionné au Quai par {rec_nom or 'Agent Quai'} • Flux: {saved.flux_type.value} • Axe: {saved.axis.label}",
+            details=f"Colis réceptionné au Quai par {rec_nom or 'Agent Quai'} • Flux: {saved.flux_type.value}{note_flux} • Axe: {saved.axis.label}",
             parcel_domain=saved,
         )
         return self._to_response_dto(saved, include_history=True)
@@ -813,6 +845,7 @@ class ParcelUseCases:
         parcel = self.repo.get_by_id(parcel_id)
         if not parcel:
             raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        axe_avant = parcel.axis.value
 
         # Après le pointage de livraison, l'écran de suivi peut encore
         # enregistrer une vente partielle (montant réellement acheté et note
@@ -901,8 +934,17 @@ class ParcelUseCases:
             parcel.observation = observation.strip() if observation.strip() else None
             notes.append("Remarque / plage horaire mise à jour")
         if merchandise_amount is not None:
+            if merchandise_amount < 0:
+                raise BusinessRuleViolationException("Le montant de marchandise ne peut pas être négatif.")
             parcel.merchandise_amount = Money(merchandise_amount)
             notes.append(f"Montant marchandise : {merchandise_amount} Ar")
+        # Flux recalculé : un nouvel axe province fait passer le colis en PROVINCE ; sinon l'état
+        # province est conservé (les axes de gare n'ont pas « PROV » dans leur code), et la
+        # marchandise décide de COD ⇄ SIMPLE.
+        axe_change = parcel.axis.value != axe_avant
+        note = parcel.reclasser_flux(province=True if axe_change and axe_est_province(parcel.axis) else None)
+        if note:
+            notes.append(note)
 
         parcel.update_contact_info(
             recipient_phone=validated_phone,
@@ -1026,11 +1068,13 @@ class ParcelUseCases:
                 parcel.axis = nouvel_axe
                 parcel.is_manual_axis = True
                 # Cohérence du flux avec l'axe (même règle que Parcel.override_axis)
-                is_prov = "PROV" in nouvel_axe.value.upper()
-                if is_prov:
-                    parcel.flux_type = FluxType.PROVINCE
-                elif parcel.flux_type == FluxType.PROVINCE:
-                    parcel.flux_type = FluxType.COD if parcel.merchandise_amount.amount > 0 else FluxType.SIMPLE
+                note = parcel.reclasser_flux(province=axe_est_province(nouvel_axe))
+                if note:
+                    notes.append(note)
+        # Marchandise modifiée : le flux suit (COD ⇄ SIMPLE). Sans effet si rien n'a changé.
+        note = parcel.reclasser_flux()
+        if note:
+            notes.append(note)
 
         if not notes:
             return self._to_response_dto(parcel, include_history=True)
