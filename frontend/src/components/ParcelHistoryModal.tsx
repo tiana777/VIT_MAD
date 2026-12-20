@@ -21,11 +21,48 @@ import {
 } from "lucide-react";
 import { Parcel, ParcelHistoryItem } from "../types";
 import { fetchParcelHistory } from "../lib/api";
+import { StatusBadge } from "./StatusBadge";
 
 interface ParcelHistoryModalProps {
   parcel: Parcel | null;
   isOpen: boolean;
   onClose: () => void;
+}
+
+interface Modification {
+  champ: string;
+  avant: string;
+  apres: string;
+}
+
+/**
+ * Découpe le détail d'un événement en lignes « Champ : avant ➔ après » (les fragments sont séparés par « • »
+ * ou un retour à la ligne). Ce qui ne suit pas ce format reste affiché tel quel.
+ */
+function analyserModifications(brut?: string | null): { modifications: Modification[]; texte: string } {
+  const modifications: Modification[] = [];
+  const autres: string[] = [];
+  for (const fragment of (brut || "").split(/\s*•\s*|\n+/).map((f) => f.trim()).filter(Boolean)) {
+    const fleche = fragment.search(/➔|→/);
+    if (fleche < 0) {
+      autres.push(fragment);
+      continue;
+    }
+    const gauche = fragment.slice(0, fleche).trim();
+    const apres = fragment.slice(fleche + 1).trim();
+    const coupure = gauche.lastIndexOf(" : ");
+    if (coupure < 0) {
+      autres.push(fragment);
+      continue;
+    }
+    modifications.push({
+      champ: gauche.slice(0, coupure).trim(),
+      avant: gauche.slice(coupure + 3).trim(),
+      apres,
+    });
+  }
+  const texte = autres.join(" • ");
+  return { modifications, texte: texte === "Action effectuée sur le flux" ? "" : texte };
 }
 
 export function ParcelHistoryModal({ parcel, isOpen, onClose }: ParcelHistoryModalProps) {
@@ -256,55 +293,83 @@ export function ParcelHistoryModal({ parcel, isOpen, onClose }: ParcelHistoryMod
           )}
 
           {!isLoading && !error && historyItems.length > 0 && (
-            <div className="flex items-center gap-3 overflow-x-auto py-6 px-3">
+            <ol className="relative ml-3 border-l-2 border-slate-200 space-y-5" data-cy="parcel-history-timeline">
               {historyItems.map((item, idx) => {
                 const actionBadge = getActionBadge(item.action);
                 const roleBadge = getRoleBadge(item.agent_role);
+                const agent = item.agent_nom || "Agent Quai";
+                const [jour, heure] = (item.horodatage || "").split(" ");
+                const { modifications, texte } = analyserModifications(item.details || item.motif);
+                const changeDeStatut = Boolean(item.statut_nouveau) && item.statut_precedent !== item.statut_nouveau;
 
                 return (
-                  <React.Fragment key={item.id || idx}>
-                    {idx > 0 && (
-                      <div className="flex flex-col items-center justify-center text-slate-400 font-black text-xl px-2 shrink-0">
-                        <span>➔</span>
-                      </div>
-                    )}
-                    <div className="min-w-[240px] max-w-[280px] bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-blue-300 transition space-y-2.5 shrink-0 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${actionBadge.bg}`}>
-                            {actionBadge.icon}
-                            {actionBadge.label}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {item.horodatage}
-                          </span>
-                        </div>
-
-                        {item.statut_nouveau && (
-                          <div className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                            Statut : {item.statut_nouveau}
-                          </div>
-                        )}
-
-                        <div className="text-xs text-slate-700 leading-relaxed bg-slate-50 p-2 rounded-lg border border-slate-100">
-                          {item.details || item.motif || "Action enregistrée."}
-                        </div>
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-slate-800 flex items-center gap-1 truncate" title={item.agent_nom || "Agent Quai"}>
-                          <User className="w-3 h-3 text-slate-500 shrink-0" />
-                          {item.agent_nom || "Agent Quai"}
+                  <li key={item.id || idx} className="relative pl-7" data-cy={`history-event-${item.id || idx}`}>
+                    <span className="absolute -left-[13px] top-3 flex h-6 w-6 items-center justify-center rounded-full bg-white border-2 border-slate-300 ring-4 ring-white">
+                      {actionBadge.icon}
+                    </span>
+                    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden hover:border-blue-300 transition">
+                      {/* Quoi et quand */}
+                      <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-100">
+                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold border ${actionBadge.bg}`}>
+                          {actionBadge.icon}
+                          {actionBadge.label}
                         </span>
-                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border shrink-0 ${roleBadge.bg}`}>
+                        <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                          {jour} <span className="text-slate-400">·</span> {heure}
+                        </span>
+                      </div>
+
+                      {/* Modification : avant ➔ après */}
+                      {(changeDeStatut || modifications.length > 0 || texte) && (
+                        <div className="px-4 py-3 space-y-2">
+                          {changeDeStatut && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 w-24 shrink-0">Statut</span>
+                              {item.statut_precedent ? (
+                                <StatusBadge status={item.statut_precedent} size="xs" className="opacity-70" />
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic">Création</span>
+                              )}
+                              <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                              <StatusBadge status={item.statut_nouveau as string} size="xs" />
+                            </div>
+                          )}
+                          {modifications.map((m, i) => (
+                            <div key={i} className="flex flex-wrap items-center gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 w-24 shrink-0">{m.champ}</span>
+                              <span className="px-2 py-0.5 rounded-md text-xs bg-rose-50 text-rose-700 border border-rose-100 line-through decoration-rose-300 break-words max-w-full">
+                                {m.avant || "—"}
+                              </span>
+                              <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 break-words max-w-full">
+                                {m.apres || "—"}
+                              </span>
+                            </div>
+                          ))}
+                          {texte && (
+                            <p className="text-xs text-slate-600 leading-relaxed border-l-2 border-slate-200 pl-3">{texte}</p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Qui */}
+                      <div className="flex items-center justify-between gap-2 px-4 py-2 border-t border-slate-100 bg-slate-50/60">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white">
+                            {agent.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
+                          </span>
+                          <span className="text-[10px] uppercase tracking-wide text-slate-400 shrink-0">Par</span>
+                          <span className="text-xs font-bold text-slate-900 truncate" title={agent}>{agent}</span>
+                        </div>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${roleBadge.bg}`}>
                           {roleBadge.label}
                         </span>
                       </div>
                     </div>
-                  </React.Fragment>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           )}
         </div>
 
