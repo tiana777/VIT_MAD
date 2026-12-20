@@ -2,6 +2,9 @@
 
 import { MemoButton, MemoText, PointageMemoModal } from "@/components/PointageMemo";
 import React, { useState, useEffect, useMemo } from "react";
+import { ChevronDown as ChevronBas, ChevronRight as ChevronDroite } from "lucide-react";
+import { styleLigneStatut } from "@/lib/statusTint";
+import { ParcelDetailPanel } from "@/components/ParcelDetailPanel";
 import { gareFiltersFromZones, gareAxisOptions, ZoneGare } from "@/lib/gares";
 import Link from "next/link";
 import {
@@ -104,6 +107,8 @@ export default function DispatchPage() {
   const [selectedAgentFilter, setSelectedAgentFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedParcelIds, setSelectedParcelIds] = useState<number[]>([]);
+  // Colis dont la ligne est dépliée (détail + bande de statut), dans les tableaux de cette page
+  const [lignesOuvertes, setLignesOuvertes] = useState<number[]>([]);
   const [memoParcel, setMemoParcel] = useState<any | null>(null);
   const [assignedCourierId, setAssignedCourierId] = useState<number | "">("");
   const [courierCapacityInput, setCourierCapacityInput] = useState<number>(30);
@@ -1122,6 +1127,7 @@ export default function DispatchPage() {
               <table className="w-full text-left text-xs" data-cy="stock-parcels-table">
                 <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200 text-[11px] sticky top-0 z-10">
                   <tr>
+                    <th className="w-8 py-2.5 px-1"></th>
                     <th className="py-2.5 px-3 w-10 text-center">
                       <input
                         type="checkbox"
@@ -1149,7 +1155,7 @@ export default function DispatchPage() {
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {paginatedParcels.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-12 text-center text-slate-400">
+                      <td colSpan={11} className="py-12 text-center text-slate-400">
                         <Package className="w-8 h-8 mx-auto text-slate-300 mb-2" />
                         <p className="font-semibold text-xs text-slate-600">Aucun colis en attente de dispatch</p>
                         <p className="text-[11px] text-slate-400 mt-0.5">
@@ -1161,14 +1167,26 @@ export default function DispatchPage() {
                     paginatedParcels.map((p, index) => {
                       const isSelected = selectedParcelIds.includes(p.id);
                       return (
+                        <React.Fragment key={p.id}>
                         <tr
-                          key={p.id}
                           onClick={() => handleToggleSelectParcel(p.id)}
                           data-cy={`parcel-row-${p.id}`}
+                          style={styleLigneStatut(p.status, isSelected ? "#dbeafe" : undefined)}
                           className={`transition-colors ${!assignedCourierId ? "bg-slate-100/80 opacity-50 cursor-not-allowed" : "hover:bg-blue-50/40 cursor-pointer"} ${
                             isSelected ? "bg-blue-50/70" : ""
                           } ${index % 2 === 1 && !isSelected && assignedCourierId ? "row-alt" : ""}`}
                         >
+                          <td className="py-2.5 px-1 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => setLignesOuvertes((prev) => (prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id]))}
+                              title="Afficher / masquer le détail du colis"
+                              data-cy={`parcel-fold-${p.id}`}
+                              className="p-1 rounded hover:bg-slate-200/70 text-slate-500 cursor-pointer"
+                            >
+                              {lignesOuvertes.includes(p.id) ? <ChevronBas className="w-4 h-4" /> : <ChevronDroite className="w-4 h-4" />}
+                            </button>
+                          </td>
                           <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
@@ -1331,6 +1349,14 @@ export default function DispatchPage() {
                             </div>
                           </td>
                         </tr>
+                        {lignesOuvertes.includes(p.id) && (
+                          <tr data-cy={`parcel-detail-${p.id}`} style={styleLigneStatut(p.status)} className="border-b border-slate-300">
+                            <td colSpan={11} className="p-0">
+                              <ParcelDetailPanel parcel={p} />
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       );
                     })
                   )}
@@ -1648,6 +1674,7 @@ export default function DispatchPage() {
                   <table className="w-full text-left text-xs" data-cy="roadmap-parcels-table">
                     <thead className="bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                       <tr>
+                        <th className="w-8 py-2.5 px-1"></th>
                         <th className="py-2.5 px-3 w-12 text-center">N°</th>
                         <th className="py-2.5 px-3">BDR</th>
                         <th className="py-2.5 px-3">Destinataire & Tél</th>
@@ -1662,7 +1689,19 @@ export default function DispatchPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium">
                       {selectedTour.parcels?.map((p, index) => (
-                        <tr key={p.id} className="hover:bg-blue-50/30 transition-colors border-b border-slate-100">
+                        <React.Fragment key={p.id}>
+                        <tr style={styleLigneStatut(p.status)} className="hover:brightness-95 transition border-b border-slate-100">
+                          <td className="py-2.5 px-1 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => setLignesOuvertes((prev) => (prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id]))}
+                              title="Afficher / masquer le détail du colis"
+                              data-cy={`parcel-fold-${p.id}`}
+                              className="p-1 rounded hover:bg-slate-200/70 text-slate-500 cursor-pointer"
+                            >
+                              {lignesOuvertes.includes(p.id) ? <ChevronBas className="w-4 h-4" /> : <ChevronDroite className="w-4 h-4" />}
+                            </button>
+                          </td>
                           <td className="py-2.5 px-3 text-center font-semibold text-slate-400">
                             {index + 1}
                           </td>
@@ -1779,6 +1818,14 @@ export default function DispatchPage() {
                             </div>
                           </td>
                         </tr>
+                        {lignesOuvertes.includes(p.id) && (
+                          <tr data-cy={`parcel-detail-${p.id}`} style={styleLigneStatut(p.status)} className="border-b border-slate-300">
+                            <td colSpan={11} className="p-0">
+                              <ParcelDetailPanel parcel={p} />
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>

@@ -2,6 +2,9 @@
 
 import { MemoButton, MemoText, PointageMemoModal } from "@/components/PointageMemo";
 import React, { useState, useEffect } from "react";
+import { ChevronDown as ChevronBas, ChevronRight as ChevronDroite } from "lucide-react";
+import { styleLigneStatut } from "@/lib/statusTint";
+import { ParcelDetailPanel } from "@/components/ParcelDetailPanel";
 import { gareFiltersFromZones, gareAxisOptions, GareFilter, ZoneGare } from "@/lib/gares";
 import { gareDuColis } from "@/lib/provinceGares";
 import Link from "next/link";
@@ -79,6 +82,7 @@ export default function DispatchProvincePage() {
   const [selectedGare, setSelectedGare] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedParcelIds, setSelectedParcelIds] = useState<number[]>([]);
+  const [lignesOuvertes, setLignesOuvertes] = useState<number[]>([]);
   const [memoParcel, setMemoParcel] = useState<any | null>(null);
   const [assignedCourierId, setAssignedCourierId] = useState<number | "">("");
   const [courierCapacityInput, setCourierCapacityInput] = useState<number>(30);
@@ -955,6 +959,7 @@ export default function DispatchProvincePage() {
               <table className="w-full text-left text-xs" data-cy="stock-parcels-table">
                 <thead className="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider font-semibold border-b border-slate-200 sticky top-0 z-10">
                   <tr>
+                    <th className="w-8 py-2.5 px-1"></th>
                     <th className="py-2.5 px-3 w-10 text-center">
                       <input
                         type="checkbox"
@@ -981,7 +986,7 @@ export default function DispatchProvincePage() {
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {paginatedParcels.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-slate-400">
+                      <td colSpan={10} className="py-12 text-center text-slate-400">
                         <Package className="w-8 h-8 mx-auto text-slate-300 mb-2" />
                         <p className="font-semibold text-xs text-slate-600">Aucun colis Province en dépôt pour ces filtres.</p>
                       </td>
@@ -990,14 +995,26 @@ export default function DispatchProvincePage() {
                     paginatedParcels.map((p) => {
                       const isSelected = selectedParcelIds.includes(p.id);
                       return (
+                        <React.Fragment key={p.id}>
                         <tr
-                          key={p.id}
                           onClick={() => handleToggleSelectParcel(p.id)}
                           data-cy={`parcel-row-${p.id}`}
+                          style={styleLigneStatut(p.status, isSelected ? "#f3e8ff" : undefined)}
                           className={`transition-colors ${!assignedCourierId ? "bg-slate-100/80 opacity-50 cursor-not-allowed" : "hover:bg-purple-50/40 cursor-pointer"} ${
                             isSelected ? "bg-purple-50/70" : ""
                           }`}
                         >
+                          <td className="py-2.5 px-1 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => setLignesOuvertes((prev) => (prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id]))}
+                              title="Afficher / masquer le détail du colis"
+                              data-cy={`parcel-fold-${p.id}`}
+                              className="p-1 rounded hover:bg-slate-200/70 text-slate-500 cursor-pointer"
+                            >
+                              {lignesOuvertes.includes(p.id) ? <ChevronBas className="w-4 h-4" /> : <ChevronDroite className="w-4 h-4" />}
+                            </button>
+                          </td>
                           <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
                             <input
                               type="checkbox"
@@ -1107,6 +1124,14 @@ export default function DispatchProvincePage() {
                             </div>
                           </td>
                         </tr>
+                        {lignesOuvertes.includes(p.id) && (
+                          <tr data-cy={`parcel-detail-${p.id}`} style={styleLigneStatut(p.status)} className="border-b border-slate-300">
+                            <td colSpan={10} className="p-0">
+                              <ParcelDetailPanel parcel={p} />
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       );
                     })
                   )}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { styleLigneStatut } from "@/lib/statusTint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
@@ -1751,6 +1752,7 @@ return (
                               : "hover:bg-slate-50/80"
                             }`}
                           data-cy={`cash-parcel-row-${parcel.id}`}
+                          style={isClosed ? undefined : styleLigneStatut(parcel.status, isSelected ? "#d1fae5" : undefined)}
                         >
                           {/* Checkbox */}
                           <td className="py-2.5 px-3 text-center">
@@ -2089,7 +2091,7 @@ return (
                           </thead>
                           <tbody className="divide-y divide-blue-100">
                             {tourFinancials.siegeParcels.map((sp) => (
-                              <tr key={sp.id} className="hover:bg-blue-50/50">
+                              <tr key={sp.id} style={styleLigneStatut(sp.status)} className="hover:brightness-95">
                                 <td className="p-2.5 font-mono font-bold text-blue-900 whitespace-nowrap">
                                   BDR-{sp.tracking_number}
                                 </td>
@@ -3148,9 +3150,10 @@ return (
                               return (
                                 <tr
                                   key={p.id}
+                                  style={isTourClosed ? undefined : styleLigneStatut(p.status)}
                                   className={`transition ${isTourClosed
                                     ? "bg-slate-50/70 text-slate-500 opacity-75 hover:bg-slate-100/60"
-                                    : "hover:bg-slate-50"
+                                    : "hover:brightness-95"
                                     }`}
                                 >
                                   <td className="p-3 font-mono font-bold whitespace-nowrap text-slate-900">
@@ -3501,7 +3504,7 @@ return (
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-sm">
                             {filteredSiegeParcels.map((sp) => (
-                              <tr key={sp.id} className="hover:bg-slate-50/80 transition">
+                              <tr key={sp.id} style={styleLigneStatut(sp.status)} className="hover:brightness-95 transition">
                                 <td className="py-2.5 px-3">
                                   <div className="flex items-center gap-2 flex-wrap mb-1">
                                     <span className="font-mono font-bold text-xs text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
