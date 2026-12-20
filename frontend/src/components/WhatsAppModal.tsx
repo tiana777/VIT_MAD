@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { MessageSquare, Copy, Check, ExternalLink, X } from "lucide-react";
 import { Tour } from "@/types";
 import { useCompany } from "@/context/CompanyContext";
+import { copierTexte } from "@/lib/clipboard";
 import { fraisPayesParClient, montantARecouvrer, totalARecouvrer } from "@/lib/tourTotals";
 
 interface WhatsAppModalProps {
@@ -64,12 +65,11 @@ export const WhatsAppModal: React.FC<WhatsAppModalProps> = ({ tour, onClose }) =
   const messageText = generateWhatsAppText();
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(messageText);
+    if (await copierTexte(messageText)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
-    } catch (e) {
-      console.error("Clipboard error", e);
+    } else {
+      console.error("Copie impossible : sélectionnez le texte et copiez-le manuellement.");
     }
   };
 
