@@ -2204,7 +2204,20 @@ L'encaissement reste à faire colis par colis.`)) return;
         ) : (
           <div className="space-y-3">
             <style>{`.pc-card{--bg-page:#f3f5f9;--bg-card:#ffffff;--bg-subtle:#f8fafc;--border:#e5e7eb;--text-main:#111827;--text-muted:#6b7280;--warning-bg:#fef3c7;--warning-text:#92400e;background:var(--bg-card);border:2px solid #111827;border-radius:10px;box-shadow:0 2px 8px rgba(15,23,42,.10);overflow:hidden;font-size:13px;line-height:1.35;color:var(--text-main)}
-.pc-card.pc-card-alt{background:#e2e8f0 !important;border-color:#111827 !important;box-shadow:0 -4px 8px -2px rgba(15,23,42,.22),0 4px 8px -2px rgba(15,23,42,.22)}
+.pc-card{background:var(--tint,#ffffff);border-left:10px solid var(--accent,#111827)}
+.pc-card .pc-header,.pc-card .pc-footer{background:var(--tint-fort,#fcfcfd)}
+.pc-card[data-status="EN_DEPOT"]{--tint:#fffbeb;--tint-fort:#fef3c7;--accent:#f59e0b}
+.pc-card[data-status="ASSIGNE"]{--tint:#eef2ff;--tint-fort:#e0e7ff;--accent:#6366f1}
+.pc-card[data-status="EN_COURS"]{--tint:#f0f9ff;--tint-fort:#e0f2fe;--accent:#0ea5e9}
+.pc-card[data-status="SOUS_TRAITE"]{--tint:#faf5ff;--tint-fort:#f3e8ff;--accent:#a855f7}
+.pc-card[data-status="LIVRE"]{--tint:#ecfeff;--tint-fort:#cffafe;--accent:#06b6d4}
+.pc-card[data-status="ENCAISSE"]{--tint:#f0fdfa;--tint-fort:#ccfbf1;--accent:#14b8a6}
+.pc-card[data-status="LIVRE_ENCAISSE"]{--tint:#ecfdf5;--tint-fort:#d1fae5;--accent:#10b981}
+.pc-card[data-status="CLOTURE_CAISSE"]{--tint:#d1fae5;--tint-fort:#a7f3d0;--accent:#047857}
+.pc-card[data-status="REPORTE"]{--tint:#fff7ed;--tint-fort:#ffedd5;--accent:#f97316}
+.pc-card[data-status="ANNULE_RETOUR"]{--tint:#fff1f2;--tint-fort:#ffe4e6;--accent:#f43f5e}
+.pc-card[data-status="ANNULE"],.pc-card[data-status="RETOUR_EXPEDITEUR"]{--tint:#f4f4f5;--tint-fort:#e4e4e7;--accent:#71717a}
+.pc-card[data-status="RETOUR_BOUTIQUE"]{--tint:#f1f5f9;--tint-fort:#e2e8f0;--accent:#64748b}
 .pc-small,.pc-small *{font-size:10px!important;line-height:1.25!important}
 .pc-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);background:#fcfcfd}
 .pc-header-left,.pc-header-right{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
@@ -2259,7 +2272,8 @@ L'encaissement reste à faire colis par colis.`)) return;
                 <div
                   key={parcel.id}
                   data-cy={`parcel-row-${parcel.id}`}
-                  className={index % 2 === 1 ? "pc-card pc-card-alt" : "pc-card"}
+                  data-status={parcel.status}
+                  className="pc-card"
                 >
                   {/* Top Tier: Identifiers, Status Badges and Montant COD */}
                   <div className="pc-header">
