@@ -353,6 +353,10 @@ def main() -> None:
                         help="Ne pas proposer de restaurer une sauvegarde")
     args = parser.parse_args()
 
+    # Journaux des services Windows (backend.log, frontend.log) : le dossier n'est pas versionné,
+    # il doit exister avant que NSSM ne démarre les services.
+    (ROOT / "logs").mkdir(exist_ok=True)
+
     print("=" * 72)
     print("  TMS EXPRESS — INSTALLATION PROPRE (PRODUCTION)")
     print("=" * 72)
