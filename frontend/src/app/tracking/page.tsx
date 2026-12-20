@@ -29,7 +29,12 @@ import {
   Lock,
   StickyNote,
   Archive,
+  Coins,
+  LayoutGrid,
+  Rows3,
 } from "lucide-react";
+import { TrackingParcelTable } from "../../components/TrackingParcelTable";
+import { BulkEncaissementModal } from "../../components/BulkEncaissementModal";
 import { ParcelHistoryModal } from "../../components/ParcelHistoryModal";
 import { ParcelStatusStepper } from "../../components/ParcelStatusStepper";
 import {
@@ -77,6 +82,7 @@ import {
 } from "../../lib/phone";
 import { getTodayDateString, getTomorrowDateString } from "../../lib/date";
 import { useDateTravail } from "@/context/DateTravailContext";
+import { copierTexte } from "@/lib/clipboard";
 
 import { usePermissions } from "@/context/PermissionsContext";
 interface Courier {
@@ -324,6 +330,16 @@ export default function TrackingPage() {
 
   // Bulk selection and delete states for tracking page
   const [selectedTrackingParcelIds, setSelectedTrackingParcelIds] = useState<number[]>([]);
+  // Présentation de la liste : cartes détaillées ou tableau dont chaque ligne se déplie (choix mémorisé par poste)
+  const [vueListe, setVueListe] = useState<"CARTES" | "TABLEAU">("CARTES");
+  const [bulkEncaissementOuvert, setBulkEncaissementOuvert] = useState(false);
+  useEffect(() => {
+    if (localStorage.getItem("tms_suivi_vue") === "TABLEAU") setVueListe("TABLEAU");
+  }, []);
+  const choisirVue = (v: "CARTES" | "TABLEAU") => {
+    setVueListe(v);
+    localStorage.setItem("tms_suivi_vue", v);
+  };
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
     isOpen: boolean;
     parcel?: Parcel;
@@ -1392,6 +1408,13 @@ export default function TrackingPage() {
   const bulkDeliverable = parcels.filter(
     (p) => selectedTrackingParcelIds.includes(p.id) && (p.status === "ASSIGNE" || p.status === "EN_COURS") && !p.en_attente
   );
+  // Encaissement groupé : colis sélectionnés encaissables d'un coup (l'encaissement réparti avec
+  // l'expéditeur demande un choix de répartition par colis : il reste à faire un par un).
+  const STATUTS_ENCAISSABLES = ["ASSIGNE", "EN_COURS", "LIVRE", "SOUS_TRAITE"];
+  const bulkEncaissableTous = parcels.filter(
+    (p) => selectedTrackingParcelIds.includes(p.id) && STATUTS_ENCAISSABLES.includes(p.status) && !p.en_attente
+  );
+  const bulkEncaissable = bulkEncaissableTous.filter((p) => p.encaissement_lieu !== "DIRECT_VENDEUR");
   const runBulkPointage = async () => {
     const list = bulkDeliverable;
     if (list.length === 0) return;
@@ -2121,6 +2144,26 @@ L'encaissement reste à faire colis par colis.`)) return;
                 Livreur : {currentTour.courier_name}
               </span>
             )}
+            <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden ml-1" role="group" aria-label="Présentation de la liste">
+              {([
+                { id: "CARTES", label: "Cartes", Icone: LayoutGrid },
+                { id: "TABLEAU", label: "Tableau", Icone: Rows3 },
+              ] as const).map(({ id, label, Icone }) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-cy={`vue-${id.toLowerCase()}`}
+                  aria-pressed={vueListe === id}
+                  onClick={() => choisirVue(id)}
+                  className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1 cursor-pointer transition ${
+                    vueListe === id ? "bg-slate-800 text-white" : "bg-white text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icone className="w-3.5 h-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
             {filteredParcels.length > 0 && (
               <button
                 type="button"
@@ -2141,6 +2184,19 @@ L'encaissement reste à faire colis par colis.`)) return;
                 <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
                   {selectedTrackingParcelIds.length} sélectionné(s)
                 </span>
+                {peut("colis.statut") && bulkEncaissable.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => setBulkEncaissementOuvert(true)}
+                    data-cy="btn-bulk-encaisser"
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    title="Encaisser en une fois tous les colis sélectionnés"
+                  >
+                    <Coins className="w-3.5 h-3.5" />
+                    <span>Encaisser ({bulkEncaissable.length})</span>
+                  </button>
+                )}
                 {bulkDeliverable.length > 0 && (
                   <button
                     type="button"
@@ -2255,7 +2311,20 @@ L'encaissement reste à faire colis par colis.`)) return;
 .pc-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 @media (max-width:1024px){.pc-body{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:640px){.pc-body{grid-template-columns:1fr}}`}</style>
-            {filteredParcels.map((parcel, index) => {
+            {vueListe === "TABLEAU" && (
+              <TrackingParcelTable
+                parcels={filteredParcels}
+                selectedIds={selectedTrackingParcelIds}
+                onToggle={toggleSelectParcel}
+                onToggleAll={handleSelectAllFiltered}
+                peutPointer={peut("colis.statut")}
+                disabled={isSubmitting}
+                onMarkDelivered={(p) => openModal("MARK_DELIVERED", p)}
+                onEncaisser={(p) => openModal("DELIVER", p)}
+                onHistory={(p) => setHistoryModalParcel(p)}
+              />
+            )}
+            {(vueListe === "TABLEAU" ? [] : filteredParcels).map((parcel, index) => {
               const isActionable = ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE"].includes(parcel.status);
               // Boutons alignés sur la FSM backend (parcel_fsm.py) :
               //  - EN_DEPOT : seulement réassigner ou envoyer en gare
@@ -3311,12 +3380,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                 type="button"
                 data-cy="btn-recap-copier"
                 onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(buildRecap(recapSender));
-                    setRecapCopied(true);
-                  } catch {
-                    setRecapCopied(false);
-                  }
+                  setRecapCopied(await copierTexte(buildRecap(recapSender)));
                 }}
                 className="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white hover:bg-slate-50"
               >
@@ -5280,6 +5344,23 @@ L'encaissement reste à faire colis par colis.`)) return;
       )}
 
       {/* Audit & Traceability Modal */}
+      {bulkEncaissementOuvert && (
+        <BulkEncaissementModal
+          parcels={bulkEncaissable}
+          exclus={bulkEncaissableTous.length - bulkEncaissable.length}
+          onClose={() => setBulkEncaissementOuvert(false)}
+          onDone={async ({ ok, echecs }) => {
+            setBulkEncaissementOuvert(false);
+            setSelectedTrackingParcelIds((prev) => prev.filter((id) => !ok.includes(id)));
+            setFeedbackMessage({
+              type: echecs.length ? "error" : "success",
+              text: `${ok.length} colis encaissés.` + (echecs.length ? ` Échec : ${echecs.join(" ; ")}` : ""),
+            });
+            await loadData();
+          }}
+        />
+      )}
+
       <ParcelHistoryModal
         parcel={historyModalParcel}
         isOpen={Boolean(historyModalParcel)}
