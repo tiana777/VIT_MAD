@@ -1,6 +1,8 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect, useMemo } from "react";
+import { Paginated } from "@/components/Paginated";
 import { styleLigneStatut } from "@/lib/statusTint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -1708,7 +1710,8 @@ return (
             /* VUE 2 : TABLEAU COMPACT AVEC COLONNES CONDENSÉES */
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-w-0 max-w-full">
               <div className="overflow-x-auto w-full max-w-full">
-                <table className="w-full text-left border-collapse" data-cy="cash-parcels-table">
+                <ColumnChooser storageKey="cash-1"><Paginated items={filteredParcels}>{(lignes) => (
+<table className="w-full text-left border-collapse" data-cy="cash-parcels-table">
                   <thead>
                     <tr className="bg-slate-50 text-slate-500 text-[11px] uppercase font-bold tracking-wider border-b border-slate-200">
                       <th className="py-3 px-3 w-10 text-center">
@@ -1736,7 +1739,7 @@ return (
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {filteredParcels.map((parcel) => {
+                    {lignes.map((parcel) => {
                       const isSelectable =
                         ["ENCAISSE", "LIVRE_ENCAISSE", "LIVRE", "SOUS_TRAITE"].includes(parcel.status);
                       const isSelected = selectedParcelIds.includes(parcel.id);
@@ -1897,6 +1900,7 @@ return (
                     })}
                   </tbody>
                 </table>
+)}</Paginated></ColumnChooser>
               </div>
             </div>
           )}
@@ -2078,7 +2082,8 @@ return (
 
                       {/* Tableau historique détaillé des colis Siège de la tournée */}
                       <div className="bg-white rounded-xl border border-blue-200 overflow-hidden text-xs">
-                        <table className="w-full text-left">
+                        <ColumnChooser storageKey="cash-2"><Paginated items={tourFinancials.siegeParcels}>{(lignes) => (
+<table className="w-full text-left">
                           <thead className="bg-blue-100/60 text-blue-900 text-[10px] font-bold uppercase border-b border-blue-200">
                             <tr>
                               <th className="p-2.5">N° BDR</th>
@@ -2090,7 +2095,7 @@ return (
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-blue-100">
-                            {tourFinancials.siegeParcels.map((sp) => (
+                            {lignes.map((sp) => (
                               <tr key={sp.id} style={styleLigneStatut(sp.status)} className="hover:brightness-95">
                                 <td className="p-2.5 font-mono font-bold text-blue-900 whitespace-nowrap">
                                   BDR-{sp.tracking_number}
@@ -2124,6 +2129,7 @@ return (
                             ))}
                           </tbody>
                         </table>
+)}</Paginated></ColumnChooser>
                       </div>
                     </div>
                   )}
@@ -3106,12 +3112,22 @@ return (
                       (s, p) => s + getClientCollectedAmount(p),
                       0
                     );
+                    const sumParts = visibleParcels.reduce(
+                      (a, p) => {
+                        const r = getRecordedParcelCollections(p);
+                        return { courier: a.courier + r.courier, vendor: a.vendor + r.vendor, siege: a.siege + r.siege };
+                      },
+                      { courier: 0, vendor: 0, siege: 0 },
+                    );
+                    const sumRemis = visibleParcels.reduce((s, p) =>
+                      s + ((isTourClosed || p.status === "CLOTURE_CAISSE") && deliveredStatuses.includes(p.status) ? getCourierDueAmount(p) : 0), 0);
                     const sumDue = visibleParcels.reduce((s, p) =>
                       s + (deliveredStatuses.includes(p.status) ? getCourierDueAmount(p) : 0), 0);
 
                     return (
                       <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-2xs w-full max-w-full">
-                        <table className="min-w-[1120px] w-full text-left text-xs border-collapse">
+                        <ColumnChooser storageKey="cash-3"><Paginated items={visibleParcels}>{(lignes) => (
+<table className="min-w-[1120px] w-full text-left text-xs border-collapse">
                           <thead>
                             <tr className="bg-slate-50 text-slate-500 uppercase font-bold tracking-wider border-b border-slate-200">
                               <th className="py-2.5 px-3 whitespace-nowrap">N° BDR</th>
@@ -3130,15 +3146,15 @@ return (
                                 Total Colis
                               </th>
                               <th className="py-2.5 px-3 whitespace-nowrap text-right text-teal-800">
-                                Encaissé Client
+                                Perçu par
                               </th>
                               <th className="py-2.5 px-3 whitespace-nowrap text-right font-black">
-                                Dû Livreur
+                                Remis au quai
                               </th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {visibleParcels.map((p) => {
+                            {lignes.map((p) => {
                               const isDelivered = deliveredStatuses.includes(p.status);
                               const isSiege = p.encaissement_lieu === "SIEGE";
                               const isDirectVendor = p.encaissement_lieu === "DIRECT_VENDEUR";
@@ -3243,58 +3259,60 @@ return (
                                   <td className="p-3 text-right font-mono font-semibold tabular-nums whitespace-nowrap text-slate-900">
                                     {formatMGA(p.total_to_collect)}
                                   </td>
-                                  <td className="p-3 text-right font-mono tabular-nums whitespace-nowrap">
+                                  <td className="p-3 text-right whitespace-nowrap" data-cy={`recu-par-${p.id}`}>
                                     {(() => {
-                                      const collected = getClientCollectedAmount(p);
-                                      if (collected > 0) {
-                                        return (
-                                          <span className="font-bold text-teal-700">
-                                            {formatMGA(collected)}
-                                          </span>
+                                      const rec = getRecordedParcelCollections(p);
+                                      if (rec.total <= 0) {
+                                        return p.status === "LIVRE" ? (
+                                          <span className="text-[10px] font-semibold text-amber-600">Non confirmé</span>
+                                        ) : (
+                                          <span className="font-mono text-slate-400">0&nbsp;Ar</span>
                                         );
                                       }
-                                      if (p.status === "LIVRE") {
-                                        return (
-                                          <span className="text-[10px] font-semibold text-amber-600">
-                                            Non confirmé
-                                          </span>
-                                        );
-                                      }
-                                      return <span className="text-slate-400">0&nbsp;Ar</span>;
+                                      const parts = [
+                                        { cle: "livreur", icone: "🛵", nom: "Livreur", montant: rec.courier, classes: "text-emerald-700" },
+                                        { cle: "vendeur", icone: "🏪", nom: "Expéditeur", montant: rec.vendor, classes: "text-indigo-700" },
+                                        { cle: "siege", icone: "🏢", nom: "Quai", montant: rec.siege, classes: "text-blue-700" },
+                                      ].filter((x) => x.montant > 0);
+                                      return (
+                                        <div className="space-y-0.5">
+                                          {parts.map((x) => (
+                                            <div key={x.cle} className="flex items-center justify-end gap-2 text-[11px]">
+                                              <span className={`font-semibold ${x.classes}`}>{x.icone} {x.nom}</span>
+                                              <span className="font-mono font-bold tabular-nums text-slate-900">{formatMGA(x.montant)}</span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      );
                                     })()}
                                   </td>
-                                  <td className="p-3 text-right whitespace-nowrap">
-                                    {isSiege ? (
-                                      <div className="text-right">
-                                        <span className="font-bold block font-mono text-xs text-blue-700">
-                                          0&nbsp;Ar
-                                        </span>
-                                        <span className="text-[10px] text-slate-400">
-                                          (Exclu : Siège)
-                                        </span>
-                                      </div>
-                                    ) : !isDelivered ? (
+                                  <td className="p-3 text-right whitespace-nowrap" data-cy={`remis-quai-${p.id}`}>
+                                    {!isDelivered ? (
                                       <div className="text-right">
                                         <span className="font-mono text-xs text-slate-400 line-through block tabular-nums">
                                           {formatMGA(p.total_to_collect)}
                                         </span>
-                                        <span className="text-[10px] text-amber-600 font-medium">
-                                          (Non exigé)
-                                        </span>
+                                        <span className="text-[10px] text-amber-600 font-medium">(Non exigé)</span>
                                       </div>
                                     ) : courierDue <= 0 ? (
+                                      <span className="text-[10px] text-slate-400">
+                                        Rien à remettre
+                                        <span className="block">{isSiege ? "(encaissé au quai)" : "(encaissé par l'expéditeur)"}</span>
+                                      </span>
+                                    ) : isTourClosed || p.status === "CLOTURE_CAISSE" ? (
                                       <div className="text-right">
-                                        <span className="font-bold block font-mono text-xs text-indigo-700">
-                                          0&nbsp;Ar
+                                        <span className="px-2 py-0.5 rounded-md border bg-emerald-50 border-emerald-200 text-emerald-800 font-bold font-mono text-xs tabular-nums">
+                                          ✓ {formatMGA(courierDue)}
                                         </span>
-                                        <span className="text-[10px] text-slate-400">
-                                          (Exclu : expéditeur)
-                                        </span>
+                                        <span className="block text-[10px] text-emerald-700 mt-0.5">Remis et validé en caisse</span>
                                       </div>
                                     ) : (
-                                      <span className="px-2 py-0.5 rounded-md border bg-emerald-50 border-emerald-200 font-mono text-xs font-bold text-emerald-900 tabular-nums">
-                                        {formatMGA(courierDue)}
-                                      </span>
+                                      <div className="text-right">
+                                        <span className="px-2 py-0.5 rounded-md border bg-amber-50 border-amber-300 text-amber-800 font-bold font-mono text-xs tabular-nums">
+                                          {formatMGA(courierDue)}
+                                        </span>
+                                        <span className="block text-[10px] text-amber-700 mt-0.5">À remettre au quai</span>
+                                      </div>
                                     )}
                                   </td>
                                 </tr>
@@ -3309,15 +3327,19 @@ return (
                               <td className="p-3 text-right tabular-nums">{formatMGA(sumMerch)}</td>
                               <td className="p-3 text-right tabular-nums">{formatMGA(sumFee)}</td>
                               <td className="p-3 text-right tabular-nums">{formatMGA(sumTotal)}</td>
-                              <td className="p-3 text-right tabular-nums text-teal-800">
-                                {formatMGA(sumClientCollected)}
+                              <td className="p-3 text-right tabular-nums text-[11px]" data-cy="total-recu-par">
+                                <div className="text-emerald-700">🛵 Livreur {formatMGA(sumParts.courier)}</div>
+                                <div className="text-indigo-700">🏪 Expéditeur {formatMGA(sumParts.vendor)}</div>
+                                <div className="text-blue-700">🏢 Quai {formatMGA(sumParts.siege)}</div>
                               </td>
-                              <td className="p-3 text-right tabular-nums text-emerald-800 font-black">
-                                {formatMGA(sumDue)}
+                              <td className="p-3 text-right tabular-nums text-[11px]" data-cy="total-remis-quai">
+                                <div className="text-emerald-800">✓ Remis {formatMGA(sumRemis)}</div>
+                                <div className="text-amber-700 font-black">À remettre {formatMGA(Math.max(0, sumDue - sumRemis))}</div>
                               </td>
                             </tr>
                           </tfoot>
                         </table>
+)}</Paginated></ColumnChooser>
                       </div>
                     );
                   })()}
@@ -3492,7 +3514,8 @@ return (
                     /* VUE TABLEAU CONDENSÉ SIÈGE */
                     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden min-w-0 max-w-full">
                       <div className="overflow-x-auto w-full max-w-full">
-                        <table className="w-full text-left border-collapse" data-cy="siege-parcels-table">
+                        <ColumnChooser storageKey="cash-4"><Paginated items={filteredSiegeParcels}>{(lignes) => (
+<table className="w-full text-left border-collapse" data-cy="siege-parcels-table">
                           <thead>
                             <tr className="bg-slate-50 text-slate-500 text-[11px] uppercase font-bold tracking-wider border-b border-slate-200">
                               <th className="py-3 px-3 min-w-[240px]">Colis, Destinataire & Axe</th>
@@ -3503,7 +3526,7 @@ return (
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 text-sm">
-                            {filteredSiegeParcels.map((sp) => (
+                            {lignes.map((sp) => (
                               <tr key={sp.id} style={styleLigneStatut(sp.status)} className="hover:brightness-95 transition">
                                 <td className="py-2.5 px-3">
                                   <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -3575,6 +3598,7 @@ return (
                             ))}
                           </tbody>
                         </table>
+)}</Paginated></ColumnChooser>
                       </div>
                     </div>
       )}

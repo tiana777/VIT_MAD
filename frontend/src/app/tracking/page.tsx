@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   CheckCircle2,
@@ -34,6 +35,7 @@ import {
   Rows3,
 } from "lucide-react";
 import { TrackingParcelTable } from "../../components/TrackingParcelTable";
+import { ChauffeurBadge } from "../../components/ChauffeurProvince";
 import { BulkEncaissementModal } from "../../components/BulkEncaissementModal";
 import { ParcelHistoryModal } from "../../components/ParcelHistoryModal";
 import { ParcelStatusStepper } from "../../components/ParcelStatusStepper";
@@ -45,6 +47,8 @@ import {
   updateParcelStatus,
   updateParcelContact,
   adminEditParcel,
+  fetchDriverPhoto,
+  markDriverSent,
   fetchAxes,
   fetchMasterZones,
   fetchDetectionConfig,
@@ -142,6 +146,12 @@ interface Parcel {
   repartition_vendeur?: string | null;
   montant_encaisse_livreur?: number | null;
   montant_encaisse_vendeur?: number | null;
+  montant_marchandise_initial?: number | null;
+  montant_a_retourner?: number;
+  retour_marchandise_confirme?: boolean;
+  photo_chauffeur_prise?: boolean;
+  chauffeur_envoye_at?: string | null;
+  chauffeur_envoye_par?: string | null;
 }
 
 interface Tour {
@@ -270,6 +280,15 @@ export default function TrackingPage() {
         }
         const details = [p.incident_reason ? `Motif : ${p.incident_reason}` : null, p.note_pointage ? `Note : ${p.note_pointage}` : null].filter(Boolean);
         if (details.length) ligne += `\n     ↳ ${details.join(" | ")}`;
+        if (p.flux_type === "PROVINCE") {
+          // Colis province : la contrepartie de la livraison à la gare est les coordonnées du chauffeur
+          // (à envoyer avec le récap pour que l'expéditeur puisse suivre son colis).
+          const chauffeur = [
+            p.driver_contact ? `contact ${p.driver_contact}` : null,
+            p.vehicle_plate ? `plaque ${p.vehicle_plate}` : null,
+          ].filter(Boolean);
+          ligne += `\n     🚐 Chauffeur : ${chauffeur.length ? chauffeur.join(" • ") : "coordonnées non renseignées"}${p.photo_chauffeur_prise ? " • photo des coordonnées jointe" : ""}`;
+        }
         lignes.push(ligne);
       });
     const corps = lignes.length ? lignes.join("\n") : "Aucun colis livré, refusé ou reporté pour le moment.";
@@ -630,6 +649,20 @@ export default function TrackingPage() {
   }, [scopedParcels]);
 
   // Expéditeurs présents dans les colis du livreur / de la tournée sélectionnés
+  // Récap expéditeur : photos des coordonnées chauffeur des colis province cochés (chargées à la demande).
+  const [recapPhotos, setRecapPhotos] = useState<Record<number, string>>({});
+  const [recapChauffeurErreur, setRecapChauffeurErreur] = useState<string | null>(null);
+  useEffect(() => {
+    if (!recapOpen) return;
+    scopedParcels
+      .filter((p) => p.flux_type === "PROVINCE" && p.photo_chauffeur_prise && recapSelectedIds.includes(p.id) && !recapPhotos[p.id])
+      .forEach((p) => {
+        fetchDriverPhoto(p.id)
+          .then((img) => img && setRecapPhotos((prev) => ({ ...prev, [p.id]: img })))
+          .catch(() => undefined);
+      });
+  }, [recapOpen, recapSelectedIds, scopedParcels, recapPhotos]);
+
   const senderOptions = useMemo(
     () => Array.from(new Set(scopedParcels.map((p) => p.sender_name || "").filter(Boolean))).sort((a, b) => a.localeCompare(b)),
     [scopedParcels]
@@ -1198,7 +1231,7 @@ export default function TrackingPage() {
           if (partialMerchandiseAmount <= 0) {
             throw new Error("Veuillez saisir le montant réel de la marchandise achetée.");
           }
-          if (partialMerchandiseAmount > targetParcel.merchandise_amount) {
+          if (partialMerchandiseAmount > (targetParcel.montant_marchandise_initial ?? targetParcel.merchandise_amount)) {
             throw new Error("Le montant partiel ne peut pas dépasser le COD initial.");
           }
           const returnNote = partialReturnNotes.trim()
@@ -1212,6 +1245,7 @@ export default function TrackingPage() {
           await updateParcelContact(targetParcel.id, {
             merchandise_amount: partialMerchandiseAmount,
             observation: partialObservation,
+            vente_partielle: true,
           });
         }
 
@@ -2321,6 +2355,8 @@ L'encaissement reste à faire colis par colis.`)) return;
                 disabled={isSubmitting}
                 onMarkDelivered={(p) => openModal("MARK_DELIVERED", p)}
                 onEncaisser={(p) => openModal("DELIVER", p)}
+                peutAnnuler={peut("colis.annuler")}
+                onAnnuler={(p) => openModal("ANNULER", p)}
                 onHistory={(p) => setHistoryModalParcel(p)}
               />
             )}
@@ -2395,6 +2431,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               : parcel.flux_type === "PROVINCE" ? "📋 Frais à récupérer expéditeur" : "🛵 COD Livreur"}
                         </span>
                       )}
+                      <ChauffeurBadge parcel={parcel} />
                       {parcel.courier_id && (
                         <span
                           data-cy={`courier-badge-${parcel.id}`}
@@ -2673,14 +2710,14 @@ L'encaissement reste à faire colis par colis.`)) return;
 
                   {/* Mémo « pour mémoire » du pointage, en petit tableau */}
                   {parcel.note_pointage && (
-                    <table data-cy={`memo-pointage-${parcel.id}`} className="pc-note">
+                    <ColumnChooser storageKey="tracking-1"><table data-cy={`memo-pointage-${parcel.id}`} className="pc-note">
                       <tbody>
                         <tr>
                           <td className="w-24 bg-slate-50 px-2 py-1 font-bold text-slate-600 border-r border-slate-200">📝 Pour mémoire</td>
                           <td className="px-2 py-1 text-slate-800 break-words">{parcel.note_pointage}</td>
                         </tr>
                       </tbody>
-                    </table>
+                    </table></ColumnChooser>
                   )}
                   {/* Ergonomic Memo / Note Sticky Box if present */}
                   {parcel.observation && (
@@ -2867,7 +2904,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                               title="Commande annulée : le colis est remis au quai, son COD et ses frais ne sont plus comptés"
                             >
                               <Ban className="w-3.5 h-3.5 text-zinc-600" />
-                              Annuler
+                              Commande annulée
                             </button>) : null
                           )}
 
@@ -3043,7 +3080,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                           title="Commande annulée : le colis est remis au quai, son COD et ses frais ne sont plus comptés"
                         >
                           <Ban className="w-3.5 h-3.5 text-zinc-600" />
-                          Annuler
+                          Commande annulée
                         </button>) : null
                       )}
 
@@ -3299,7 +3336,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                 </button>
               </div>
               <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
-                <table className="w-full text-[11px] border-collapse" data-cy="recap-table">
+                <ColumnChooser storageKey="tracking-2"><table className="w-full text-[11px] border-collapse" data-cy="recap-table">
                   <thead className="sticky top-0 bg-slate-800 text-white">
                     <tr className="text-left">
                       <th className="px-2 py-1.5 w-6"></th>
@@ -3364,10 +3401,79 @@ L'encaissement reste à faire colis par colis.`)) return;
                       );
                     })}
                   </tbody>
-                </table>
+                </table></ColumnChooser>
               </div>
               <p className="text-[10px] text-slate-500">Texte envoyé (copie / WhatsApp) :</p>
             </div>
+            {(() => {
+              const province = scopedParcels.filter(
+                (p) => p.flux_type === "PROVINCE" && recapSelectedIds.includes(p.id) && (p.sender_name || "") === recapSender,
+              );
+              if (province.length === 0) return null;
+              const aEnvoyer = province.filter((p) => !p.chauffeur_envoye_at);
+              return (
+                <div
+                  data-cy="recap-chauffeurs"
+                  className={`rounded-lg border p-3 space-y-2 text-xs ${
+                    aEnvoyer.length ? "border-red-300 bg-red-50 text-red-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  }`}
+                >
+                  <p className="font-bold">
+                    Coordonnées des chauffeurs (colis province) —{" "}
+                    {aEnvoyer.length ? `⚠ ${aEnvoyer.length} pas encore envoyée(s) à l'expéditeur` : "✓ toutes envoyées"}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {province.map((p) => (
+                      <div key={p.id} className="rounded-lg border border-slate-200 bg-white p-2 space-y-1 text-slate-800 max-w-[220px]">
+                        <div className="font-mono font-bold">{p.tracking_number}</div>
+                        <div>{p.driver_contact || "—"} · {p.vehicle_plate || "—"}</div>
+                        {recapPhotos[p.id] ? (
+                          <>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={recapPhotos[p.id]} alt={`Coordonnées chauffeur ${p.tracking_number}`} className="max-h-28 rounded border border-slate-300" />
+                            <a
+                              href={recapPhotos[p.id]}
+                              download={`chauffeur-${p.tracking_number}.jpg`}
+                              className="block text-indigo-700 font-bold hover:underline"
+                            >
+                              ⬇ Télécharger la photo (à joindre dans WhatsApp)
+                            </a>
+                          </>
+                        ) : (
+                          <span className="block text-amber-700 font-semibold">
+                            {p.photo_chauffeur_prise ? "Chargement de la photo…" : "⚠ Pas de photo des coordonnées"}
+                          </span>
+                        )}
+                        {p.chauffeur_envoye_at && <span className="block text-emerald-700 font-semibold">✔ Envoyé le {p.chauffeur_envoye_at}</span>}
+                      </div>
+                    ))}
+                  </div>
+                  {aEnvoyer.length > 0 && (
+                    <button
+                      type="button"
+                      data-cy="btn-recap-chauffeurs-envoyes"
+                      onClick={async () => {
+                        setRecapChauffeurErreur(null);
+                        const erreurs: string[] = [];
+                        for (const p of aEnvoyer) {
+                          try {
+                            await markDriverSent(p.id);
+                          } catch (e) {
+                            erreurs.push(`${p.tracking_number} : ${e instanceof Error ? e.message : "échec"}`);
+                          }
+                        }
+                        if (erreurs.length) setRecapChauffeurErreur(erreurs.join(" | "));
+                        await loadData();
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700"
+                    >
+                      ✓ J&apos;ai envoyé le récap et les photos : marquer les coordonnées comme envoyées
+                    </button>
+                  )}
+                  {recapChauffeurErreur && <p className="text-red-700 font-semibold">{recapChauffeurErreur}</p>}
+                </div>
+              );
+            })()}
             <textarea
               data-cy="recap-text"
               readOnly
@@ -3668,6 +3774,12 @@ L'encaissement reste à faire colis par colis.`)) return;
                         = Total Perçu : {(partialMerchandiseAmount + (targetParcel.frais_prepayes_vendeur ? 0 : targetParcel.delivery_fee || 0)).toLocaleString("fr-FR")} Ar
                       </span>
                     </div>
+                    {partialMerchandiseAmount > 0 && partialMerchandiseAmount <= (targetParcel.montant_marchandise_initial ?? targetParcel.merchandise_amount) && (
+                      <p className="mt-1 text-[11px] font-bold text-amber-800">
+                        Marchandise non prise à retourner à l'expéditeur :{" "}
+                        {((targetParcel.montant_marchandise_initial ?? targetParcel.merchandise_amount) - partialMerchandiseAmount).toLocaleString("fr-FR")} Ar
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -4593,7 +4705,7 @@ L'encaissement reste à faire colis par colis.`)) return;
                 <Ban className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-black text-lg text-slate-800">Annuler le colis</h3>
+                <h3 className="font-black text-lg text-slate-800">Commande annulée par le client</h3>
                 <p className="text-xs text-slate-500">
                   Colis BDR-{targetParcel.tracking_number} • {targetParcel.recipient_name}
                 </p>
@@ -4609,6 +4721,26 @@ L'encaissement reste à faire colis par colis.`)) return;
               <label className="text-xs font-bold text-slate-700 block uppercase tracking-wider mb-1">
                 Motif de l&apos;annulation (obligatoire)
               </label>
+              <div className="flex flex-wrap gap-1.5 mb-2" data-cy="annul-motifs">
+                {[
+                  "Client a annulé la commande (appel du livreur)",
+                  "Commande annulée par l'expéditeur",
+                  "Doublon de commande",
+                ].map((motif) => (
+                  <button
+                    key={motif}
+                    type="button"
+                    onClick={() => setAnnulReason(motif)}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer ${
+                      annulReason === motif
+                        ? "bg-zinc-700 text-white border-zinc-700"
+                        : "bg-white text-zinc-700 border-zinc-300 hover:bg-zinc-100"
+                    }`}
+                  >
+                    {motif}
+                  </button>
+                ))}
+              </div>
               <textarea
                 data-cy="input-annul-reason"
                 value={annulReason}

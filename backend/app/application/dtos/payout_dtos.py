@@ -32,6 +32,9 @@ class PayoutParcelSummaryDTO(BaseModel):
     courier_fee_received: int = 0
     siege_merchandise_received: int = 0
     siege_fee_received: int = 0
+    # Vente partielle : marchandise non prise (Ar) à rendre à l'expéditeur — information, jamais comptée dans l'argent.
+    montant_a_retourner: int = 0
+    retour_marchandise_confirme: bool = False
 
 
 class PayoutResponseDTO(BaseModel):
@@ -56,6 +59,7 @@ class PayoutResponseDTO(BaseModel):
     colis: List[PayoutParcelSummaryDTO] = []
     total_marchandise_a_reverser: int = 0
     total_frais_a_recuperer: int = 0
+    total_marchandise_a_retourner: int = 0
 
 
 class PendingPayoutSummaryDTO(BaseModel):
@@ -73,3 +77,4 @@ class PendingPayoutSummaryDTO(BaseModel):
     eligible_parcels: List[PayoutParcelSummaryDTO] = []
     total_marchandise_a_reverser: int = 0
     total_frais_a_recuperer: int = 0
+    total_marchandise_a_retourner: int = 0

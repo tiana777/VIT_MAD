@@ -1,8 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Phone } from "lucide-react";
 import { ParcelStatusStepper } from "./ParcelStatusStepper";
+import { confirmReturnAmount } from "@/lib/api";
+import { ChauffeurSection } from "./ChauffeurProvince";
 
 /**
  * Champs du colis réellement lus par le tableau et l'encaissement groupé. Le Suivi manipule son propre type
@@ -36,13 +38,42 @@ export interface ColisSuivi {
   observation?: string | null;
   note_pointage?: string | null;
   incident_reason?: string | null;
+  /** Vente partielle : COD prévu avant la vente, montant (Ar) de marchandise non prise à rendre, retour confirmé. */
+  montant_marchandise_initial?: number | null;
+  montant_a_retourner?: number;
+  retour_marchandise_confirme?: boolean;
+  /** Colis province : coordonnées du chauffeur (contact, plaque, photo) et trace de leur envoi à l'expéditeur. */
+  driver_contact?: string | null;
+  vehicle_plate?: string | null;
+  photo_chauffeur_prise?: boolean;
+  chauffeur_envoye_at?: string | null;
+  chauffeur_envoye_par?: string | null;
 }
 
 const DEJA_ENCAISSES = ["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"];
 const ar = (n?: number | null) => `${(n || 0).toLocaleString("fr-FR")} Ar`;
 
 /** Contenu d'une ligne dépliée : bande de statut + destinataire, expédition, montants, observations. */
-export function ParcelDetailPanel({ parcel: p }: { parcel: ColisSuivi }) {
+export function ParcelDetailPanel({ parcel: p, onUpdated }: { parcel: ColisSuivi; onUpdated?: () => void }) {
+  const [retourConfirme, setRetourConfirme] = useState(Boolean(p.retour_marchandise_confirme));
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const aRetourner = Number(p.montant_a_retourner || 0);
+
+  const confirmerRetour = async () => {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      await confirmReturnAmount(p.id);
+      setRetourConfirme(true);
+      onUpdated?.();
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Confirmation impossible.");
+    } finally {
+      setEnCours(false);
+    }
+  };
+
   return (
     <>
         <ParcelStatusStepper
@@ -88,6 +119,37 @@ export function ParcelDetailPanel({ parcel: p }: { parcel: ColisSuivi }) {
               <p className="text-slate-600">Règlement : <strong>{p.payment_method}</strong>{p.encaissement_lieu ? ` · ${p.encaissement_lieu}` : ""}</p>
             )}
           </div>
+
+          {["SOUS_TRAITE", "LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status) && (
+            <ChauffeurSection parcel={p} onUpdated={onUpdated} />
+          )}
+
+          {aRetourner > 0 && (
+            <div
+              className={`md:col-span-3 rounded-lg border p-3 flex flex-wrap items-center justify-between gap-2 ${
+                retourConfirme ? "border-emerald-200 bg-emerald-50/80 text-emerald-900" : "border-orange-300 bg-orange-50/80 text-orange-900"
+              }`}
+              data-cy="retour-marchandise"
+            >
+              <p>
+                Vente partielle : <strong>{ar(p.merchandise_amount)}</strong> vendus sur{" "}
+                <strong>{ar(p.montant_marchandise_initial ?? p.merchandise_amount + aRetourner)}</strong> prévus —{" "}
+                <strong>{ar(aRetourner)}</strong> de marchandise non prise à retourner à l&apos;expéditeur
+                {retourConfirme ? " (retour confirmé ✔)" : " (retour en attente)"}
+              </p>
+              {!retourConfirme && (
+                <button
+                  type="button"
+                  onClick={confirmerRetour}
+                  disabled={enCours}
+                  className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold hover:bg-orange-700 disabled:opacity-50"
+                >
+                  {enCours ? "Confirmation…" : "Confirmer le retour"}
+                </button>
+              )}
+              {erreur && <p className="w-full text-red-700 font-semibold">{erreur}</p>}
+            </div>
+          )}
 
           {(p.observation || p.note_pointage || p.incident_reason) && (
             <div className="md:col-span-3 rounded-lg border border-amber-200 bg-amber-50/80 p-3 space-y-0.5 text-amber-900">

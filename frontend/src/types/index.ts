@@ -95,6 +95,14 @@ export interface Parcel {
   frais_prepayes_vendeur?: boolean;
   /** Frais gardés par la boutique : retenus sur son reversement. */
   frais_chez_vendeur?: boolean;
+  /** Vente partielle : COD prévu avant la vente, montant (Ar) de marchandise non prise à rendre, retour confirmé. */
+  montant_marchandise_initial?: number | null;
+  montant_a_retourner?: number;
+  retour_marchandise_confirme?: boolean;
+  /** Colis province : photo des coordonnées du chauffeur prise ? envoyée à l'expéditeur (quand, par qui) ? */
+  photo_chauffeur_prise?: boolean;
+  chauffeur_envoye_at?: string | null;
+  chauffeur_envoye_par?: string | null;
   note_pointage?: string | null;
   en_attente?: boolean;
   repartition_vendeur?: "COD_SEUL" | "FRAIS_SEUL" | "TOUT_VENDEUR" | string | null;
@@ -259,6 +267,9 @@ export interface PayoutParcelSummary {
   courier_fee_received?: number;
   siege_merchandise_received?: number;
   siege_fee_received?: number;
+  /** Vente partielle : marchandise non prise (Ar) à rendre à l'expéditeur — information, jamais comptée. */
+  montant_a_retourner?: number;
+  retour_marchandise_confirme?: boolean;
 }
 
 export interface Payout {
@@ -283,6 +294,7 @@ export interface Payout {
   colis: PayoutParcelSummary[];
   total_marchandise_a_reverser?: number;
   total_frais_a_recuperer?: number;
+  total_marchandise_a_retourner?: number;
 }
 
 export interface PendingPayoutSummary {
@@ -300,6 +312,7 @@ export interface PendingPayoutSummary {
   eligible_parcels: PayoutParcelSummary[];
   total_marchandise_a_reverser?: number;
   total_frais_a_recuperer?: number;
+  total_marchandise_a_retourner?: number;
 }
 
 export interface CompanySettings {

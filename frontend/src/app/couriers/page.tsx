@@ -223,11 +223,6 @@ export default function CouriersManagementPage() {
       );
       return;
     }
-    if (Number(createForm.max_parcels) > 30) {
-      showNotification("error", "Surcharge interdite : un livreur ne peut transporter que 30 colis au maximum.");
-      return;
-    }
-
     try {
       await createCourier({
         name: createForm.name.trim(),
@@ -275,11 +270,6 @@ export default function CouriersManagementPage() {
         "error",
         "Numéro invalide. Utilisez 10 chiffres avec un préfixe malgache valide (Telma 034/036/038, Orange 032/037, Airtel 033/035)."
       );
-      return;
-    }
-
-    if (Number(editForm.max_parcels) > 30) {
-      showNotification("error", "Surcharge interdite : un livreur ne peut transporter que 30 colis au maximum.");
       return;
     }
 
@@ -336,8 +326,8 @@ export default function CouriersManagementPage() {
     e.preventDefault();
     if (!selectedCourier) return;
 
-    if (targetCapacity > 30) {
-      showNotification("error", "Surcharge interdite : un livreur ne peut transporter que 30 colis au maximum.");
+    if (!(targetCapacity > 0)) {
+      showNotification("error", "La capacité doit être d'au moins 1 colis.");
       return;
     }
 
@@ -928,12 +918,11 @@ export default function CouriersManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Capacité Max (colis, max 30) *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Capacité Max (colis, illimitée) *</label>
                   <input
                     data-cy="input-courier-capacity"
                     type="number"
                     min="1"
-                    max="30"
                     required
                     value={createForm.max_parcels}
                     onChange={(e) =>
@@ -1065,12 +1054,11 @@ export default function CouriersManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Capacité Max (colis, max 30) *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Capacité Max (colis, illimitée) *</label>
                   <input
                     data-cy="input-edit-courier-capacity"
                     type="number"
                     min="1"
-                    max="30"
                     required
                     value={editForm.max_parcels}
                     onChange={(e) => setEditForm({ ...editForm, max_parcels: Number(e.target.value) })}
@@ -1220,17 +1208,16 @@ export default function CouriersManagementPage() {
             <form onSubmit={handleAdjustCapacitySubmit} className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Plafond Maximum de Colis pour la Tournée (Max 30) :
+                  Plafond Maximum de Colis pour la Tournée (illimité) :
                 </label>
                 <div className="flex items-center gap-3">
                   <input
                     data-cy="input-target-capacity"
-                    type="range"
-                    min="5"
-                    max="30"
+                    type="number"
+                    min="1"
                     value={targetCapacity}
                     onChange={(e) => setTargetCapacity(Number(e.target.value))}
-                    className="flex-1 accent-purple-600 cursor-pointer"
+                    className="flex-1 text-sm font-mono border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
                   <span
                     data-cy="target-capacity-display"
@@ -1242,7 +1229,7 @@ export default function CouriersManagementPage() {
               </div>
 
               <div className="grid grid-cols-4 gap-2 pt-1">
-                {[10, 15, 20, 30].map((preset) => (
+                {[10, 20, 30, 50].map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -1260,7 +1247,7 @@ export default function CouriersManagementPage() {
 
               <div className="p-3 bg-purple-50/60 rounded-xl border border-purple-100 text-[11px] text-purple-900 leading-relaxed">
                 💡 <strong>Gestion Opérationnelle Quotidienne :</strong> Permet au Superviseur d'augmenter le
-                plafond en période de pointe (jusqu'à 30 colis) ou de le réduire en cas de météo pluvieuse ou de
+                plafond en période de pointe (sans limite maximale) ou de le réduire en cas de météo pluvieuse ou de
                 véhicule de remplacement.
               </div>
 

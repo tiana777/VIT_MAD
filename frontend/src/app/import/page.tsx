@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
@@ -1650,7 +1651,7 @@ export default function ImportPage() {
             style={{ maxHeight: previewMaxHeight ?? undefined }}
             className="flex-1 min-w-0 overflow-auto max-h-[72vh] rounded-lg border border-slate-200"
           >
-            <table className="w-full text-left border-collapse text-xs">
+            <ColumnChooser storageKey="import-1"><table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 shadow-sm">
                 <tr className="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
                   <th className="py-2.5 px-3">#</th>
@@ -1885,7 +1886,7 @@ export default function ImportPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></ColumnChooser>
           </div>
           </div>
         </div>

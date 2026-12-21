@@ -27,16 +27,13 @@ class Courier:
             raise BusinessRuleViolationException("Le nom du coursier est obligatoire.")
         if not self.vehicle_type or not self.vehicle_type.strip():
             raise BusinessRuleViolationException("Le type de véhicule est obligatoire.")
+        # Capacité illimitée (décision du 21/12/2026) : plus de plafond de 30, seulement une valeur positive.
         if self.max_parcels <= 0:
             raise BusinessRuleViolationException("La capacité maximale de colis doit être strictement positive.")
-        if self.max_parcels > 30:
-            raise BusinessRuleViolationException("Surcharge interdite : un livreur ne peut transporter que 30 colis au maximum.")
 
     def set_max_parcels(self, limit: int) -> None:
         if limit <= 0:
             raise BusinessRuleViolationException("La capacité maximale de colis doit être strictement positive.")
-        if limit > 30:
-            raise BusinessRuleViolationException("Surcharge interdite : un livreur ne peut transporter que 30 colis au maximum.")
         self.max_parcels = limit
 
     def set_assigned_axis(self, axis: Optional[str]) -> None:

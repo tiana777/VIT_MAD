@@ -1,10 +1,13 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState } from "react";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CheckCircle2, Coins, History } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CheckCircle2, Coins, History } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { styleLigneStatut } from "@/lib/statusTint";
 import { ParcelDetailPanel } from "./ParcelDetailPanel";
+import { ChauffeurBadge, chauffeurConcerne } from "./ChauffeurProvince";
+import { Paginated } from "./Paginated";
 
 import type { ColisSuivi } from "./ParcelDetailPanel";
 export type { ColisSuivi };
@@ -19,8 +22,18 @@ interface TrackingParcelTableProps<T extends ColisSuivi> {
   disabled?: boolean;
   onMarkDelivered: (parcel: T) => void;
   onEncaisser: (parcel: T) => void;
+  /** Droit d'annuler une commande (client qui annule, colis remis au quai). */
+  peutAnnuler?: boolean;
+  onAnnuler?: (parcel: T) => void;
   onHistory: (parcel: T) => void;
 }
+
+const FLUX_BADGES: Record<string, { label: string; classes: string }> = {
+  COD: { label: "💵 COD", classes: "bg-blue-50 text-blue-700 border-blue-200" },
+  SIMPLE: { label: "📄 Port payé", classes: "bg-teal-50 text-teal-700 border-teal-200" },
+  PROVINCE: { label: "🚐 Province", classes: "bg-amber-50 text-amber-700 border-amber-200" },
+  ENTREPRISE: { label: "🏢 Entreprise", classes: "bg-purple-50 text-purple-700 border-purple-200" },
+};
 
 const SANS_MONTANT = ["ANNULE", "ANNULE_RETOUR", "RETOUR_BOUTIQUE", "RETOUR_EXPEDITEUR"];
 const DEJA_ENCAISSES = ["ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"];
@@ -36,6 +49,8 @@ export function TrackingParcelTable<T extends ColisSuivi>({
   disabled,
   onMarkDelivered,
   onEncaisser,
+  peutAnnuler,
+  onAnnuler,
   onHistory,
 }: TrackingParcelTableProps<T>) {
   const [ouverts, setOuverts] = useState<number[]>([]);
@@ -47,6 +62,7 @@ export function TrackingParcelTable<T extends ColisSuivi>({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto" data-cy="tracking-table">
+      <ColumnChooser storageKey="trackingparceltable.tsx-1"><Paginated items={parcels}>{(lignes) => (
       <table className="w-full text-xs border-collapse">
         <thead>
           <tr className="bg-slate-800 text-slate-100 text-[11px] uppercase tracking-wider">
@@ -74,6 +90,7 @@ export function TrackingParcelTable<T extends ColisSuivi>({
             <th className="px-2 py-2.5 text-left">N° BDR</th>
             <th className="px-2 py-2.5 text-left">Destinataire</th>
             <th className="px-2 py-2.5 text-left hidden lg:table-cell">Expéditeur</th>
+            <th className="px-2 py-2.5 text-left">Flux</th>
             <th className="px-2 py-2.5 text-left hidden md:table-cell">Axe</th>
             <th className="px-2 py-2.5 text-left">Statut</th>
             <th className="px-2 py-2.5 text-right">À recouvrer</th>
@@ -81,7 +98,7 @@ export function TrackingParcelTable<T extends ColisSuivi>({
           </tr>
         </thead>
         <tbody>
-          {parcels.map((p) => {
+          {lignes.map((p) => {
             const ouvert = ouverts.includes(p.id);
             const coche = selectedIds.includes(p.id);
             const pointable = peutPointer && !p.en_attente;
@@ -123,9 +140,22 @@ export function TrackingParcelTable<T extends ColisSuivi>({
                   <td className="px-2 py-2 text-slate-700 hidden lg:table-cell truncate max-w-[160px]">
                     {p.sender_name || "—"}
                   </td>
-                  <td className="px-2 py-2 text-slate-700 hidden md:table-cell whitespace-nowrap">{p.axis_label}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">
+                    <span
+                      data-cy={`table-flux-${p.id}`}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${(FLUX_BADGES[p.flux_type] || { classes: "bg-slate-50 text-slate-600 border-slate-200" }).classes}`}
+                    >
+                      {(FLUX_BADGES[p.flux_type] || { label: p.flux_type }).label}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2 text-slate-700 hidden md:table-cell">
+                    <div className="max-w-[170px] truncate" title={p.axis_label}>{p.axis_label}</div>
+                  </td>
                   <td className="px-2 py-2 whitespace-nowrap">
                     <StatusBadge status={p.status} encaissement_lieu={p.encaissement_lieu} size="xs" />
+                    {chauffeurConcerne(p) && (
+                      <div className="mt-1"><ChauffeurBadge parcel={p} /></div>
+                    )}
                   </td>
                   <td className="px-2 py-2 text-right font-mono font-bold tabular-nums text-slate-900 whitespace-nowrap">
                     {SANS_MONTANT.includes(p.status) ? <span className="text-slate-400">—</span> : ar(p.total_to_collect)}
@@ -156,6 +186,18 @@ export function TrackingParcelTable<T extends ColisSuivi>({
                           <Coins className="w-3.5 h-3.5" /> Encaisser
                         </button>
                       )}
+                      {peutAnnuler && onAnnuler && ["EN_DEPOT", "ASSIGNE", "EN_COURS", "REPORTE", "SOUS_TRAITE"].includes(p.status) && (
+                        <button
+                          type="button"
+                          disabled={disabled || p.en_attente}
+                          onClick={() => onAnnuler(p)}
+                          data-cy={`table-annuler-${p.id}`}
+                          title="Commande annulée par le client : le colis est remis au quai, rien n'est compté"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-300 bg-white hover:bg-zinc-100 disabled:opacity-50 text-zinc-700 text-[11px] font-bold cursor-pointer"
+                        >
+                          <Ban className="w-3.5 h-3.5" /> Annulée
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onHistory(p)}
@@ -171,7 +213,7 @@ export function TrackingParcelTable<T extends ColisSuivi>({
 
                 {ouvert && (
                   <tr data-cy={`table-detail-${p.id}`} style={styleLigneStatut(p.status)} className="border-b border-slate-300">
-                    <td colSpan={9} className="p-0">
+                    <td colSpan={10} className="p-0">
                       <ParcelDetailPanel parcel={p} />
                     </td>
                   </tr>
@@ -181,6 +223,7 @@ export function TrackingParcelTable<T extends ColisSuivi>({
           })}
         </tbody>
       </table>
+      )}</Paginated></ColumnChooser>
     </div>
   );
 }

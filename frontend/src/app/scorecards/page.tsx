@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect } from "react";
 import {
   Award,
@@ -217,7 +218,7 @@ export default function ScorecardsPage() {
           </div>
 
           <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left text-xs">
+            <ColumnChooser storageKey="scorecards-1"><table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="px-3 py-3 text-center w-12">Rang</th>
@@ -299,7 +300,7 @@ export default function ScorecardsPage() {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </table></ColumnChooser>
           </div>
         </div>
 

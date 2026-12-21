@@ -49,6 +49,7 @@ def _vente_partielle(db, pid, statut_cible, lieu="LIVREUR", methode="ESPECES", r
         parcel_id=pid,
         merchandise_amount=PARTIEL,
         observation=f"Vente partielle ({PARTIEL} Ar) - Reste retourné : 1 paire",
+        vente_partielle=True,
     )
     return uc.update_status(pid, UpdateParcelStatusDTO(
         status=statut_cible,
@@ -66,6 +67,10 @@ def _verifier(db, pid, statut):
     assert p.statut == statut
     assert p.montant_marchandise == PARTIEL
     assert "Vente partielle" in (p.observation or "")
+    # Le COD prévu est conservé et le reste (en Ar) est à rendre à l'expéditeur.
+    assert p.montant_marchandise_initial == COD_INITIAL
+    assert p.montant_a_retourner == COD_INITIAL - PARTIEL
+    assert p.retour_marchandise_confirme is False
     return p
 
 
@@ -157,5 +162,105 @@ def test_vente_partielle_encaissement_au_quai_mobile_money():
         pid = _colis_assigne(db)
         _vente_partielle(db, pid, "LIVRE_ENCAISSE", lieu="SIEGE", methode="MVOLA", ref="MV-123")
         _verifier(db, pid, "LIVRE_ENCAISSE")
+    finally:
+        db.close()
+
+
+def test_vente_partielle_montant_superieur_au_cod_refuse():
+    from backend.app.domain.exceptions import BusinessRuleViolationException
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        with pytest.raises(BusinessRuleViolationException):
+            ParcelUseCases(db).update_parcel_contact(
+                parcel_id=pid, merchandise_amount=COD_INITIAL + 1, observation="x", vente_partielle=True
+            )
+    finally:
+        db.close()
+
+
+def test_vente_partielle_deux_corrections_repartent_du_cod_initial():
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        uc = ParcelUseCases(db)
+        uc.update_parcel_contact(parcel_id=pid, merchandise_amount=100000, observation="a", vente_partielle=True)
+        dto = uc.update_parcel_contact(parcel_id=pid, merchandise_amount=120000, observation="b", vente_partielle=True)
+        assert dto.montant_marchandise_initial == COD_INITIAL
+        assert dto.montant_a_retourner == COD_INITIAL - 120000
+    finally:
+        db.close()
+
+
+def test_correction_simple_du_montant_ne_cree_pas_de_retour():
+    """Sans vente_partielle, corriger le COD à la baisse reste une simple correction."""
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        dto = ParcelUseCases(db).update_parcel_contact(parcel_id=pid, merchandise_amount=100000)
+        assert dto.montant_a_retourner == 0
+        assert dto.montant_marchandise_initial is None
+    finally:
+        db.close()
+
+
+def test_confirmation_du_retour_et_reversement_inchange():
+    from backend.app.application.use_cases.payout_use_cases import PayoutUseCases
+    from backend.app.domain.exceptions import BusinessRuleViolationException
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        _vente_partielle(db, pid, "LIVRE_ENCAISSE")
+        # L'argent reversé reste calculé sur le montant vendu, comme avant.
+        orm = db.query(ParcelORM).get(pid)
+        assert PayoutUseCases._parcel_breakdown(orm)["merchandise_to_reverse"] == PARTIEL
+
+        uc = ParcelUseCases(db)
+        dto = uc.confirm_return_amount(pid)
+        assert dto.retour_marchandise_confirme is True
+        assert dto.montant_a_retourner == COD_INITIAL - PARTIEL
+        with pytest.raises(BusinessRuleViolationException):
+            uc.confirm_return_amount(pid)
+    finally:
+        db.close()
+
+
+def test_confirmation_refusee_sans_marchandise_a_retourner():
+    from backend.app.domain.exceptions import BusinessRuleViolationException
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        with pytest.raises(BusinessRuleViolationException):
+            ParcelUseCases(db).confirm_return_amount(pid)
+    finally:
+        db.close()
+
+
+def test_reversement_en_attente_affiche_la_marchandise_a_retourner():
+    from backend.app.application.use_cases.payout_use_cases import PayoutUseCases
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        _vente_partielle(db, pid, "LIVRE_ENCAISSE")
+        vendor_id = db.query(ParcelORM).get(pid).vendeur_id
+
+        def _resume():
+            resumes = PayoutUseCases(db).get_pending_payouts(vendor_id=vendor_id)
+            return next(r for r in resumes if any(c.id == pid for c in r.eligible_parcels))
+
+        r = _resume()
+        ligne = next(c for c in r.eligible_parcels if c.id == pid)
+        assert ligne.montant_a_retourner == COD_INITIAL - PARTIEL
+        assert ligne.retour_marchandise_confirme is False
+        assert r.total_marchandise_a_retourner >= COD_INITIAL - PARTIEL
+        # L'argent reste calculé sur le vendu uniquement.
+        assert ligne.merchandise_to_reverse == PARTIEL
+
+        avant = r.total_marchandise_a_retourner
+        ParcelUseCases(db).confirm_return_amount(pid)
+        db.expire_all()
+        r2 = _resume()
+        assert r2.total_marchandise_a_retourner == avant - (COD_INITIAL - PARTIEL)
+        assert r2.total_marchandise_a_reverser == r.total_marchandise_a_reverser
     finally:
         db.close()

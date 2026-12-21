@@ -5,6 +5,7 @@
  * Créer, télécharger, supprimer. La restauration n'est pas proposée ici (opération manuelle).
  */
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useCallback, useEffect, useState } from "react";
 import { DatabaseBackup, Download, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import {
@@ -140,7 +141,7 @@ export default function SauvegardesSysadminPage() {
         ) : sauvegardes.length === 0 ? (
           <p className="p-6 text-xs text-slate-500">Aucune sauvegarde pour le moment.</p>
         ) : (
-          <table className="w-full text-xs">
+          <ColumnChooser storageKey="sysadmin-sauvegardes-1"><table className="w-full text-xs">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 <th className="text-left px-4 py-2 font-bold">Fichier</th>
@@ -176,7 +177,7 @@ export default function SauvegardesSysadminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></ColumnChooser>
         )}
       </div>
     </div>

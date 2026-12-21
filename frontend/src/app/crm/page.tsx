@@ -1,5 +1,7 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
+import { Paginated } from "@/components/Paginated";
 import React, { useState, useEffect } from "react";
 import {
   Users,
@@ -228,7 +230,12 @@ export default function CRMVendorsPage() {
     setIsEditModalOpen(true);
   }
 
-  const vendorsWithParcels = new Set(scheduledParcels.map((parcel) => parcel.vendor_id));
+  // Le relevé d'un expéditeur ne disparaît jamais, versé ou non : le reversement peut être retiré des jours
+  // plus tard et validé à ce moment-là. Tous les expéditeurs ayant des colis restent donc listés ;
+  // la date de travail sert seulement à repérer ceux du jour (affichés en premier).
+  const vendorsDuJour = new Set(scheduledParcels.map((parcel) => parcel.vendor_id));
+  const vendorsWithParcels = new Set(parcels.map((parcel) => parcel.vendor_id));
+  vendorsDuJour.forEach((id) => vendorsWithParcels.add(id));
   const selectedDateLabel = selectedDate
     ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("fr-FR")
     : "toutes dates";
@@ -244,7 +251,7 @@ export default function CRMVendorsPage() {
       return n.includes(q) || t.includes(q) || c.includes(q);
     }
     return true;
-  });
+  }).sort((a, b) => Number(vendorsDuJour.has(b.id)) - Number(vendorsDuJour.has(a.id)));
 
   const selectedVendor = filteredVendors.find((v) => v.id === selectedVendorId) || filteredVendors[0];
 
@@ -269,6 +276,22 @@ export default function CRMVendorsPage() {
     return ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status)
       && calculateVendorPayoutBreakdown(p).feeToRecover > 0;
   });
+  // Relevé imprimé = relevé JOURNALIER : les colis de la date de travail + ceux encore à solder (reportés d'un
+  // jour précédent, car ils sont dans les totaux validés). Les colis déjà reversés d'une autre date en sortent.
+  // Le versement est daté du jour réel de validation : « livré samedi, versé lundi » reste tracé colis par colis.
+  const idsDuJour = new Set(vendorParcelsForDate.map((p) => p.id));
+  const idsASolder = new Set(unreversedDeliveredParcels.map((p) => p.id));
+  const releveParcels = vendorParcels.filter((p) => idsDuJour.has(p.id) || idsASolder.has(p.id));
+  const deliveredReleve = releveParcels.filter((p) =>
+    ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status),
+  );
+  const payoutDuColis = new Map<number, Payout>();
+  vendorPayouts.forEach((po) => (po.colis || []).forEach((c) => payoutDuColis.set(c.id, po)));
+  const dateFr = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR");
+  const libelleVerse = (p: Parcel) => {
+    const po = payoutDuColis.get(p.id);
+    return po ? `Versé le ${dateFr(po.date_reversement)} (${po.reference_reversement})` : "Déjà reversé";
+  };
   const deliveredCount = deliveredParcels.length;
   const successRate = totalVolume > 0 ? ((deliveredCount / totalVolume) * 100).toFixed(1) : "0.0";
 
@@ -293,10 +316,18 @@ export default function CRMVendorsPage() {
     return sum + split.courierFeeReceived + split.siegeFeeReceived;
   }, 0);
   const netDueToVendor = totalCodCollected - totalDeliveryFees;
+  // Part des frais à récupérer qui vient des colis refusés (déjà incluse dans totalDeliveryFees).
+  const refusedFeesToRecover = unreversedDeliveredParcels
+    .filter((p) => ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status))
+    .reduce((sum, p) => sum + calculateVendorPayoutBreakdown(p).feeToRecover, 0);
+  // Vente partielle : marchandise non prise encore à rendre à l'expéditeur (retours non confirmés au quai).
+  // Pour information : jamais comptée dans le net à reverser.
+  const parcelsToReturn = vendorParcels.filter((p) => (p.montant_a_retourner || 0) > 0 && !p.retour_marchandise_confirme);
+  const totalToReturn = parcelsToReturn.reduce((sum, p) => sum + (p.montant_a_retourner || 0), 0);
   // Pour information (rapprochement) : COD et frais des colis annulés et refusés, jamais comptés ci-dessus
   // (les frais non perçus d'un refus restent, eux, dans « Frais TMS à récupérer »).
-  const annulledParcels = vendorParcels.filter((p) => estAnnule(p));
-  const refusedParcels = vendorParcels.filter((p) => ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status));
+  const annulledParcels = releveParcels.filter((p) => estAnnule(p));
+  const refusedParcels = releveParcels.filter((p) => ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status));
   const sommeInfo = (list: typeof vendorParcels) => ({
     cod: list.reduce((sum, p) => sum + (p.merchandise_amount || 0), 0),
     frais: list.reduce((sum, p) => sum + (p.delivery_fee || 0), 0),
@@ -321,7 +352,7 @@ export default function CRMVendorsPage() {
       );
     });
   const sortedVendorParcelsForDate = sortByCourier(vendorParcelsForDate);
-  const sortedVendorParcels = sortByCourier(vendorParcels);
+  const sortedVendorParcels = sortByCourier(releveParcels);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -409,7 +440,7 @@ export default function CRMVendorsPage() {
           <div className="px-4 pt-3 text-[11px] font-semibold text-slate-500">
             {loading
               ? "Recherche des colis..."
-              : `${filteredVendors.length} expéditeur(s) avec colis — ${selectedDateLabel}`}
+              : `${filteredVendors.length} expéditeur(s) avec colis — ${vendorsDuJour.size} du jour (${selectedDateLabel})`}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 p-3 bg-white" data-cy="vendor-directory-list">
             {filteredVendors.map((v) => {
@@ -441,7 +472,14 @@ export default function CRMVendorsPage() {
                       {icon}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-xs font-bold text-slate-900 truncate" title={v.nom}>{v.nom}</h4>
+                      <h4 className="text-xs font-bold text-slate-900 truncate" title={v.nom}>
+                        {v.nom}
+                        {vendorsDuJour.has(v.id) && (
+                          <span className="ml-1.5 align-middle text-[8px] font-bold px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            Du jour
+                          </span>
+                        )}
+                      </h4>
                       <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                         <Phone className="w-3 h-3 text-slate-400" />
                         <span>{v.telephone || "N/A"}</span>
@@ -575,7 +613,8 @@ export default function CRMVendorsPage() {
                 </div>
 
                 <div className="overflow-y-auto max-h-[420px]" data-cy="vendor-parcels-table">
-                  <table className="w-full text-left text-sm">
+                  <ColumnChooser storageKey="crm-1"><Paginated items={sortedVendorParcelsForDate}>{(lignes) => (
+<table className="w-full text-left text-sm">
                     <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                       <tr>
                         <th className="px-4 py-2.5">Bordereau</th>
@@ -587,7 +626,7 @@ export default function CRMVendorsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {sortedVendorParcelsForDate.map((p) => {
+                      {lignes.map((p) => {
                         const isProvince = p.flux_type === "PROVINCE" || (p.axis && p.axis.includes("PROV"));
                         return (
                           <tr
@@ -657,6 +696,7 @@ export default function CRMVendorsPage() {
                       )}
                     </tbody>
                   </table>
+)}</Paginated></ColumnChooser>
                 </div>
               </div>
 
@@ -671,7 +711,7 @@ export default function CRMVendorsPage() {
                   </div>
 
                   <div className="overflow-x-auto max-h-56">
-                    <table className="w-full text-left text-xs">
+                    <ColumnChooser storageKey="crm-2"><table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                         <tr>
                           <th className="px-4 py-2">Bordereau Référence</th>
@@ -697,7 +737,7 @@ export default function CRMVendorsPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></ColumnChooser>
                   </div>
                 </div>
               )}
@@ -1044,14 +1084,14 @@ export default function CRMVendorsPage() {
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
                   <h5 className="min-w-0 font-bold text-slate-800 uppercase tracking-wider text-[11px] print:text-[9px]">
-                    Relevé Détaillé des Colis Prévus (Urbains & Province)
+                    Relevé Détaillé des Colis du {selectedDateLabel} (Urbains & Province)
                   </h5>
                   <div className="flex flex-wrap items-center gap-2 text-[10px] print:text-[8px]">
                     <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold print:bg-transparent print:border-slate-300 print:text-black">
-                      ✓ {deliveredParcels.length} Livré(s) & Encaissé(s)
+                      ✓ {deliveredReleve.length} Livré(s) & Encaissé(s)
                     </span>
                     <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold print:bg-transparent print:border-slate-300 print:text-black">
-                      ⚠️ {vendorParcels.length - deliveredParcels.length} Non Livré(s) (Report / Annulé)
+                      ⚠️ {releveParcels.length - deliveredReleve.length} Non Livré(s) (Report / Annulé)
                     </span>
                   </div>
                 </div>
@@ -1152,6 +1192,15 @@ export default function CRMVendorsPage() {
                               <span className="block text-[9px] font-sans font-semibold text-emerald-700 print:text-black">
                                 À reverser : {(isEnAttente ? 0 : payoutBreakdown.merchandiseToReverse).toLocaleString("fr-FR")} Ar
                               </span>
+                              {(p.montant_a_retourner || 0) > 0 && (
+                                <span
+                                  data-cy={`vendor-return-amount-${p.id}`}
+                                  className="block text-[9px] font-sans font-bold text-orange-700 print:text-black"
+                                >
+                                  Marchandise non prise à vous retourner : {(p.montant_a_retourner || 0).toLocaleString("fr-FR")} Ar
+                                  {p.retour_marchandise_confirme ? " (retour confirmé)" : " (en attente)"}
+                                </span>
+                              )}
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">
                                 {isAnnule
                                   ? "Annulé : pour information, non compté"
@@ -1195,7 +1244,7 @@ export default function CRMVendorsPage() {
                             <td className="px-2.5 py-2 print:py-1 print:px-1.5 text-right font-bold text-xs print:text-[8.5px] font-mono leading-tight">
                               {isDelivered ? (
                                 isAlreadyRemitted ? (
-                                  <span className="text-slate-500 print:text-black">Déjà reversé</span>
+                                  <span className="text-slate-500 print:text-black text-[10px] print:text-[8px]">{libelleVerse(p)}</span>
                                 ) : isDirectSenderPaid ? (
                                   <span className="text-amber-700 print:text-black text-[10px] print:text-[8px]" title="Déjà payé direct expéditeur">
                                     0 Ar (Direct Mvola)
@@ -1210,6 +1259,22 @@ export default function CRMVendorsPage() {
                                     +{parcelNetDue.toLocaleString("fr-FR")} Ar
                                   </span>
                                 )
+                              ) : ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status) && payoutBreakdown.feeToRecover > 0 ? (
+                                // Refus : aucun COD, mais les frais non payés sont dus par l'expéditeur — en évidence
+                                // (ils étaient noyés dans « 0 Ar (Non livré) » alors que le total les comptait déjà).
+                                isAlreadyRemitted ? (
+                                  <span className="text-slate-500 print:text-black text-[10px] print:text-[8px]">{libelleVerse(p)}</span>
+                                ) : (
+                                  <span
+                                    data-cy={`vendor-refused-fee-due-${p.id}`}
+                                    className="block rounded-md border border-rose-300 bg-rose-50 px-1.5 py-1 text-rose-700 print:border-black print:bg-transparent print:text-black"
+                                  >
+                                    <span className="block text-[10px] print:text-[8px] font-bold uppercase leading-tight">À réclamer chez l&apos;expéditeur</span>
+                                    <span className="block whitespace-nowrap text-sm print:text-xs font-black">
+                                      −{payoutBreakdown.feeToRecover.toLocaleString("fr-FR")} Ar
+                                    </span>
+                                  </span>
+                                )
                               ) : (
                                 <span className="text-slate-400 print:text-slate-500 text-[10px] print:text-[7.5px] italic">
                                   {isAnnule ? "0 Ar (Annulé, non compté)" : "0 Ar (Non livré)"}
@@ -1219,10 +1284,10 @@ export default function CRMVendorsPage() {
                           </tr>
                         );
                       })}
-                      {vendorParcels.length === 0 && (
+                      {releveParcels.length === 0 && (
                         <tr>
                           <td colSpan={8} className="px-3 py-4 text-center text-slate-400">
-                            Aucun colis enregistré pour cet expéditeur.
+                            Aucun colis pour cet expéditeur à cette date.
                           </td>
                         </tr>
                       )}
@@ -1236,7 +1301,7 @@ export default function CRMVendorsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500 pb-1 border-b border-slate-200 print:border-slate-300">
                   <span>Volume Total Colis sur le Bordereau :</span>
                   <span className="font-semibold text-slate-700 print:text-black">
-                    {vendorParcels.length} colis ({deliveredParcels.length} livrés & encaissés, {vendorParcels.length - deliveredParcels.length} non livrés)
+                    {releveParcels.length} colis ({deliveredReleve.length} livrés & encaissés, {releveParcels.length - deliveredReleve.length} non livrés)
                   </span>
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 font-semibold text-slate-700 print:text-black text-xs print:text-[8.5px]">
@@ -1247,6 +1312,12 @@ export default function CRMVendorsPage() {
                   <span>Frais TMS à récupérer auprès de l&apos;expéditeur :</span>
                   <span className="shrink-0 font-mono font-bold text-rose-600 print:text-black">{totalDeliveryFees.toLocaleString("fr-FR")} Ar</span>
                 </div>
+                {refusedFeesToRecover > 0 && (
+                  <div data-cy="vendor-refused-fees-due" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-sm print:text-[10px] font-black text-rose-700 print:text-black">
+                    <span>dont frais à réclamer chez l&apos;expéditeur (colis refusés) :</span>
+                    <span className="shrink-0 font-mono">{refusedFeesToRecover.toLocaleString("fr-FR")} Ar</span>
+                  </div>
+                )}
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500">
                   <span>COD déjà reçu directement par l&apos;expéditeur (non reversé) :</span>
                   <span className="shrink-0 font-mono font-bold">{totalCodAlreadyReceivedByVendor.toLocaleString("fr-FR")} Ar</span>
@@ -1265,6 +1336,12 @@ export default function CRMVendorsPage() {
                     <span className="shrink-0 font-mono font-bold">
                       COD {annulledInfo.cod.toLocaleString("fr-FR")} Ar • Frais {annulledInfo.frais.toLocaleString("fr-FR")} Ar
                     </span>
+                  </div>
+                )}
+                {totalToReturn > 0 && (
+                  <div data-cy="vendor-return-total" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] font-semibold text-orange-800 print:text-black">
+                    <span>Marchandise non prise à vous retourner ({parcelsToReturn.length} colis, vente partielle — non comptée dans le net) :</span>
+                    <span className="shrink-0 font-mono font-bold">{totalToReturn.toLocaleString("fr-FR")} Ar</span>
                   </div>
                 )}
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-xs print:text-[8.5px] text-slate-500">

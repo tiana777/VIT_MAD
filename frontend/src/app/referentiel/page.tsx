@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect } from "react";
 import {
   Settings,
@@ -336,10 +337,6 @@ export default function ReferentielPage() {
     const cleanPhone = newCourierForm.phone.replace(/\s+/g, "");
     if (!isValidMalagasyPhone(cleanPhone)) {
       alert("Numéro invalide. Utilisez 10 chiffres avec un préfixe malgache valide (Telma 034/036/038, Orange 032/037, Airtel 033/035).");
-      return;
-    }
-    if (Number(newCourierForm.max_parcels) > 30) {
-      alert("Surcharge interdite : un livreur ne peut transporter que 30 colis au maximum.");
       return;
     }
 
@@ -1236,7 +1233,7 @@ export default function ReferentielPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs" data-cy="partners-table">
+            <ColumnChooser storageKey="referentiel-1"><table className="w-full text-left text-xs" data-cy="partners-table">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200 text-[11px]">
                 <tr>
                   <th className="py-2.5 px-3">Nom Gare / Coopérative</th>
@@ -1320,7 +1317,7 @@ export default function ReferentielPage() {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </table></ColumnChooser>
           </div>
         </div>
       )}
@@ -1357,7 +1354,7 @@ export default function ReferentielPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+            <ColumnChooser storageKey="referentiel-2"><table className="w-full text-xs text-left">
               <thead className="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/60 uppercase tracking-wider text-[10px]">
                 <tr>
                   <th className="py-2.5 px-3">Livreur / Coursier</th>
@@ -1416,7 +1413,7 @@ export default function ReferentielPage() {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </table></ColumnChooser>
           </div>
         </div>
       )}
@@ -1529,7 +1526,7 @@ export default function ReferentielPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <ColumnChooser storageKey="referentiel-3"><table className="w-full text-xs text-left">
                 <thead className="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200/60 uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="py-2.5 px-3">Utilisateur</th>
@@ -1657,7 +1654,7 @@ export default function ReferentielPage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </table></ColumnChooser>
             </div>
           </div>
         </div>
@@ -2747,12 +2744,11 @@ export default function ReferentielPage() {
 
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1 uppercase tracking-wider text-[11px]">
-                    Capacité Max (max 30) : *
+                    Capacité Max (illimitée) : *
                   </label>
                   <input
                     type="number"
                     min="1"
-                    max="30"
                     required
                     value={newCourierForm.max_parcels}
                     onChange={(e) => setNewCourierForm({ ...newCourierForm, max_parcels: e.target.value === "" ? "" : Number(e.target.value) })}

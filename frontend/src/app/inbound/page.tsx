@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect } from "react";
 import {
   Plus,
@@ -2282,7 +2283,7 @@ export default function InboundPage() {
 
               {/* Tableau Détaillé des Colis */}
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
+                <ColumnChooser storageKey="inbound-1"><table className="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
                   <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                     <tr>
                       <th className="p-2.5">#</th>
@@ -2332,7 +2333,7 @@ export default function InboundPage() {
                       <td className="p-2.5 text-right font-mono text-emerald-800 font-black">{totalToCollect.toLocaleString("fr-FR")} Ar</td>
                     </tr>
                   </tfoot>
-                </table>
+                </table></ColumnChooser>
               </div>
 
               {/* Cadres de Signature */}

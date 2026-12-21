@@ -10,12 +10,19 @@ from backend.app.domain.value_objects.phone_number import PhoneNumber
 
 
 class TestCourierCapacityRules:
-    def test_courier_max_parcels_limit(self):
+    def test_courier_capacity_is_unlimited_but_positive(self):
         c = Courier(name="Test Livreur", phone=PhoneNumber("0341234567"), vehicle_type="Moto", max_parcels=30)
         assert c.max_parcels == 30
 
+        # Plus de plafond de 30 (décision du 21/12/2026) : 50, 500… sont acceptés.
+        c.set_max_parcels(50)
+        assert c.max_parcels == 50
+        c.set_max_parcels(500)
+        assert c.max_parcels == 500
+
+        # Seule une capacité nulle ou négative reste refusée.
         with pytest.raises(BusinessRuleViolationException):
-            c.set_max_parcels(31)
+            c.set_max_parcels(0)
 
     def test_parcel_creation_optional_recipient_name(self):
         # Recipient name can be omitted and defaults to 'Client'

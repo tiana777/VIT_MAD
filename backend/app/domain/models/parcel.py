@@ -98,6 +98,14 @@ class Parcel:
     derniere_action: Optional[str] = None
     derniere_action_at: Optional[datetime] = None
     observation: Optional[str] = None
+    # Vente partielle : COD prévu avant la vente, montant de marchandise non prise à rendre, retour confirmé.
+    montant_marchandise_initial: Optional[int] = None
+    montant_a_retourner: int = 0
+    retour_marchandise_confirme: bool = False
+    # Colis PROVINCE : photo des coordonnées du chauffeur prise ? envoyée à l'expéditeur (quand, par qui) ?
+    photo_chauffeur_prise: bool = False
+    chauffeur_envoye_at: Optional[str] = None
+    chauffeur_envoye_par: Optional[str] = None
     active: bool = True
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

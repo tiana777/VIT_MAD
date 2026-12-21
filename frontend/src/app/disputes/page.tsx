@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect } from "react";
 import {
   AlertTriangle,
@@ -362,7 +363,7 @@ export default function DisputesPage() {
 
         {/* Disputes Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <ColumnChooser storageKey="disputes-1"><table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
               <tr>
                 <th className="px-4 py-3">Réf. Litige</th>
@@ -457,7 +458,7 @@ export default function DisputesPage() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></ColumnChooser>
         </div>
       </div>
 

@@ -15,7 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import deferred, relationship
 from backend.app.infrastructure.database.connection import Base
 
 
@@ -247,6 +247,17 @@ class ParcelORM(Base):
     montant_encaisse_livreur = Column(Float, nullable=True)
     montant_encaisse_vendeur = Column(Float, nullable=True)
     frais_retour = Column(Float, default=0.0, nullable=False)
+    # Vente partielle : valeur de marchandise prévue avant la vente (le COD est ensuite réduit au vendu),
+    # montant (Ar) de marchandise non prise à rendre à l'expéditeur, et confirmation de ce retour au quai.
+    montant_marchandise_initial = Column(Float, nullable=True)
+    montant_a_retourner = Column(Float, default=0.0, nullable=False, server_default=text("0"))
+    retour_marchandise_confirme = Column(Boolean, default=False, nullable=False, server_default=text("false"))
+    # Colis PROVINCE : photo des coordonnées du chauffeur qui transporte la marchandise (image en data-URL,
+    # chargée seulement à la demande), et trace de son envoi à l'expéditeur (pour ne pas l'oublier).
+    photo_chauffeur = deferred(Column(Text, nullable=True))
+    photo_chauffeur_prise = Column(Boolean, default=False, nullable=False, server_default=text("false"))
+    chauffeur_envoye_at = Column(String(30), nullable=True)
+    chauffeur_envoye_par = Column(String(100), nullable=True)
     reversement_id = Column(Integer, ForeignKey("reversements_vendeurs.id"), nullable=True, index=True)
     statut_reversement = Column(
         String(30),

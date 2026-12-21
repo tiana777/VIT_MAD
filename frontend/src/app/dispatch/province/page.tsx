@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import { MemoButton, MemoText, PointageMemoModal } from "@/components/PointageMemo";
 import React, { useState, useEffect } from "react";
 import { ChevronDown as ChevronBas, ChevronRight as ChevronDroite } from "lucide-react";
@@ -147,7 +148,8 @@ export default function DispatchProvincePage() {
   const availableCouriers = couriers.filter((c) => c.active !== false);
 
   const selectedCourier = availableCouriers.find((c) => c.id === Number(assignedCourierId)) || couriers.find((c) => c.id === Number(assignedCourierId));
-  const courierCapacity = selectedCourier ? Math.min(selectedCourier.max_parcels || 30, 30) : 30;
+  // Capacité illimitée (décision du 21/12/2026) : plus de plafond absolu de 30, seule la capacité du livreur compte.
+  const courierCapacity = selectedCourier ? selectedCourier.max_parcels || 30 : 30;
 
   // Calcul dynamique des colis déjà assignés au livreur
   const courierActiveTours = tours.filter(
@@ -164,8 +166,7 @@ export default function DispatchProvincePage() {
 
   const totalProjectedLoad = courierExistingParcelsCount + selectedParcelIds.length;
   const isOverCapacity = totalProjectedLoad > courierCapacity;
-  const isSurchargeOver30 = totalProjectedLoad > 30;
-  const isSurcharge = isOverCapacity || isSurchargeOver30;
+  const isSurcharge = isOverCapacity;
 
   useEffect(() => {
     if (selectedCourier) {
@@ -384,10 +385,6 @@ export default function DispatchProvincePage() {
 
   const handleSaveCapacity = async () => {
     if (!selectedCourier || courierCapacityInput <= 0) return;
-    if (courierCapacityInput > 30) {
-      alert("Surcharge interdite : un livreur ne peut pas transporter plus de 30 colis.");
-      return;
-    }
     setIsUpdatingCapacity(true);
     try {
       await updateCourierCapacity(selectedCourier.id, courierCapacityInput);
@@ -845,7 +842,7 @@ export default function DispatchProvincePage() {
                         cTours.reduce((sum, t) => sum + (t.parcels_count ?? (t.parcels ? t.parcels.length : 0)), 0),
                         c.today_parcels_count || 0
                       );
-                      const cMax = Math.min(c.max_parcels || 30, 30);
+                      const cMax = c.max_parcels || 30;
                       return (
                         <option key={c.id} value={c.id}>
                           {c.name} ({c.vehicle_type} - {c.phone_formatted}){c.assigned_axis ? ` [${c.assigned_axis}]` : ""} — {cAssigned > 0 ? `${cAssigned}/${cMax} colis déjà assignés` : `0/${cMax} en cours`}
@@ -873,15 +870,14 @@ export default function DispatchProvincePage() {
                       </span>
                     )}
                     <div className="flex items-center gap-1 ml-1.5 border-l border-slate-200 pl-1.5">
-                      <span className="text-[10px] text-slate-500">Plafond (max 30):</span>
+                      <span className="text-[10px] text-slate-500">Plafond :</span>
                       <input
                         type="number"
                         min={1}
-                        max={30}
                         data-cy="input-courier-capacity"
                         value={courierCapacityInput}
                         onChange={(e) => setCourierCapacityInput(Number(e.target.value))}
-                        className="w-12 px-1 py-0.5 text-center font-mono font-semibold text-xs bg-white border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-purple-500"
+                        className="w-14 px-1 py-0.5 text-center font-mono font-semibold text-xs bg-white border border-slate-300 rounded text-slate-900 focus:outline-none focus:border-purple-500"
                       />
                       {peut("livreurs.capacite_axe") && (<button
                         type="button"
@@ -927,9 +923,7 @@ export default function DispatchProvincePage() {
               >
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span>
-                  {isSurchargeOver30
-                    ? `🚨 Surcharge stricte : un livreur ne peut transporter que 30 colis au maximum (${totalProjectedLoad} colis : ${courierExistingParcelsCount > 0 ? `${courierExistingParcelsCount} déjà assigné(s) + ` : ""}${selectedParcelIds.length} sélectionnés). Veuillez réduire le lot.`
-                    : `Capacité maximale dépassée : le livreur ${selectedCourier?.name} ne peut prendre que ${courierCapacity} colis maximum (${courierExistingParcelsCount > 0 ? `${courierExistingParcelsCount} déjà assigné(s) + ` : ""}${selectedParcelIds.length} sélectionnés). Réduisez la sélection ou ajustez le plafond paramétrable.`}
+                  {`Capacité maximale dépassée : le livreur ${selectedCourier?.name} ne peut prendre que ${courierCapacity} colis maximum (${courierExistingParcelsCount > 0 ? `${courierExistingParcelsCount} déjà assigné(s) + ` : ""}${selectedParcelIds.length} sélectionnés). Réduisez la sélection ou augmentez son plafond (il n'y a plus de limite maximale).`}
                 </span>
               </div>
             )}
@@ -956,7 +950,7 @@ export default function DispatchProvincePage() {
               {memoParcel && (
                 <PointageMemoModal parcel={memoParcel} onClose={() => setMemoParcel(null)} onSaved={() => loadStockParcels()} />
               )}
-              <table className="w-full text-left text-xs" data-cy="stock-parcels-table">
+              <ColumnChooser storageKey="dispatch-province-1"><table className="w-full text-left text-xs" data-cy="stock-parcels-table">
                 <thead className="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider font-semibold border-b border-slate-200 sticky top-0 z-10">
                   <tr>
                     <th className="w-8 py-2.5 px-1"></th>
@@ -1136,7 +1130,7 @@ export default function DispatchProvincePage() {
                     })
                   )}
                 </tbody>
-              </table>
+              </table></ColumnChooser>
             </div>
 
             {/* Pagination Controls Bar */}

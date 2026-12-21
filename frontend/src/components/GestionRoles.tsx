@@ -8,6 +8,7 @@
  * attribué à aucun compte. Le serveur vérifie chaque droit et journalise chaque modification.
  */
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, KeyRound, Loader2, Pencil, Plus, Save, Trash2, Undo2 } from "lucide-react";
 import {
@@ -248,7 +249,7 @@ export function GestionRoles() {
       )}
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-auto max-h-[70vh]">
-        <table className="w-full text-xs border-collapse" data-cy="matrice-roles">
+        <ColumnChooser storageKey="gestionroles.tsx-1"><table className="w-full text-xs border-collapse" data-cy="matrice-roles">
           <thead className="sticky top-0 z-10 bg-slate-50">
             <tr>
               <th className="text-left px-3 py-2 font-bold text-slate-700 border-b border-slate-200 min-w-[260px] sticky left-0 bg-slate-50">
@@ -353,7 +354,7 @@ export function GestionRoles() {
               </React.Fragment>
             ))}
           </tbody>
-        </table>
+        </table></ColumnChooser>
       </div>
     </div>
   );

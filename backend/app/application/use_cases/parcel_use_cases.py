@@ -154,6 +154,12 @@ class ParcelUseCases:
             repartition_vendeur=p.repartition_vendeur,
             montant_encaisse_livreur=p.montant_encaisse_livreur.amount if p.montant_encaisse_livreur else None,
             montant_encaisse_vendeur=p.montant_encaisse_vendeur.amount if p.montant_encaisse_vendeur else None,
+            montant_marchandise_initial=p.montant_marchandise_initial,
+            montant_a_retourner=int(p.montant_a_retourner or 0),
+            retour_marchandise_confirme=bool(p.retour_marchandise_confirme),
+            photo_chauffeur_prise=bool(p.photo_chauffeur_prise),
+            chauffeur_envoye_at=p.chauffeur_envoye_at,
+            chauffeur_envoye_par=p.chauffeur_envoye_par,
             remittance_id=p.remittance_id,
             remittance_status=p.remittance_status,
             receptionniste_id=p.receptionniste_id,
@@ -841,6 +847,7 @@ class ParcelUseCases:
         user_nom: Optional[str] = None,
         user_role: Optional[str] = None,
         axis: Optional[str] = None,
+        vente_partielle: Optional[bool] = None,
     ) -> ParcelResponseDTO:
         parcel = self.repo.get_by_id(parcel_id)
         if not parcel:
@@ -936,6 +943,21 @@ class ParcelUseCases:
         if merchandise_amount is not None:
             if merchandise_amount < 0:
                 raise BusinessRuleViolationException("Le montant de marchandise ne peut pas être négatif.")
+            if vente_partielle:
+                # Le COD prévu est conservé la première fois ; en cas de nouvelle correction on repart de lui.
+                initial = int(parcel.montant_marchandise_initial or parcel.merchandise_amount.amount)
+                if merchandise_amount > initial:
+                    raise BusinessRuleViolationException(
+                        f"Le montant vendu ({merchandise_amount} Ar) ne peut pas dépasser le COD initial ({initial} Ar)."
+                    )
+                reste = initial - merchandise_amount
+                parcel.montant_marchandise_initial = initial
+                parcel.montant_a_retourner = reste
+                parcel.retour_marchandise_confirme = False
+                notes.append(
+                    f"Vente partielle : {merchandise_amount} Ar vendus sur {initial} Ar"
+                    + (f" • {reste} Ar de marchandise à retourner à l'expéditeur" if reste else "")
+                )
             parcel.merchandise_amount = Money(merchandise_amount)
             notes.append(f"Montant marchandise : {merchandise_amount} Ar")
         # Flux recalculé : un nouvel axe province fait passer le colis en PROVINCE ; sinon l'état
@@ -967,6 +989,136 @@ class ParcelUseCases:
                 parcel_domain=saved,
             )
 
+        return self._to_response_dto(saved, include_history=True)
+
+    _PREFIXES_PHOTO = ("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")
+    _TAILLE_MAX_PHOTO = 4_000_000  # caractères de la data-URL (~3 Mo d'image)
+
+    def _colis_province_orm(self, parcel_id: int):
+        from backend.app.infrastructure.persistence.models import ParcelORM
+
+        orm = self.db.query(ParcelORM).filter(ParcelORM.id == parcel_id).first()
+        if not orm:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        if orm.type_flux != "PROVINCE":
+            raise BusinessRuleViolationException("Les coordonnées du chauffeur ne concernent que les colis province.")
+        return orm
+
+    def save_driver_photo(
+        self,
+        parcel_id: int,
+        image: str,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Enregistre la photo des coordonnées du chauffeur (colis province). Une nouvelle photo remet
+        « envoyé à l'expéditeur » à zéro : la photo à jour doit être renvoyée."""
+        import base64
+
+        orm = self._colis_province_orm(parcel_id)
+        if not image.startswith(self._PREFIXES_PHOTO):
+            raise BusinessRuleViolationException("Format de photo non pris en charge (JPEG, PNG ou WebP).")
+        if len(image) > self._TAILLE_MAX_PHOTO:
+            raise BusinessRuleViolationException("Photo trop lourde : réduisez-la (maximum environ 3 Mo).")
+        try:
+            base64.b64decode(image.split(",", 1)[1], validate=True)
+        except Exception:
+            raise BusinessRuleViolationException("Photo illisible : réessayez la prise de vue.")
+        orm.photo_chauffeur = image
+        orm.photo_chauffeur_prise = True
+        orm.chauffeur_envoye_at = None
+        orm.chauffeur_envoye_par = None
+        self.db.flush()
+        saved = self.repo.get_by_id(parcel_id)
+        self.record_history(
+            colis_id=parcel_id,
+            action="PHOTO_CHAUFFEUR",
+            user_id=user_id,
+            user_nom=user_nom,
+            user_role=user_role,
+            statut_precedent=saved.status.value,
+            statut_nouveau=saved.status.value,
+            motif="Photo des coordonnées du chauffeur enregistrée",
+            details=f"Photo des coordonnées du chauffeur enregistrée par {user_nom or 'Agent'}",
+            parcel_domain=saved,
+        )
+        return self._to_response_dto(self.repo.get_by_id(parcel_id), include_history=True)
+
+    def get_driver_photo(self, parcel_id: int) -> Optional[str]:
+        from backend.app.infrastructure.persistence.models import ParcelORM
+
+        orm = self.db.query(ParcelORM).filter(ParcelORM.id == parcel_id).first()
+        if not orm:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        return orm.photo_chauffeur if orm.photo_chauffeur_prise else None
+
+    def mark_driver_sent(
+        self,
+        parcel_id: int,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Note que les coordonnées du chauffeur ont été envoyées à l'expéditeur (trace anti-oubli)."""
+        orm = self._colis_province_orm(parcel_id)
+        if not (orm.photo_chauffeur_prise or orm.driver_contact or orm.vehicle_plate):
+            raise BusinessRuleViolationException(
+                "Rien à envoyer : renseignez le contact/la plaque du chauffeur ou ajoutez sa photo."
+            )
+        if orm.chauffeur_envoye_at:
+            raise BusinessRuleViolationException("Les coordonnées du chauffeur sont déjà marquées comme envoyées.")
+        orm.chauffeur_envoye_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+        orm.chauffeur_envoye_par = user_nom or "Agent"
+        self.db.flush()
+        saved = self.repo.get_by_id(parcel_id)
+        self.record_history(
+            colis_id=parcel_id,
+            action="CHAUFFEUR_ENVOYE_EXPEDITEUR",
+            user_id=user_id,
+            user_nom=user_nom,
+            user_role=user_role,
+            statut_precedent=saved.status.value,
+            statut_nouveau=saved.status.value,
+            motif="Coordonnées du chauffeur envoyées à l'expéditeur",
+            details=f"Coordonnées du chauffeur envoyées à l'expéditeur — noté par {user_nom or 'Agent'}",
+            parcel_domain=saved,
+        )
+        return self._to_response_dto(self.repo.get_by_id(parcel_id), include_history=True)
+
+    def confirm_return_amount(
+        self,
+        parcel_id: int,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Confirme (au quai) que la marchandise non prise d'une vente partielle est bien revenue.
+
+        Aucun mouvement d'argent : seul le suivi du montant à rendre à l'expéditeur est levé.
+        """
+        parcel = self.repo.get_by_id(parcel_id)
+        if not parcel:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        if not parcel.montant_a_retourner:
+            raise BusinessRuleViolationException("Ce colis n'a aucune marchandise à retourner.")
+        if parcel.retour_marchandise_confirme:
+            raise BusinessRuleViolationException("Le retour de cette marchandise est déjà confirmé.")
+        parcel.retour_marchandise_confirme = True
+        saved = self.repo.save(parcel)
+        motif = f"Retour confirmé : {int(saved.montant_a_retourner)} Ar de marchandise non prise"
+        self.record_history(
+            colis_id=saved.id,
+            action="RETOUR_MARCHANDISE_CONFIRME",
+            user_id=user_id,
+            user_nom=user_nom,
+            user_role=user_role,
+            statut_precedent=saved.status.value,
+            statut_nouveau=saved.status.value,
+            motif=motif,
+            details=f"{motif} • confirmé par {user_nom or 'Agent'}",
+            parcel_domain=saved,
+        )
         return self._to_response_dto(saved, include_history=True)
 
     def admin_edit_parcel(

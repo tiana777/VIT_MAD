@@ -808,6 +808,8 @@ export async function updateParcelContact(
     delivery_fee?: number;
     encaissement_lieu?: string;
     frais_prepayes_vendeur?: boolean;
+    /** merchandise_amount = montant réellement vendu ; le reste du COD initial est à retourner à l'expéditeur. */
+    vente_partielle?: boolean;
   }
 ) {
   const headers = getAuthHeaders();
@@ -824,6 +826,56 @@ export async function updateParcelContact(
   }
 
   return await res.json();
+}
+
+/** Colis province : enregistre la photo des coordonnées du chauffeur (data-URL image). */
+export async function saveDriverPhoto(parcelId: number, image: string) {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/driver-photo`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ image }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors de l'enregistrement de la photo.");
+  }
+  return res.json();
+}
+
+/** Photo des coordonnées du chauffeur (data-URL) ou null. */
+export async function fetchDriverPhoto(parcelId: number): Promise<string | null> {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/driver-photo`, { headers: getAuthHeaders() });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.image ?? null;
+}
+
+/** Colis province : note que les coordonnées du chauffeur ont été envoyées à l'expéditeur. */
+export async function markDriverSent(parcelId: number) {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/driver-sent`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors de l'enregistrement de l'envoi.");
+  }
+  return res.json();
+}
+
+/** Vente partielle : confirme (au quai) que la marchandise non prise est revenue. Aucun mouvement d'argent. */
+export async function confirmReturnAmount(parcelId: number) {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/confirm-return-amount`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors de la confirmation du retour de marchandise.");
+  }
+
+  return res.json();
 }
 
 export interface MarkPrepaidPayload {

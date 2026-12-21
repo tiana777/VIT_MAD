@@ -82,6 +82,12 @@ class PostgresParcelRepository(IParcelRepository):
             derniere_action=getattr(orm, "derniere_action", None),
             derniere_action_at=getattr(orm, "derniere_action_at", None),
             observation=orm.observation,
+            montant_marchandise_initial=int(orm.montant_marchandise_initial) if getattr(orm, "montant_marchandise_initial", None) is not None else None,
+            montant_a_retourner=int(getattr(orm, "montant_a_retourner", 0) or 0),
+            retour_marchandise_confirme=bool(getattr(orm, "retour_marchandise_confirme", False)),
+            photo_chauffeur_prise=bool(getattr(orm, "photo_chauffeur_prise", False)),
+            chauffeur_envoye_at=getattr(orm, "chauffeur_envoye_at", None),
+            chauffeur_envoye_par=getattr(orm, "chauffeur_envoye_par", None),
             active=bool(orm.actif),
             created_at=orm.created_at,
             updated_at=orm.updated_at,
@@ -116,6 +122,9 @@ class PostgresParcelRepository(IParcelRepository):
             frais_partenaire=float(domain.partner_fee.amount),
             frais_retour=float(domain.frais_retour.amount),
             observation=domain.observation,
+            montant_marchandise_initial=domain.montant_marchandise_initial,
+            montant_a_retourner=domain.montant_a_retourner,
+            retour_marchandise_confirme=domain.retour_marchandise_confirme,
             statut=domain.status.value,
             date_report=domain.reschedule_date,
             motif_incident=domain.incident_reason,
@@ -169,6 +178,9 @@ class PostgresParcelRepository(IParcelRepository):
                 orm.frais_retour = float(parcel.frais_retour.amount)
                 orm.date_reception = parcel.date_reception.isoformat() if parcel.date_reception else parcel.reception_date
                 orm.observation = parcel.observation
+                orm.montant_marchandise_initial = parcel.montant_marchandise_initial
+                orm.montant_a_retourner = parcel.montant_a_retourner
+                orm.retour_marchandise_confirme = parcel.retour_marchandise_confirme
                 orm.statut = parcel.status.value
                 orm.date_report = parcel.reschedule_date
                 orm.motif_incident = parcel.incident_reason
@@ -261,9 +273,8 @@ class PostgresCourierRepository(ICourierRepository):
         self.session = session
 
     def _to_domain(self, orm: CourierORM) -> Courier:
-        # Clamp capacity to absolute maximum of 30 (CDC §9 anti-surcharge rule)
-        raw_capacity = orm.capacite_max_colis or 30
-        clamped_capacity = min(raw_capacity, 30)
+        # Capacité illimitée (décision du 21/12/2026) : la valeur enregistrée est reprise telle quelle.
+        clamped_capacity = orm.capacite_max_colis or 30
         return Courier(
             id=orm.id,
             name=orm.nom,

@@ -683,14 +683,20 @@ class TestRESTandGraphQLAPI:
         )
         assert add_res.status_code == 201
 
-        # 7. Surcharge limit: setting capacity > 30 must be strictly forbidden (HTTP 400)
-        surcharge_patch = client.patch(
+        # 7. Capacité illimitée (décision du 21/12/2026) : au-delà de 30 est accepté ; seule une valeur <= 0 est refusée.
+        big_patch = client.patch(
             f"/api/v1/couriers/{courier_id}/capacity",
-            json={"max_parcels": 35},
+            json={"max_parcels": 50},
             headers=headers,
         )
-        assert surcharge_patch.status_code == 400
-        assert "Surcharge interdite" in surcharge_patch.json()["detail"]
+        assert big_patch.status_code == 200
+        assert big_patch.json()["max_parcels"] == 50
+        zero_patch = client.patch(
+            f"/api/v1/couriers/{courier_id}/capacity",
+            json={"max_parcels": 0},
+            headers=headers,
+        )
+        assert zero_patch.status_code == 400
 
     def test_courier_assigned_axis_filtering_and_update(self):
         login_res = client.post(

@@ -167,11 +167,12 @@ class TourUseCases:
                 new_urban_count += 1
 
         total_projected_urban = len(existing_urban) + new_urban_count
-        if total_projected_urban > courier.max_parcels or total_projected_urban > 30:
+        # Plus de plafond absolu de 30 (décision du 21/12/2026) : seule la capacité réglée sur le livreur compte.
+        if total_projected_urban > courier.max_parcels:
             raise BusinessRuleViolationException(
-                f"Capacité maximale dépassée / Surcharge détectée : le livreur {courier.name} ne peut prendre que "
-                f"{min(courier.max_parcels, 30)} colis urbains maximum par tournée ({total_projected_urban} colis urbains demandés). "
-                f"Le plafond de 30 colis s'applique uniquement aux livraisons en ville (les colis province sont exemptés)."
+                f"Capacité maximale dépassée : le livreur {courier.name} ne peut prendre que "
+                f"{courier.max_parcels} colis urbains maximum par tournée ({total_projected_urban} colis urbains demandés). "
+                f"Augmentez sa capacité dans sa fiche si besoin (les colis province sont exemptés)."
             )
 
         # Assign or reassign parcels
@@ -611,7 +612,7 @@ class CourierUseCases:
             phone=PhoneNumber(dto.phone),
             vehicle_type=dto.vehicle_type,
             security_deposit=Money(dto.security_deposit),
-            max_parcels=min(dto.max_parcels or 30, 30),
+            max_parcels=dto.max_parcels or 30,
             assigned_axis=dto.assigned_axis,
         )
         saved = self.repo.save(c)

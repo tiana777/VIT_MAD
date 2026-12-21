@@ -59,6 +59,41 @@ def assurer_colonne_frais_chez_vendeur() -> None:
         ))
 
 
+@app.on_event("startup")
+def assurer_colonnes_vente_partielle() -> None:
+    """Ajoute les colonnes de suivi de la marchandise non prise (vente partielle) si elles manquent.
+
+    Schéma seulement : les colis existants gardent 0 Ar à retourner, aucune donnée n'est modifiée.
+    """
+    from sqlalchemy import text as sql
+    from backend.app.infrastructure.database.connection import engine
+
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as conn:
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS montant_marchandise_initial DOUBLE PRECISION"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS montant_a_retourner DOUBLE PRECISION NOT NULL DEFAULT 0"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS retour_marchandise_confirme BOOLEAN NOT NULL DEFAULT FALSE"))
+
+
+@app.on_event("startup")
+def assurer_colonnes_chauffeur_province() -> None:
+    """Ajoute les colonnes de suivi des coordonnées du chauffeur (colis province) si elles manquent.
+
+    Schéma seulement : les colis existants restent « sans photo, non envoyée », aucune donnée n'est modifiée.
+    """
+    from sqlalchemy import text as sql
+    from backend.app.infrastructure.database.connection import engine
+
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.begin() as conn:
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS photo_chauffeur TEXT"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS photo_chauffeur_prise BOOLEAN NOT NULL DEFAULT FALSE"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS chauffeur_envoye_at VARCHAR(30)"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS chauffeur_envoye_par VARCHAR(100)"))
+
+
 STATUTS_COLIS = (
     "EN_DEPOT", "ASSIGNE", "EN_COURS", "SOUS_TRAITE", "LIVRE", "ENCAISSE", "LIVRE_ENCAISSE",
     "REPORTE", "ANNULE_RETOUR", "ANNULE", "RETOUR_BOUTIQUE", "RETOUR_EXPEDITEUR", "CLOTURE_CAISSE",

@@ -8,6 +8,7 @@ from backend.app.application.dtos.parcel_dtos import (
     BulkDeleteParcelsDTO,
     CreateBatchParcelDTO,
     CreateParcelDTO,
+    DriverPhotoDTO,
     MarkPrepaidDTO,
     ParcelHistoryItemDTO,
     ParcelResponseDTO,
@@ -232,6 +233,76 @@ def update_parcel_contact(
             delivery_fee=dto.delivery_fee,
             encaissement_lieu=dto.encaissement_lieu,
             frais_prepayes_vendeur=dto.frais_prepayes_vendeur,
+            vente_partielle=dto.vente_partielle,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+            user_role=current_user.role,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/{parcel_id}/driver-photo", response_model=ParcelResponseDTO)
+def save_driver_photo(
+    parcel_id: int,
+    dto: DriverPhotoDTO,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_permission("colis.modifier_contact")),
+):
+    """Colis province : enregistre la photo des coordonnées du chauffeur (à renvoyer ensuite à l'expéditeur)."""
+    try:
+        return ParcelUseCases(db).save_driver_photo(
+            parcel_id=parcel_id,
+            image=dto.image,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+            user_role=current_user.role,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.get("/{parcel_id}/driver-photo")
+def get_driver_photo(
+    parcel_id: int,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_permission("colis.voir")),
+):
+    """Photo des coordonnées du chauffeur (data-URL), ou null. Chargée à part : les listes restent légères."""
+    try:
+        return {"image": ParcelUseCases(db).get_driver_photo(parcel_id)}
+    except DomainException as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
+@router.post("/{parcel_id}/driver-sent", response_model=ParcelResponseDTO)
+def mark_driver_sent(
+    parcel_id: int,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_permission("colis.modifier_contact")),
+):
+    """Colis province : note que les coordonnées du chauffeur ont été envoyées à l'expéditeur."""
+    try:
+        return ParcelUseCases(db).mark_driver_sent(
+            parcel_id=parcel_id,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+            user_role=current_user.role,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/{parcel_id}/confirm-return-amount", response_model=ParcelResponseDTO)
+def confirm_return_amount(
+    parcel_id: int,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_permission("colis.retour_depot")),
+):
+    """Vente partielle : confirme que la marchandise non prise (montant en Ar) est revenue au quai."""
+    try:
+        return ParcelUseCases(db).confirm_return_amount(
+            parcel_id=parcel_id,
             user_id=current_user.id,
             user_nom=current_user.nom_complet,
             user_role=current_user.role,

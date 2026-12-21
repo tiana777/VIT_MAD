@@ -1,5 +1,6 @@
 "use client";
 
+import { ColumnChooser } from "@/components/ColumnChooser";
 import React, { useState, useEffect } from "react";
 import { Sparkles, Key, CheckCircle, RefreshCw, AlertCircle, DollarSign, Cpu, BarChart3, Clock } from "lucide-react";
 import { fetchAIConfig, saveAIConfig, fetchAIConsumption, AIConsumptionData } from "../../lib/api";
@@ -263,7 +264,7 @@ export default function AISettingsPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <ColumnChooser storageKey="ai-settings-1"><table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
                       <th className="py-2.5 px-3">#</th>
@@ -302,7 +303,7 @@ export default function AISettingsPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></ColumnChooser>
               </div>
             )}
           </div>

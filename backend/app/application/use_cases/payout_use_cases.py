@@ -148,7 +148,18 @@ class PayoutUseCases:
             reception_date=parcel.date_reception,
             frais_prepayes_vendeur=bool(getattr(parcel, "frais_prepayes_vendeur", False)),
             frais_chez_vendeur=bool(getattr(parcel, "frais_chez_vendeur", False)),
+            montant_a_retourner=int(getattr(parcel, "montant_a_retourner", 0) or 0),
+            retour_marchandise_confirme=bool(getattr(parcel, "retour_marchandise_confirme", False)),
             **breakdown,
+        )
+
+    @staticmethod
+    def _marchandise_a_retourner(parcels: List[ParcelORM]) -> int:
+        """Marchandise non prise (vente partielle) encore à rendre : retours non confirmés seulement."""
+        return sum(
+            int(getattr(p, "montant_a_retourner", 0) or 0)
+            for p in parcels
+            if not getattr(p, "retour_marchandise_confirme", False)
         )
 
     def get_pending_payouts(self, vendor_id: Optional[int] = None) -> List[PendingPayoutSummaryDTO]:
@@ -222,6 +233,7 @@ class PayoutUseCases:
                     eligible_parcels=parcels_dto,
                     total_marchandise_a_reverser=tot_merch,
                     total_frais_a_recuperer=tot_fees,
+                    total_marchandise_a_retourner=self._marchandise_a_retourner(v_parcels),
                 )
             )
 
@@ -373,4 +385,5 @@ class PayoutUseCases:
             colis=parcels_dto,
             total_marchandise_a_reverser=int(payout.total_marchandise_encaissee),
             total_frais_a_recuperer=int(payout.total_frais_livraison_deduits),
+            total_marchandise_a_retourner=self._marchandise_a_retourner(parcels),
         )

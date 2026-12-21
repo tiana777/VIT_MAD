@@ -100,7 +100,7 @@ export function BulkEncaissementModal({ parcels, exclus, onClose, onDone }: Bulk
           <p className="text-3xl font-black text-emerald-600" data-cy="bulk-total">{ar(total)}</p>
           {aLivrerEtEncaisser > 0 && (
             <p className="text-[11px] text-slate-500 mt-1">
-              {aLivrerEtEncaisser} colis seront aussi marqués livrés ({parcels.length - aLivrerEtEncaisser} déjà livrés ou sous-traités).
+              {aLivrerEtEncaisser} colis {aLivrerEtEncaisser > 1 ? "seront aussi marqués livrés" : "sera aussi marqué livré"} ({parcels.length - aLivrerEtEncaisser} déjà {parcels.length - aLivrerEtEncaisser > 1 ? "livrés ou sous-traités" : "livré ou sous-traité"}).
             </p>
           )}
         </div>

@@ -69,6 +69,14 @@ class UpdateParcelContactDTO(BaseModel):
     delivery_fee: Optional[int] = None
     encaissement_lieu: Optional[str] = None
     frais_prepayes_vendeur: Optional[bool] = None
+    # True : merchandise_amount est le montant réellement vendu ; le reste du COD initial devient
+    # « marchandise à retourner à l'expéditeur » (montant en Ar, sans désignation d'article).
+    vente_partielle: Optional[bool] = None
+
+
+class DriverPhotoDTO(BaseModel):
+    """Photo des coordonnées du chauffeur (colis province), en data-URL image/jpeg|png|webp."""
+    image: str
 
 
 class ReassignParcelDTO(BaseModel):
@@ -179,6 +187,12 @@ class ParcelResponseDTO(BaseModel):
     repartition_vendeur: Optional[str] = None
     montant_encaisse_livreur: Optional[float] = None
     montant_encaisse_vendeur: Optional[float] = None
+    montant_marchandise_initial: Optional[int] = None
+    montant_a_retourner: int = 0
+    retour_marchandise_confirme: bool = False
+    photo_chauffeur_prise: bool = False
+    chauffeur_envoye_at: Optional[str] = None
+    chauffeur_envoye_par: Optional[str] = None
     remittance_id: Optional[int] = None
     remittance_status: str = "NON_REVERSE"
     receptionniste_id: Optional[int] = None

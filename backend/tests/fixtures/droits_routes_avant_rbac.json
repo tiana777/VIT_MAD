@@ -535,6 +535,42 @@
   ]
  },
  {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/driver-photo",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "GET",
+  "chemin": "/api/v1/parcels/{parcel_id}/driver-photo",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/driver-sent",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/confirm-return-amount",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
   "methode": "PATCH",
   "chemin": "/api/v1/parcels/{parcel_id}/status",
   "roles": [
