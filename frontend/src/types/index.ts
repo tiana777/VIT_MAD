@@ -99,6 +99,8 @@ export interface Parcel {
   montant_marchandise_initial?: number | null;
   montant_a_retourner?: number;
   retour_marchandise_confirme?: boolean;
+  marchandise_rendue_at?: string | null;
+  marchandise_rendue_par?: string | null;
   /** Colis province : photo des coordonnées du chauffeur prise ? envoyée à l'expéditeur (quand, par qui) ? */
   photo_chauffeur_prise?: boolean;
   chauffeur_envoye_at?: string | null;
@@ -270,6 +272,8 @@ export interface PayoutParcelSummary {
   /** Vente partielle : marchandise non prise (Ar) à rendre à l'expéditeur — information, jamais comptée. */
   montant_a_retourner?: number;
   retour_marchandise_confirme?: boolean;
+  marchandise_rendue_at?: string | null;
+  marchandise_rendue_par?: string | null;
 }
 
 export interface Payout {

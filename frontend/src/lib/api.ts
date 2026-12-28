@@ -878,6 +878,21 @@ export async function confirmReturnAmount(parcelId: number) {
   return res.json();
 }
 
+/** Vente partielle : la marchandise non prise, revenue au bureau, est remise à l'expéditeur. */
+export async function handBackToSender(parcelId: number) {
+  const res = await fetch(`${getApiBaseUrl()}/parcels/${parcelId}/hand-back-to-sender`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Erreur lors de la remise à l'expéditeur.");
+  }
+
+  return res.json();
+}
+
 export interface MarkPrepaidPayload {
   prepaid_type: "ALL" | "ALL_TO_VENDOR" | "MERCHANDISE_ONLY";
   payment_method: string;

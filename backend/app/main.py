@@ -74,6 +74,8 @@ def assurer_colonnes_vente_partielle() -> None:
         conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS montant_marchandise_initial DOUBLE PRECISION"))
         conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS montant_a_retourner DOUBLE PRECISION NOT NULL DEFAULT 0"))
         conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS retour_marchandise_confirme BOOLEAN NOT NULL DEFAULT FALSE"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS marchandise_rendue_at VARCHAR(30)"))
+        conn.execute(sql("ALTER TABLE colis ADD COLUMN IF NOT EXISTS marchandise_rendue_par VARCHAR(100)"))
 
 
 @app.on_event("startup")

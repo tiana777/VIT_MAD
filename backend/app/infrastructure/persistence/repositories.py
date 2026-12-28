@@ -85,6 +85,8 @@ class PostgresParcelRepository(IParcelRepository):
             montant_marchandise_initial=int(orm.montant_marchandise_initial) if getattr(orm, "montant_marchandise_initial", None) is not None else None,
             montant_a_retourner=int(getattr(orm, "montant_a_retourner", 0) or 0),
             retour_marchandise_confirme=bool(getattr(orm, "retour_marchandise_confirme", False)),
+            marchandise_rendue_at=getattr(orm, "marchandise_rendue_at", None),
+            marchandise_rendue_par=getattr(orm, "marchandise_rendue_par", None),
             photo_chauffeur_prise=bool(getattr(orm, "photo_chauffeur_prise", False)),
             chauffeur_envoye_at=getattr(orm, "chauffeur_envoye_at", None),
             chauffeur_envoye_par=getattr(orm, "chauffeur_envoye_par", None),
@@ -125,6 +127,8 @@ class PostgresParcelRepository(IParcelRepository):
             montant_marchandise_initial=domain.montant_marchandise_initial,
             montant_a_retourner=domain.montant_a_retourner,
             retour_marchandise_confirme=domain.retour_marchandise_confirme,
+            marchandise_rendue_at=domain.marchandise_rendue_at,
+            marchandise_rendue_par=domain.marchandise_rendue_par,
             statut=domain.status.value,
             date_report=domain.reschedule_date,
             motif_incident=domain.incident_reason,
@@ -181,6 +185,8 @@ class PostgresParcelRepository(IParcelRepository):
                 orm.montant_marchandise_initial = parcel.montant_marchandise_initial
                 orm.montant_a_retourner = parcel.montant_a_retourner
                 orm.retour_marchandise_confirme = parcel.retour_marchandise_confirme
+                orm.marchandise_rendue_at = parcel.marchandise_rendue_at
+                orm.marchandise_rendue_par = parcel.marchandise_rendue_par
                 orm.statut = parcel.status.value
                 orm.date_report = parcel.reschedule_date
                 orm.motif_incident = parcel.incident_reason

@@ -252,6 +252,9 @@ class ParcelORM(Base):
     montant_marchandise_initial = Column(Float, nullable=True)
     montant_a_retourner = Column(Float, default=0.0, nullable=False, server_default=text("0"))
     retour_marchandise_confirme = Column(Boolean, default=False, nullable=False, server_default=text("false"))
+    # Remise de la marchandise non prise à l'expéditeur (après son retour au bureau).
+    marchandise_rendue_at = Column(String(30), nullable=True)
+    marchandise_rendue_par = Column(String(100), nullable=True)
     # Colis PROVINCE : photo des coordonnées du chauffeur qui transporte la marchandise (image en data-URL,
     # chargée seulement à la demande), et trace de son envoi à l'expéditeur (pour ne pas l'oublier).
     photo_chauffeur = deferred(Column(Text, nullable=True))

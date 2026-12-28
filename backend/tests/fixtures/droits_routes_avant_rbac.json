@@ -571,6 +571,15 @@
   ]
  },
  {
+  "methode": "POST",
+  "chemin": "/api/v1/parcels/{parcel_id}/hand-back-to-sender",
+  "roles": [
+   "RECEPTIONNISTE",
+   "SUPERVISEUR",
+   "SUPER_ADMIN"
+  ]
+ },
+ {
   "methode": "PATCH",
   "chemin": "/api/v1/parcels/{parcel_id}/status",
   "roles": [

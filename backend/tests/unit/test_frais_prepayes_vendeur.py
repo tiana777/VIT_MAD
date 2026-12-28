@@ -327,6 +327,8 @@ class TestFraisPrepayesVendeur:
         p_orm.date_reception = "2026-11-26"
         p_orm.frais_prepayes_vendeur = True
         p_orm.frais_chez_vendeur = False  # frais prépayés à TMS (réception)
+        p_orm.marchandise_rendue_at = None
+        p_orm.marchandise_rendue_par = None
 
         vendor_orm = MagicMock()
         vendor_orm.id = 10
@@ -373,6 +375,8 @@ class TestFraisPrepayesVendeur:
         p_orm.date_reception = "2026-11-26"
         p_orm.frais_prepayes_vendeur = True
         p_orm.frais_chez_vendeur = False  # frais prépayés à TMS (réception)
+        p_orm.marchandise_rendue_at = None
+        p_orm.marchandise_rendue_par = None
 
         vendor_orm = MagicMock()
         vendor_orm.id = 10

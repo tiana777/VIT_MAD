@@ -157,6 +157,8 @@ class ParcelUseCases:
             montant_marchandise_initial=p.montant_marchandise_initial,
             montant_a_retourner=int(p.montant_a_retourner or 0),
             retour_marchandise_confirme=bool(p.retour_marchandise_confirme),
+            marchandise_rendue_at=p.marchandise_rendue_at,
+            marchandise_rendue_par=p.marchandise_rendue_par,
             photo_chauffeur_prise=bool(p.photo_chauffeur_prise),
             chauffeur_envoye_at=p.chauffeur_envoye_at,
             chauffeur_envoye_par=p.chauffeur_envoye_par,
@@ -954,6 +956,8 @@ class ParcelUseCases:
                 parcel.montant_marchandise_initial = initial
                 parcel.montant_a_retourner = reste
                 parcel.retour_marchandise_confirme = False
+                parcel.marchandise_rendue_at = None
+                parcel.marchandise_rendue_par = None
                 notes.append(
                     f"Vente partielle : {merchandise_amount} Ar vendus sur {initial} Ar"
                     + (f" • {reste} Ar de marchandise à retourner à l'expéditeur" if reste else "")
@@ -1117,6 +1121,44 @@ class ParcelUseCases:
             statut_nouveau=saved.status.value,
             motif=motif,
             details=f"{motif} • confirmé par {user_nom or 'Agent'}",
+            parcel_domain=saved,
+        )
+        return self._to_response_dto(saved, include_history=True)
+
+    def hand_back_to_sender(
+        self,
+        parcel_id: int,
+        user_id: Optional[int] = None,
+        user_nom: Optional[str] = None,
+        user_role: Optional[str] = None,
+    ) -> ParcelResponseDTO:
+        """Trace la remise à l'expéditeur de la marchandise non prise, une fois revenue au bureau.
+
+        Aucun mouvement d'argent.
+        """
+        parcel = self.repo.get_by_id(parcel_id)
+        if not parcel:
+            raise BusinessRuleViolationException(f"Colis introuvable (ID: {parcel_id})")
+        if not parcel.montant_a_retourner:
+            raise BusinessRuleViolationException("Ce colis n'a aucune marchandise à retourner.")
+        if not parcel.retour_marchandise_confirme:
+            raise BusinessRuleViolationException("La marchandise doit d'abord être revenue au bureau.")
+        if parcel.marchandise_rendue_at:
+            raise BusinessRuleViolationException("Cette marchandise a déjà été rendue à l'expéditeur.")
+        parcel.marchandise_rendue_at = datetime.now().strftime("%Y-%m-%d %H:%M")
+        parcel.marchandise_rendue_par = user_nom or "Agent"
+        saved = self.repo.save(parcel)
+        motif = f"Rendu à l'expéditeur : {int(saved.montant_a_retourner)} Ar de marchandise non prise"
+        self.record_history(
+            colis_id=saved.id,
+            action="MARCHANDISE_RENDUE_EXPEDITEUR",
+            user_id=user_id,
+            user_nom=user_nom,
+            user_role=user_role,
+            statut_precedent=saved.status.value,
+            statut_nouveau=saved.status.value,
+            motif=motif,
+            details=f"{motif} • remis par {user_nom or 'Agent'}",
             parcel_domain=saved,
         )
         return self._to_response_dto(saved, include_history=True)

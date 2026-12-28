@@ -225,6 +225,24 @@ def test_confirmation_du_retour_et_reversement_inchange():
         db.close()
 
 
+def test_remise_a_l_expediteur_apres_le_retour_au_bureau():
+    from backend.app.domain.exceptions import BusinessRuleViolationException
+    db = _db()
+    try:
+        pid = _colis_assigne(db)
+        _vente_partielle(db, pid, "LIVRE_ENCAISSE")
+        uc = ParcelUseCases(db)
+        with pytest.raises(BusinessRuleViolationException):
+            uc.hand_back_to_sender(pid)
+        uc.confirm_return_amount(pid)
+        dto = uc.hand_back_to_sender(pid, user_nom="Rakoto")
+        assert dto.marchandise_rendue_at and dto.marchandise_rendue_par == "Rakoto"
+        with pytest.raises(BusinessRuleViolationException):
+            uc.hand_back_to_sender(pid)
+    finally:
+        db.close()
+
+
 def test_confirmation_refusee_sans_marchandise_a_retourner():
     from backend.app.domain.exceptions import BusinessRuleViolationException
     db = _db()
@@ -258,6 +276,10 @@ def test_reversement_en_attente_affiche_la_marchandise_a_retourner():
 
         avant = r.total_marchandise_a_retourner
         ParcelUseCases(db).confirm_return_amount(pid)
+        db.expire_all()
+        # Revenue au bureau mais pas encore rendue : toujours due à l'expéditeur.
+        assert _resume().total_marchandise_a_retourner == avant
+        ParcelUseCases(db).hand_back_to_sender(pid)
         db.expire_all()
         r2 = _resume()
         assert r2.total_marchandise_a_retourner == avant - (COD_INITIAL - PARTIEL)

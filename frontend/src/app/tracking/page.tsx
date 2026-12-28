@@ -149,6 +149,8 @@ interface Parcel {
   montant_marchandise_initial?: number | null;
   montant_a_retourner?: number;
   retour_marchandise_confirme?: boolean;
+  marchandise_rendue_at?: string | null;
+  marchandise_rendue_par?: string | null;
   photo_chauffeur_prise?: boolean;
   chauffeur_envoye_at?: string | null;
   chauffeur_envoye_par?: string | null;

@@ -35,6 +35,8 @@ class PayoutParcelSummaryDTO(BaseModel):
     # Vente partielle : marchandise non prise (Ar) à rendre à l'expéditeur — information, jamais comptée dans l'argent.
     montant_a_retourner: int = 0
     retour_marchandise_confirme: bool = False
+    marchandise_rendue_at: Optional[str] = None
+    marchandise_rendue_par: Optional[str] = None
 
 
 class PayoutResponseDTO(BaseModel):

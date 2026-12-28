@@ -311,6 +311,24 @@ def confirm_return_amount(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+@router.post("/{parcel_id}/hand-back-to-sender", response_model=ParcelResponseDTO)
+def hand_back_to_sender(
+    parcel_id: int,
+    db: Session = Depends(get_db),
+    current_user: UserORM = Depends(require_permission("colis.retour_depot")),
+):
+    """Vente partielle : la marchandise non prise, revenue au bureau, est remise à l'expéditeur."""
+    try:
+        return ParcelUseCases(db).hand_back_to_sender(
+            parcel_id=parcel_id,
+            user_id=current_user.id,
+            user_nom=current_user.nom_complet,
+            user_role=current_user.role,
+        )
+    except DomainException as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
 @router.post("/{parcel_id}/reassign", response_model=ParcelResponseDTO)
 def reassign_parcel(
     parcel_id: int,

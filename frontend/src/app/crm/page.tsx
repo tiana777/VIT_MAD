@@ -281,7 +281,14 @@ export default function CRMVendorsPage() {
   // Le versement est daté du jour réel de validation : « livré samedi, versé lundi » reste tracé colis par colis.
   const idsDuJour = new Set(vendorParcelsForDate.map((p) => p.id));
   const idsASolder = new Set(unreversedDeliveredParcels.map((p) => p.id));
-  const releveParcels = vendorParcels.filter((p) => idsDuJour.has(p.id) || idsASolder.has(p.id));
+  // Vente partielle : le colis reste au relevé, même déjà reversé, tant que les articles non pris ne sont pas
+  // rendus — sinon le total « à vous retourner » porte sur un colis absent de la liste.
+  const idsARendre = new Set(
+    vendorParcels.filter((p) => (p.montant_a_retourner || 0) > 0 && !p.marchandise_rendue_at).map((p) => p.id),
+  );
+  const releveParcels = vendorParcels.filter(
+    (p) => idsDuJour.has(p.id) || idsASolder.has(p.id) || idsARendre.has(p.id),
+  );
   const deliveredReleve = releveParcels.filter((p) =>
     ["LIVRE", "ENCAISSE", "LIVRE_ENCAISSE", "CLOTURE_CAISSE"].includes(p.status),
   );
@@ -320,9 +327,9 @@ export default function CRMVendorsPage() {
   const refusedFeesToRecover = unreversedDeliveredParcels
     .filter((p) => ["ANNULE_RETOUR", "RETOUR_BOUTIQUE"].includes(p.status))
     .reduce((sum, p) => sum + calculateVendorPayoutBreakdown(p).feeToRecover, 0);
-  // Vente partielle : marchandise non prise encore à rendre à l'expéditeur (retours non confirmés au quai).
+  // Vente partielle : marchandise non prise encore à rendre à l'expéditeur (au livreur ou au bureau).
   // Pour information : jamais comptée dans le net à reverser.
-  const parcelsToReturn = vendorParcels.filter((p) => (p.montant_a_retourner || 0) > 0 && !p.retour_marchandise_confirme);
+  const parcelsToReturn = vendorParcels.filter((p) => (p.montant_a_retourner || 0) > 0 && !p.marchandise_rendue_at);
   const totalToReturn = parcelsToReturn.reduce((sum, p) => sum + (p.montant_a_retourner || 0), 0);
   // Pour information (rapprochement) : COD et frais des colis annulés et refusés, jamais comptés ci-dessus
   // (les frais non perçus d'un refus restent, eux, dans « Frais TMS à récupérer »).
@@ -1198,7 +1205,7 @@ export default function CRMVendorsPage() {
                                   className="block text-[9px] font-sans font-bold text-orange-700 print:text-black"
                                 >
                                   Marchandise non prise à vous retourner : {(p.montant_a_retourner || 0).toLocaleString("fr-FR")} Ar
-                                  {p.retour_marchandise_confirme ? " (retour confirmé)" : " (en attente)"}
+                                  {p.marchandise_rendue_at ? " (rendu)" : p.retour_marchandise_confirme ? " (au bureau, à récupérer)" : " (en attente)"}
                                 </span>
                               )}
                               <span className="block text-[8px] font-sans text-slate-500 print:text-black">

@@ -150,16 +150,18 @@ class PayoutUseCases:
             frais_chez_vendeur=bool(getattr(parcel, "frais_chez_vendeur", False)),
             montant_a_retourner=int(getattr(parcel, "montant_a_retourner", 0) or 0),
             retour_marchandise_confirme=bool(getattr(parcel, "retour_marchandise_confirme", False)),
+            marchandise_rendue_at=getattr(parcel, "marchandise_rendue_at", None),
+            marchandise_rendue_par=getattr(parcel, "marchandise_rendue_par", None),
             **breakdown,
         )
 
     @staticmethod
     def _marchandise_a_retourner(parcels: List[ParcelORM]) -> int:
-        """Marchandise non prise (vente partielle) encore à rendre : retours non confirmés seulement."""
+        """Marchandise non prise (vente partielle) pas encore rendue à l'expéditeur (au livreur ou au bureau)."""
         return sum(
             int(getattr(p, "montant_a_retourner", 0) or 0)
             for p in parcels
-            if not getattr(p, "retour_marchandise_confirme", False)
+            if not getattr(p, "marchandise_rendue_at", None)
         )
 
     def get_pending_payouts(self, vendor_id: Optional[int] = None) -> List[PendingPayoutSummaryDTO]:
