@@ -74,6 +74,7 @@ Double-cliquez sur **`TMS.bat`** à la racine (droits administrateur demandés) 
 | 6 | `TMS.bat copie-dev` | Remplace la base dev par une copie de la prod (la prod n'est que lue) |
 | 7 | `TMS.bat test` | Données de test, **base dev uniquement** |
 | 8 | `TMS.bat sauvegarde` | Sauvegarde de la prod dans `sauvegardes\` (30 dernières gardées) |
+| 9 | `TMS.bat vider-colis` | Supprime les colis et l'activité liée (comptes et référentiels conservés), après sauvegarde et saisie de `VIDER` |
 
 `start.bat` et `stop.bat` restent comme raccourcis de `TMS.bat prod` et `TMS.bat stop`.
 
